@@ -3,7 +3,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from typing import ClassVar
 
-from PyQt6.QtCore import QCoreApplication, QObject, QTimer, pyqtBoundSignal, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QObject, Qt, QTimer, pyqtBoundSignal, pyqtSignal
 
 from core.events.win32 import WinEvent
 from core.services.taskbar.application_window import ApplicationWindow
@@ -185,9 +185,9 @@ class TaskbarWindowManager(QObject):
     def _on_win_event(self, hwnd: int, event: WinEvent) -> None:
         """A window was cloaked, shown, hidden or minimized; each is looked at after a short wait."""
         if event == WinEvent.EventObjectUncloaked:
-            QTimer.singleShot(100, lambda: self._on_window_uncloaked(hwnd))
+            QTimer.singleShot(100, Qt.TimerType.CoarseTimer, lambda: self._on_window_uncloaked(hwnd))
         elif event == WinEvent.EventObjectCloaked:
-            QTimer.singleShot(50, lambda: self._on_window_cloaked(hwnd))
+            QTimer.singleShot(50, Qt.TimerType.CoarseTimer, lambda: self._on_window_cloaked(hwnd))
         elif event == WinEvent.EventObjectShow:
             QTimer.singleShot(0, lambda: self._on_window_show(hwnd))
         elif event == WinEvent.EventObjectHide:
