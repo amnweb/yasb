@@ -12,12 +12,7 @@ written:
 yasbc log
 ```
 
-The log keeps errors and warnings from YASB and from your QML files, such as a typo in a widget. For more detail,
-set `debug: true` in `config.yaml`:
-
-```yaml
-debug: true
-```
+The log keeps errors and warnings from YASB and from your QML files, such as a typo in a widget.
 
 When `yasb.log` reaches 1 MB, YASB starts a new one and keeps the last five as `yasb.log.1` to `yasb.log.5`.
 

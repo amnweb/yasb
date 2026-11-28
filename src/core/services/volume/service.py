@@ -135,7 +135,6 @@ class AudioOutputService(QObject):
         self._initializing = False
         self._speakers_checked = False
 
-        logging.info("AudioOutputService starting...")
         try:
             self._enumerator = AudioUtilities.GetDeviceEnumerator()
         except Exception as e:
@@ -165,7 +164,7 @@ class AudioOutputService(QObject):
                         self._cached_sessions = _output_sessions()
 
             except Exception as e:
-                logging.debug("AudioOutputService prefetch failed: %s", e)
+                logging.warning("AudioOutputService prefetch failed: %s", e)
             finally:
                 self._initializing = False
 
@@ -213,7 +212,7 @@ class AudioOutputService(QObject):
             try:
                 self._enumerator.UnregisterEndpointNotificationCallback(self._device_callback)
             except Exception as e:
-                logging.debug("Failed to unregister audio device callback: %s", e)
+                logging.warning("Failed to unregister audio device callback: %s", e)
             self._device_callback = None
 
         self._unregister_volume_callback()
@@ -228,7 +227,7 @@ class AudioOutputService(QObject):
             return
         volume = self.get_volume_interface()
         if volume is None:
-            logging.debug("No output device, volume change callback not registered")
+            logging.info("No output device, volume change callback not registered")
             return
         callback = _SharedVolumeCallback(self)
         try:
@@ -243,7 +242,7 @@ class AudioOutputService(QObject):
             try:
                 self._volume_interface.UnregisterControlChangeNotify(self._volume_callback)
             except Exception as e:
-                logging.debug("Failed to unregister volume change callback: %s", e)
+                logging.warning("Failed to unregister volume change callback: %s", e)
         self._volume_callback = None
 
     def _on_volume_change(self):
@@ -309,7 +308,7 @@ class AudioOutputService(QObject):
             self._cached_speakers = result
             return result
         except Exception as e:
-            logging.debug("No default output device: %s", e)
+            logging.info("No default output device: %s", e)
             return None
 
     def get_all_sessions(self) -> list[AudioSession]:

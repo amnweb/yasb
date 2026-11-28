@@ -87,7 +87,6 @@ class KomorebiEventListener(QThread):
         if pipe == INVALID_HANDLE_VALUE:
             raise WinError(GetLastError())
         self.pipe = pipe
-        logging.info("Created named pipe %s", self.pipe_name)
 
     def _close_pipe(self):
         if self.pipe:
@@ -221,7 +220,6 @@ class KomorebiEventListener(QThread):
                 return b"".join(chunks)
 
     def _wait_until_komorebi_online(self):
-        logging.debug("Waiting for Komorebi to subscribe to named pipe %s", self.pipe_name)
         warned = False
         while self._app_running:
             # Stays empty while komorebi isn't running, which is no fault, such as after quitting it

@@ -67,7 +67,7 @@ class EmojiProvider(BaseProvider):
                         if isinstance(emoji, str) and emoji.strip() and isinstance(name, str)
                     }
         except Exception as e:
-            logging.debug("Failed to load pinned emojis: %s", e)
+            logging.warning("Failed to load pinned emojis: %s", e)
         return {}
 
     def _save_pinned(self):
@@ -76,7 +76,7 @@ class EmojiProvider(BaseProvider):
             with open(_PINNED_FILE, "w", encoding="utf-8") as f:
                 json.dump(self._pinned, f, ensure_ascii=False, indent=2)
         except Exception as e:
-            logging.debug("Failed to save pinned emojis: %s", e)
+            logging.warning("Failed to save pinned emojis: %s", e)
 
     def pin_emoji(self, emoji: str, name: str):
         if not emoji:

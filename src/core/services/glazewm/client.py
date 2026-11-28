@@ -143,7 +143,6 @@ class GlazewmClient(QObject):
         if self._websocket.state() != QAbstractSocket.SocketState.UnconnectedState:
             return
         self._closed = False
-        logger.debug("Connecting to %s", self._uri.toString())
         # Started first, so an open() that fails at once stops it again
         self._connect_timer.start()
         self._websocket.open(self._uri)
@@ -156,7 +155,6 @@ class GlazewmClient(QObject):
         self._websocket.abort()
 
     def _on_connect_timeout(self) -> None:
-        logger.debug("No answer from %s, connecting again", self._uri.toString())
         self._websocket.abort()
 
     def _query(self) -> None:
@@ -165,16 +163,14 @@ class GlazewmClient(QObject):
                 self._websocket.sendTextMessage(message)
 
     def _on_connected(self) -> None:
-        logger.debug("Connected to %s", self._uri.toString())
+        logger.info("Connected to %s", self._uri.toString())
         for message in self.initial_messages:
-            logger.debug("Sent initial message: %s", message)
             self._websocket.sendTextMessage(message)
 
         # Stop reconnect timer
         self._reconnect_timer.stop()
 
     def _on_state_changed(self, state: QAbstractSocket.SocketState):
-        logger.debug("WebSocket state changed: %s", state)
         connected = state == QAbstractSocket.SocketState.ConnectedState
         if connected or state == QAbstractSocket.SocketState.UnconnectedState:
             self._connect_timer.stop()
@@ -188,9 +184,16 @@ class GlazewmClient(QObject):
             self._reconnect_timer.start()
 
     def _on_error(self, error: QAbstractSocket.SocketError) -> None:
-        if not self._closed:
-            logger.debug("WebSocket error: %s. Reconnecting...", error)
-            self._reconnect_timer.start()
+        if self._closed:
+            return
+        match error:
+            case QAbstractSocket.SocketError.ConnectionRefusedError:
+                pass
+            case QAbstractSocket.SocketError.RemoteHostClosedError:
+                logger.info("GlazeWM closed the connection, YASB connects again once it runs")
+            case _:
+                logger.warning("WebSocket error: %s. Reconnecting...", error)
+        self._reconnect_timer.start()
 
     def _handle_message(self, message: str):
         try:

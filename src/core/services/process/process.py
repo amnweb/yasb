@@ -452,7 +452,7 @@ class Process(QObject):
             if self.settings["format"] == "json":
                 self._data = outcome.data
         if outcome.error:
-            logging.debug("Command %r: %s", self.settings["command"], outcome.error)
+            logging.warning("Command %r: %s", self.settings["command"], outcome.error)
         self.changed.emit()
         if outcome.error:
             self.failed.emit(outcome.error)

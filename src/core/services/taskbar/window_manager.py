@@ -106,7 +106,6 @@ class TaskbarWindowManager(QObject):
             self._enumerate_existing_windows()
 
             self._initialized = True
-            logger.info("TaskbarWindowManager is starting...")
 
         except Exception as e:
             logger.error("Failed to start TaskbarWindowManager: %s", e)
@@ -133,7 +132,6 @@ class TaskbarWindowManager(QObject):
             self._disconnect_shell_messages()
 
             self._initialized = False
-            logger.info("TaskbarWindowManager stopped")
 
         except Exception as e:
             logger.error("Error stopping TaskbarWindowManager: %s", e)
@@ -558,7 +556,7 @@ class TaskbarWindowManager(QObject):
             self._pending_updates[hwnd] = timer
             timer.start(max(0, int(delay)))
         except Exception as e:
-            logger.debug("debounce failed for %s: %s", hwnd, e)
+            logger.warning("debounce failed for %s: %s", hwnd, e)
 
     def _enumerate_existing_windows(self):
         """Enumerate and track existing windows at startup."""

@@ -83,7 +83,7 @@ class QueryWorker(QThread):
 
             if not self._cancel.is_set():
                 self.finished.emit(query_id, all_results[:max_results])
-        except Exception as e:
-            logging.debug("Query worker error: %s", e)
+        except Exception:
+            logging.exception("Query worker error")
             if not self._cancel.is_set():
                 self.finished.emit(query_id, [])

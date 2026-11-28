@@ -46,7 +46,6 @@ class FileModifiedEventHandler(PatternMatchingEventHandler):
             if new_hash and new_hash != self._last_config_hash:
                 self._last_config_hash = new_hash
                 self.bar_manager.config_modified.emit()
-                logging.debug("Config file modified: %s", path)
         elif path.lower().endswith(".qml"):
             new_hash = self._file_hash(path)
             if key in self._qml_hashes and self._qml_hashes[key] == new_hash:

@@ -465,9 +465,7 @@ class MediaService(QObject):
             art = await _read_art(thumbnail) if thumbnail else None
             del thumbnail
         except Exception as e:
-            if isinstance(e, OSError) and e.winerror == NOT_READY:
-                logger.debug("%s is not ready to say what it plays", app_id)
-            else:
+            if not (isinstance(e, OSError) and e.winerror == NOT_READY):
                 logger.error("Could not read what %s plays: %s", app_id, e)
             return
         player = self._players.get(app_id)

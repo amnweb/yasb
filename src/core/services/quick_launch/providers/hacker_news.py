@@ -344,7 +344,7 @@ class HackerNewsProvider(BaseProvider):
             with open(_CACHE_FILE, "w", encoding="utf-8") as f:
                 json.dump(all_cache, f)
         except Exception:
-            logging.debug("Failed to save Hacker News cache to disk", exc_info=True)
+            logging.warning("Failed to save Hacker News cache to disk", exc_info=True)
 
 
 def _el_text(parent: ElementTree.Element, tag: str) -> str | None:

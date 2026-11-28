@@ -248,8 +248,8 @@ class SystemTrayManager(QObject):
             SetPreferredAppMode(PREFERRED_APP_MODE_ALLOW_DARK)
             AllowDarkModeForWindow(self._hwnd, True)
             FlushMenuThemes()
-        except OSError:
-            logging.debug("Native dark tray menu unavailable", exc_info=True)
+        except OSError as e:
+            logging.warning("Dark tray menu is unavailable, the menu stays light: %s", e)
             return False
         return True
 

@@ -105,7 +105,6 @@ class DndService:
             )
             if status == 0:
                 cls._wnf_is_active = True
-                logging.info("DndService initialized...")
                 # Ensure cleanup is run when YASB exits
                 app = QCoreApplication.instance()
                 if app:
@@ -124,8 +123,6 @@ class DndService:
         status = RtlUnsubscribeWnfStateChangeNotification(cls._wnf_subscription_handle)
         if status != 0:
             logging.warning("DndService shutdown failed with status: 0x%08X", status & 0xFFFFFFFF)
-        else:
-            logging.info("Stopping DndService...")
 
         cls._wnf_subscription_handle = c_void_p()
         cls._wnf_callback_reference = None

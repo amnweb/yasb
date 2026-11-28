@@ -165,7 +165,6 @@ class BluetoothManager(QObject):
         self._start_adapter_watch()
         self._refresh_le_pending = True
         self._schedule(self._refresh_async())
-        logger.info("BluetoothManager started...")
 
     def shutdown(self) -> None:
         self._started = False
@@ -179,7 +178,6 @@ class BluetoothManager(QObject):
         self._unsubscribe_radio()
         self._le_cache.clear()
         self._devices.clear()
-        logger.info("BluetoothManager stopped...")
 
     def refresh(self) -> None:
         self._refresh_le_pending = True
@@ -580,7 +578,7 @@ class BluetoothManager(QObject):
             try:
                 self._radio.remove_state_changed(self._radio_token)
             except Exception as e:
-                logger.debug("Bluetooth radio unsubscribe failed: %s", e)
+                logger.warning("Bluetooth radio unsubscribe failed: %s", e)
         self._radio = None
         self._radio_token = None
         self._radio_subscribed = False
@@ -593,13 +591,13 @@ class BluetoothManager(QObject):
         try:
             bt.remove_connection_status_changed(token)
         except Exception as e:
-            logger.debug("Bluetooth device unwatch failed for %s: %s", address, e)
+            logger.warning("Bluetooth device unwatch failed for %s: %s", address, e)
         try:
             close = getattr(bt, "close", None)
             if callable(close):
                 close()
         except Exception as e:
-            logger.debug("Bluetooth device close failed for %s: %s", address, e)
+            logger.warning("Bluetooth device close failed for %s: %s", address, e)
 
     def _clear_device_watchers(self) -> None:
         for address in list(self._watches):

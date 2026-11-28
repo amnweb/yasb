@@ -9,9 +9,6 @@ from core.utils.win32.bindings.user32 import GetDC, GetIconInfo, ReleaseDC
 from core.utils.win32.constants import DIB_RGB_COLORS
 from core.utils.win32.structs import BITMAP, BITMAPINFO, BITMAPINFOHEADER, ICONINFO
 
-pil_logger = logging.getLogger("PIL")
-pil_logger.setLevel(logging.INFO)
-
 
 def hicon_to_image(hicon: int) -> Image.Image | None:
     """Icon handle to an image; None for icons that only have a 2-color picture."""

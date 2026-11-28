@@ -112,7 +112,7 @@ class ObsConnection(Feed[tuple[str, int, str]]):
             message = json.loads(text)
             op, data = int(message["op"]), cast(dict[str, Any], message.get("d") or {})
         except ValueError, KeyError, TypeError:
-            logging.debug("OBS sent a message YASB could not read: %s", text[:200])
+            logging.warning("OBS sent a message YASB could not read: %s", text[:200])
             return
         if op == OP_HELLO:
             identify: dict[str, Any] = {"rpcVersion": RPC_VERSION, "eventSubscriptions": EVENTS}

@@ -330,7 +330,7 @@ class UpdateService:
                 if elapsed < CHECK_INTERVAL:
                     return False
         except Exception as e:
-            logging.debug("Could not read last check time: %s", e)
+            logging.warning("Could not read last check time: %s", e)
 
         return True
 
@@ -437,4 +437,3 @@ def start_update_checker() -> None:
 
     # Start background thread
     threading.Thread(target=_check_for_update, daemon=True, name="UpdateChecker").start()
-    logging.info("Background update checker started")

@@ -165,11 +165,6 @@ class PinManager:
                     PinManager._apps_global_cache["data"] = data
                     PinManager._apps_global_cache["file_path"] = str(file_path)
                     PinManager._apps_global_cache["mtime"] = current_mtime
-                    logging.debug(
-                        "Loaded %s pinned apps from %s",
-                        len(data.get("pinned_apps", {})),
-                        file_path,
-                    )
 
             data = PinManager._apps_global_cache["data"] or {}
             self.pinned_apps = data.get("pinned_apps", {})
@@ -197,7 +192,7 @@ class PinManager:
                     continue
 
         except (json.JSONDecodeError, FileNotFoundError) as exc:
-            logging.debug("Could not load pinned apps: %s", exc)
+            logging.warning("Could not load pinned apps: %s", exc)
             self.pinned_apps = {}
             self.pinned_order = []
         except Exception as exc:
@@ -294,7 +289,6 @@ class PinManager:
             aumid_shortcut = find_shortcut_by_aumid(aumid)
             if aumid_shortcut:
                 shortcut_path, shortcut_name = aumid_shortcut
-                logging.debug("Found shortcut by AUMID: %s", shortcut_path)
             else:
                 # If no shortcut found by AUMID, determine if this is Win32 app that needs shortcut
                 # Key insight: All UWP/PWA apps end with !App, Win32 apps with AUMID do NOT
@@ -432,7 +426,7 @@ class PinManager:
         if context.explorer_path:
             return f"explorer:{context.explorer_path}"
         if not context.exe_path:
-            logging.debug("Cannot create identifier for app - no AUMID, explorer path, or exe path found")
+            logging.warning("Cannot create identifier for app - no AUMID, explorer path, or exe path found")
             return None
         normalized_paths = normalized_targets(context.exe_path)
         stable_path = normalized_paths[1] if len(normalized_paths) > 1 else context.exe_path
@@ -448,7 +442,7 @@ class PinManager:
         try:
             cmd_text = ensure_command_line(context)
         except Exception as exc:
-            logging.debug("Could not get command line args: %s", exc)
+            logging.warning("Could not get command line args: %s", exc)
             return None
         if not cmd_text:
             return None

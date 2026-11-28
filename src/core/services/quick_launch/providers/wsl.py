@@ -57,10 +57,10 @@ def _run_wsl(*args: str, timeout: int = 8) -> tuple[int, str]:
         )
         return proc.returncode, _decode(proc.stdout)
     except subprocess.TimeoutExpired:
-        logging.debug("WSL provider: timed out: %s", args)
+        logging.warning("WSL provider: timed out: %s", args)
         return -1, ""
     except Exception as exc:
-        logging.debug("WSL provider: command failed: %s", exc)
+        logging.warning("WSL provider: command failed: %s", exc)
         return -1, ""
 
 
@@ -158,7 +158,7 @@ class WslProvider(BaseProvider):
                     online = _list_online()
                     self._online = [d for d in online if d["name"].lower() not in installed_names]
             except Exception as exc:
-                logging.debug("WSL provider: load error: %s", exc)
+                logging.warning("WSL provider: load error: %s", exc)
                 self._load_error = str(exc)
             finally:
                 self._fetching = False
@@ -192,9 +192,9 @@ class WslProvider(BaseProvider):
             try:
                 subprocess.Popen(["cmd.exe", "/k", *cmd], creationflags=subprocess.CREATE_NEW_CONSOLE)
             except Exception as exc:
-                logging.debug("WSL provider: open_terminal failed: %s", exc)
+                logging.warning("WSL provider: open_terminal failed: %s", exc)
         except Exception as exc:
-            logging.debug("WSL provider: open_terminal failed: %s", exc)
+            logging.warning("WSL provider: open_terminal failed: %s", exc)
 
     def get_results(self, text: str, **kwargs: Any) -> list[ProviderResult]:
         # First call start background load and show loader
@@ -417,7 +417,7 @@ class WslProvider(BaseProvider):
                         d["state"] = new_state
                         break
             except Exception as exc:
-                logging.debug("WSL provider: transition failed for %s: %s", name, exc)
+                logging.warning("WSL provider: transition failed for %s: %s", name, exc)
             finally:
                 self._pending.discard(name)
                 self._emit_refresh()

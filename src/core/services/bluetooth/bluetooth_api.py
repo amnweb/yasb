@@ -145,7 +145,7 @@ async def radio_is_on() -> bool | None:
                     return True
         return False if found else None
     except Exception as e:
-        logger.debug("Bluetooth radio_is_on failed: %s", e)
+        logger.warning("Bluetooth radio_is_on failed: %s", e)
         return None
 
 
@@ -208,7 +208,7 @@ def open_adapter_watch(on_changed: Callable[[str], None]) -> dict[str, Any] | No
         try:
             on_changed(kind)
         except Exception as e:
-            logger.debug("Bluetooth adapter watch callback failed: %s", e)
+            logger.warning("Bluetooth adapter watch callback failed: %s", e)
 
     def on_added(_sender: DeviceWatcher, info: DeviceInformation) -> None:
         if not state["ready"]:
@@ -278,7 +278,7 @@ def close_adapter_watch(state: Any | None) -> None:
         ):
             watcher.stop()
     except Exception as e:
-        logger.debug("Bluetooth close_adapter_watch failed: %s", e)
+        logger.warning("Bluetooth close_adapter_watch failed: %s", e)
     finally:
         state["ready"] = False
         state["watcher"] = None
@@ -306,7 +306,7 @@ async def open_device_watch(device: DeviceInfo, on_changed: Callable[[Any, Any],
             return None
         return bt, bt.add_connection_status_changed(on_changed)
     except Exception as e:
-        logger.debug("Bluetooth open_device_watch failed for %s: %s", device.address, e)
+        logger.warning("Bluetooth open_device_watch failed for %s: %s", device.address, e)
         return None
 
 
@@ -398,7 +398,7 @@ async def enrich_device(device: DeviceInfo) -> DeviceInfo:
                         device.major_class = int(BluetoothMajorClass.PERIPHERAL)
                 device.profiles = profiles_from_cod(device.major_class, device.connected)
         except Exception as e:
-            logger.debug("Bluetooth LE enrich failed for %s: %s", device.address, e)
+            logger.warning("Bluetooth LE enrich failed for %s: %s", device.address, e)
             device.connected = False
     else:
         try:
@@ -414,7 +414,7 @@ async def enrich_device(device: DeviceInfo) -> DeviceInfo:
                     device.device_type = device_type_from_cod(major, minor)
                 device.profiles = profiles_from_cod(device.major_class, device.connected)
         except Exception as e:
-            logger.debug("Bluetooth classic enrich failed for %s: %s", device.address, e)
+            logger.warning("Bluetooth classic enrich failed for %s: %s", device.address, e)
 
     if device.connected:
         loop = asyncio.get_running_loop()

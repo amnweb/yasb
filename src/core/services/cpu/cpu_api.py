@@ -287,7 +287,9 @@ class CpuAPI:
             )
 
         except Exception as e:
-            logging.debug("CPU data collection error: %s", e)
+            if not cls._error_logged:
+                logging.warning("CPU data collection error: %s", e)
+                cls._error_logged = True
             return CpuData(
                 freq=CpuFreq(cls._base_freq, 0.0, cls._base_freq),
                 percent=0.0,

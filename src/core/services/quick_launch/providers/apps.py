@@ -445,7 +445,7 @@ class AppsProvider(BaseProvider):
                     shell_open(path, verb=launch_verb)
                 self._history.record(name, path)
             except Exception as e:
-                logging.debug("Failed to run as %s: %s", "user" if as_user else "admin", e)
+                logging.warning("Failed to run as %s: %s", "user" if as_user else "admin", e)
             return ProviderMenuActionResult(close_popup=True)
 
         if action_id == "open_file_location":
@@ -453,7 +453,7 @@ class AppsProvider(BaseProvider):
                 target = self._resolve_app_target(path)
                 shell_open("explorer.exe", parameters=f'/select, "{target}"')
             except Exception as e:
-                logging.debug("Failed to open file location: %s", e)
+                logging.warning("Failed to open file location: %s", e)
             return ProviderMenuActionResult(close_popup=True)
 
         if action_id == "copy_path":
@@ -485,7 +485,7 @@ class AppsProvider(BaseProvider):
             try:
                 shell_open("ms-settings:appsfeatures")
             except Exception as e:
-                logging.debug("Failed to open uninstall settings: %s", e)
+                logging.warning("Failed to open uninstall settings: %s", e)
             return ProviderMenuActionResult(close_popup=True)
 
         return ProviderMenuActionResult()

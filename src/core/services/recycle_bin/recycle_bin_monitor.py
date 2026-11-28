@@ -112,7 +112,7 @@ def _watch_bins(stop: int, notify: Callable[[], None]) -> None:
             notify()
             index = result - WAIT_OBJECT_0
             if not kernel32.FindNextChangeNotification(handles[index]):
-                logging.debug("Could not rearm a Recycle Bin watch: %s", ctypes.WinError(GetLastError()))
+                logging.warning("Could not rearm a Recycle Bin watch: %s", ctypes.WinError(GetLastError()))
                 kernel32.FindCloseChangeNotification(handles.pop(index))
                 wait_handles = (wintypes.HANDLE * len(handles))(*handles)
     finally:
@@ -219,7 +219,7 @@ class RecycleBinMonitor(Feed[None]):
     def _read(self, result: object, error: str) -> None:
         self.loading = False
         if error:
-            logging.debug("%s", error)
+            logging.warning("%s", error)
         elif result != self.info:
             self.info = cast(BinInfo, result)
             self.changed.emit()

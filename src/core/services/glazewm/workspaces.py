@@ -147,7 +147,7 @@ class GlazewmWorkspaceList(GlazewmConnection):
                 try:
                     _, pid = get_window_thread_process_id(window.handle)
                 except Exception:
-                    logger.debug("Failed to get the process for HWND %s", window.handle, exc_info=True)
+                    logger.warning("Failed to get the process for HWND %s", window.handle, exc_info=True)
                     pid = 0
                 if pid and pid in pids:
                     continue

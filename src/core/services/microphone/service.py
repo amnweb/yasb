@@ -49,7 +49,6 @@ class AudioInputService(QObject):
         self._cache_lock = threading.Lock()
         self._microphone_checked = False
 
-        logging.info("AudioInputService starting...")
         try:
             self._enumerator = AudioUtilities.GetDeviceEnumerator()
         except Exception as e:

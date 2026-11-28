@@ -262,7 +262,7 @@ class TrafficSampler(QObject):
             else:
                 self._set_history({**self.history, "loading": False})
                 if error:
-                    logger.debug("Windows usage history unavailable: %s", error)
+                    logger.warning("Windows usage history unavailable: %s", error)
 
         try:
             run_in_worker(lambda: read_history(*key), done, "Could not read Windows usage history.")

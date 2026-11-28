@@ -7,7 +7,6 @@ key. A widget's content and look are set in the widget's own file (see [Widgets]
 ## An example
 
 ```yaml
-debug: false
 update_check: true
 theme: yasb
 bars:
@@ -42,7 +41,6 @@ running, it keeps the previous config.
 
 | Key | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `debug` | `true` or `false` | `false` | Writes more detail to `yasb.log`. |
 | `update_check` | `true` or `false` | `true` | Shows a notification when a new version of YASB is out. |
 | `theme` | a theme | YASB's own theme | The theme of every bar that doesn't name its own. See [Themes](./Themes). |
 | `bars` | bars by name | one bar, `yasb-bar`, with no widgets | Your bars. You choose the names. |

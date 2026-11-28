@@ -103,7 +103,7 @@ class KillProcessProvider(BaseProvider):
                 proc_map[name_lower]["pids"].append(pid)
                 proc_map[name_lower]["total_mem"] += _get_process_memory(pid)
         except Exception as e:
-            logging.debug("Process enumeration error: %s", e)
+            logging.warning("Process enumeration error: %s", e)
             return []
 
         results: list[ProviderResult] = []
@@ -132,9 +132,9 @@ class KillProcessProvider(BaseProvider):
                 if terminate_process(pid):
                     killed += 1
                 else:
-                    logging.debug("Failed to terminate PID %s (%s)", pid, name)
+                    logging.warning("Failed to terminate PID %s (%s)", pid, name)
             except Exception as e:
-                logging.debug("Failed to kill PID %s (%s): %s", pid, name, e)
+                logging.warning("Failed to kill PID %s (%s): %s", pid, name, e)
         if killed:
             logging.info("Killed %s instance(s) of %s", killed, name)
         return killed > 0

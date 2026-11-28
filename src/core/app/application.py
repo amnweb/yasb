@@ -13,7 +13,6 @@ from PyQt6.QtQml import QQmlEngine
 from watchdog.observers.api import BaseObserver
 
 from core.app.controller import exit_application
-from core.app.log import enable_debug_logging
 from core.app.tray import SystemTrayManager
 from core.app.update.service import get_update_service, start_update_checker
 from core.app.watcher import create_observer
@@ -80,9 +79,6 @@ class YASBApplication(QGuiApplication):
 
     def _start_bars(self, config: YasbConfig) -> bool:
         try:
-            if config.debug:
-                enable_debug_logging()
-                logging.info("Debug mode enabled.")
             self._bars = BarManager(config, self._engine)
             self._bars.initialize_bars()
             self._observer = create_observer(self._bars)

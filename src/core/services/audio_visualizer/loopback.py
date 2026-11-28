@@ -217,7 +217,7 @@ class _WasapiLoopbackClient:
             client.Stop()
             client.Reset()
         except Exception:
-            logging.debug("Audio visualizer: WASAPI client teardown failed", exc_info=True)
+            logging.warning("Audio visualizer: WASAPI client teardown failed", exc_info=True)
 
 
 class _RenderDeviceWatcher(MMNotificationClient):
@@ -241,12 +241,10 @@ class _RenderDeviceWatcher(MMNotificationClient):
         device_id, follows_default = self._service.endpoint
         if not follows_default or default_device_id == device_id:
             return
-        logging.debug("Audio visualizer: default device changed to %s, reopening", default_device_id)
         self._service.request_reopen()
 
     def on_device_added(self, added_device_id: str) -> None:
         if self._service.waiting_for_source:
-            logging.debug("Audio visualizer: device %s added, reopening", added_device_id)
             self._service.request_reopen()
 
     def on_device_state_changed(self, device_id: str, new_state: str, new_state_id: int) -> None:
@@ -264,7 +262,6 @@ class _RenderDeviceWatcher(MMNotificationClient):
             new_state_id == DEVICE_STATE.ACTIVE.value and self._service.waiting_for_source
         ):
             return
-        logging.debug("Audio visualizer: device %s state changed to %#x, reopening", device_id, new_state_id)
         self._service.request_reopen()
 
 
@@ -394,7 +391,7 @@ class AudioVisualizerCaptureService(QObject):
                 if visible:
                     self._active_readers = max(0, self._active_readers - 1)
             except ValueError:
-                logging.debug("Audio visualizer: detach without a matching attach")
+                logging.warning("Audio visualizer: detach without a matching attach")
             self._refresh_readers()
         SetEvent(self._wake_event)
 
@@ -548,7 +545,7 @@ class AudioVisualizerCaptureService(QObject):
         try:
             enumerator.UnregisterEndpointNotificationCallback(watcher)
         except Exception:
-            logging.debug("Audio visualizer: could not unregister device watcher", exc_info=True)
+            logging.warning("Audio visualizer: could not unregister device watcher", exc_info=True)
 
     def _capture_thread(self) -> None:
         hr = ole32.CoInitializeEx(None, COINIT_MULTITHREADED)
@@ -620,7 +617,7 @@ class AudioVisualizerCaptureService(QObject):
                         # unplugged, or it was reconfigured. Reopening below
                         # succeeds on its own once the device is available
                         # again, same as _open()'s COMError handling.
-                        logging.debug("Audio visualizer: loopback stream invalidated (%s), reopening", exc)
+                        logging.info("Audio visualizer: loopback stream invalidated (%s), reopening", exc)
                         client = self._close(client)
                         self._mark_stopped()
                         if self._park(idle_handles, backoff_ms):
@@ -677,7 +674,7 @@ class AudioVisualizerCaptureService(QObject):
         except COMError:
             return None
         except Exception:
-            logging.debug("Audio visualizer: could not open WASAPI loopback", exc_info=True)
+            logging.warning("Audio visualizer: could not open WASAPI loopback", exc_info=True)
             return None
 
         with self._lock:

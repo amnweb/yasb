@@ -376,15 +376,14 @@ class SystrayModel(QObject):
     def _load_state(self) -> None:
         self._screen_id = screen_id(self.setting("screenName"))
         file_path = app_data_path(f"systray_state_{self._screen_id}.json")
-        logger.debug("Loading state from %s", file_path)
         self._state = {}
         try:
             with open(file_path, encoding="utf-8") as f:
                 self._state = {k: IconState.from_dict(v) for k, v in json.load(f).items()}
         except FileNotFoundError:
-            logger.debug("State file not found.")
+            pass
         except json.JSONDecodeError, KeyError, TypeError, ValueError, AttributeError:
-            logger.debug("State file decode error. Ignoring.")
+            logger.warning("State file decode error. Ignoring.")
 
     @pyqtSlot()
     def _save_state(self) -> None:
@@ -392,15 +391,14 @@ class SystrayModel(QObject):
             return
         self._update_state()
         file_path = app_data_path(f"systray_state_{self._screen_id}.json")
-        logger.debug("Saving state to %s", file_path)
         saved_state: dict[str, Any] = {}
         try:
             with open(file_path, encoding="utf-8") as f:
                 saved_state = json.load(f)
         except FileNotFoundError:
-            logger.debug("State file not found.")
+            pass
         except json.JSONDecodeError:
-            logger.debug("State file decode error. Ignoring.")
+            logger.warning("State file decode error. Ignoring.")
         # Preserve entries saved by other bars on this screen.
         new_state = saved_state | {k: v.__dict__ for k, v in self._state.items()}
         with open(file_path, "w", encoding="utf-8") as f:

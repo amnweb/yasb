@@ -89,7 +89,7 @@ class OpenWindows(QObject):
             try:
                 self._app_ids[hwnd] = self.pins.get_app_unique_id(hwnd, data) or f"window:{hwnd}"
             except Exception:
-                logging.debug("Could not identify the app of window %s", hwnd, exc_info=True)
+                logging.warning("Could not identify the app of window %s", hwnd, exc_info=True)
                 self._app_ids[hwnd] = f"window:{hwnd}"
         window = {
             "hwnd": hwnd,
@@ -159,7 +159,7 @@ class OpenWindows(QObject):
         try:
             return self.pins.get_app_name(hwnd, window.as_dict())
         except Exception:
-            logging.debug("Could not find the name of app %s", app_id, exc_info=True)
+            logging.warning("Could not find the name of app %s", app_id, exc_info=True)
             return ""
 
     def pinned(self) -> list[tuple[str, dict[str, str]]]:

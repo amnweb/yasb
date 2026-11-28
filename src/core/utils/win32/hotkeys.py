@@ -184,7 +184,6 @@ class HotkeyListener(QThread):
             mods = binding.modifiers | MOD_NOREPEAT
             if user32.RegisterHotKey(None, hotkey_id, mods, binding.vk):
                 self._id_to_binding[hotkey_id] = binding
-                logging.debug("Registered hotkey %s", binding.hotkey)
             else:
                 logging.warning(
                     "Failed to register hotkey %s - it may be in use by another application.",

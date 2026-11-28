@@ -199,7 +199,7 @@ class BinanceProvider(BaseProvider):
                     try:
                         self.request_refresh()
                     except Exception as e:
-                        logging.debug("Failed to request refresh: %s", e)
+                        logging.warning("Failed to request refresh: %s", e)
 
             import threading
 
@@ -210,7 +210,6 @@ class BinanceProvider(BaseProvider):
     def _fetch_prices(self) -> dict[str, float] | None:
         try:
             url = f"https://{self._domain}/api/v3/ticker/price"
-            logging.debug("Fetching all prices from %s", url)
             req = urllib.request.Request(url, headers={"User-Agent": "yasb/1.0"})
             with urllib.request.urlopen(req, timeout=5) as resp:  # noqa: S310
                 data = json.loads(resp.read())

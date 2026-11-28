@@ -94,7 +94,7 @@ class WindowThumbnail(QQuickItem):
             self._set_source((0, 0))
             return
         if DwmRegisterThumbnail(int(self._window.winId()), self._hwnd, byref(self._handle.value)) != 0:
-            logging.debug("Could not show a thumbnail of window %s", self._hwnd)
+            logging.warning("Could not show a thumbnail of window %s", self._hwnd)
             self._handle.value = wintypes.HANDLE(0)
             self._set_source((0, 0))
             return

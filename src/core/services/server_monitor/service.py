@@ -40,7 +40,7 @@ def _network_disconnected() -> bool:
             for profile in NetworkInformation.get_connection_profiles()
         )
     except OSError, RuntimeError:
-        logger.debug("Could not read Windows network connectivity", exc_info=True)
+        logger.warning("Could not read Windows network connectivity", exc_info=True)
         return False
 
 

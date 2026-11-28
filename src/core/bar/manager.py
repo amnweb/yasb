@@ -114,7 +114,6 @@ class BarManager(QObject):
     def _on_qml_changed(self, path: str) -> None:
         if not self.uses_file(path):
             return
-        logging.debug("QML file changed: %s", path)
         self._changed_qml.add(path)
         self._qml_timer.start()
 

@@ -113,7 +113,7 @@ class NativeWindowEx:
         self.wc.lpszClassName = class_name
 
         if not user32.RegisterClassW(byref(self.wc)):
-            logger.debug("Window registration failed")
+            logger.error("Window registration failed")
             return
 
         self.hwnd: int = CreateWindowEx(
@@ -147,7 +147,6 @@ class NativeWindowEx:
 
     def destroy(self):
         if self.hwnd != 0:
-            logger.debug("Destroying window %s", self.hwnd)
             PostMessage(self.hwnd, WM_CLOSE, 0, 0)
             self.hwnd = 0
 
@@ -169,7 +168,7 @@ def get_exe_path_from_hwnd(hwnd: int) -> str | None:
     # Open process to get module handle
     h_process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, process_id.value)
     if not h_process:
-        logger.debug("Could not open process ID %s. Err: %s", process_id.value, GetLastError())
+        logger.warning("Could not open process ID %s. Err: %s", process_id.value, GetLastError())
         return None
 
     try:

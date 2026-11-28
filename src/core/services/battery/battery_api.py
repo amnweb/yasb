@@ -306,7 +306,7 @@ class BatteryAPI:
 
         except Exception as e:
             if not self._last_error_logged:
-                logging.debug("Error getting extended battery info: %s", e)
+                logging.warning("Error getting extended battery info: %s", e)
                 self._last_error_logged = True
         finally:
             kernel32.CloseHandle(h_battery)

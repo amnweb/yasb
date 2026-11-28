@@ -1,6 +1,5 @@
 """Shortcut discovery helpers for the taskbar pin manager."""
 
-import logging
 import os
 import re
 from collections.abc import Iterable
@@ -229,7 +228,6 @@ def find_app_shortcut(
     best_match_name: str | None = None
     best_score = -1
     candidate_terms = [c.lower() for c in candidate_names if c]
-    checked_shortcuts = 0
 
     exe_name = Path(exe_path).stem.lower()
 
@@ -248,7 +246,6 @@ def find_app_shortcut(
                     normalized_shortcut_target = normalize_path(target)
                     shortcut_name = lnk_file.stem
                     lower_name = shortcut_name.lower()
-                    checked_shortcuts += 1
 
                     is_match = False
                     if normalized_shortcut_target in target_variants:
@@ -285,5 +282,4 @@ def find_app_shortcut(
             shortcut_cache[key] = best_match_path
         return best_match_path, best_match_name
 
-    logging.debug("No shortcut found for %s after scanning %s shortcuts", exe_path, checked_shortcuts)
     return None

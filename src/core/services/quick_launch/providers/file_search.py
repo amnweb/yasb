@@ -172,16 +172,15 @@ class _EverythingBackend:
         if self._available is not None:
             return self._available
         if not os.path.isfile(_BUNDLED_DLL):
-            logging.debug("Everything DLL not found: %s", _BUNDLED_DLL)
+            logging.warning("Everything DLL not found: %s", _BUNDLED_DLL)
             self._available = False
             return False
         dll_path = _BUNDLED_DLL
         try:
             self._dll = EverythingLibrary(dll_path)
             self._available = True
-            logging.info("Everything SDK loaded: %s", dll_path)
         except Exception as e:
-            logging.debug("Failed to load Everything DLL: %s", e)
+            logging.warning("Failed to load Everything DLL: %s", e)
             self._available = False
         return self._available
 
@@ -219,7 +218,6 @@ class _EverythingBackend:
                 err = dll.Everything_GetLastError()
                 if err == EVERYTHING_ERROR_IPC:
                     self._ipc_error = True
-                    logging.debug("Everything IPC error - is Everything running?")
                 return []
 
             num = min(dll.Everything_GetNumResults(), max_results)
@@ -245,7 +243,7 @@ class _EverythingBackend:
             self._ipc_error = False
             return results
         except Exception as e:
-            logging.debug("Everything search error: %s", e)
+            logging.warning("Everything search error: %s", e)
             return []
 
     def find_exe(self) -> str | None:
@@ -307,7 +305,7 @@ class _EverythingBackend:
             self._ipc_error = False
             return True
         except Exception as e:
-            logging.debug("Failed to launch Everything: %s", e)
+            logging.warning("Failed to launch Everything: %s", e)
             return False
 
 
@@ -508,7 +506,7 @@ class _DiskSearchBackend:
         try:
             self._search_from(starts, match_fn, results, max_results, cancel_event)
         except Exception as e:
-            logging.debug("Disk search error: %s", e)
+            logging.warning("Disk search error: %s", e)
         return results
 
 
@@ -573,7 +571,7 @@ class _WindowsSearchBackend:
             conn.Close()
             return results
         except Exception as e:
-            logging.debug("Windows Search error: %s", e)
+            logging.warning("Windows Search error: %s", e)
             return []
 
 
@@ -789,7 +787,7 @@ class FileSearchProvider(BaseProvider):
             try:
                 shell_open("explorer.exe", parameters=f'/select, "{path}"')
             except Exception as e:
-                logging.debug("Failed to reveal in Explorer: %s", e)
+                logging.warning("Failed to reveal in Explorer: %s", e)
             return ProviderMenuActionResult(close_popup=True)
 
         if action_id == "copy_path":
@@ -802,7 +800,7 @@ class FileSearchProvider(BaseProvider):
             try:
                 self._copy_file_to_clipboard(path)
             except Exception as e:
-                logging.debug("Failed to copy file to clipboard: %s", e)
+                logging.warning("Failed to copy file to clipboard: %s", e)
             return ProviderMenuActionResult()
 
         return ProviderMenuActionResult()
@@ -863,7 +861,7 @@ class FileSearchProvider(BaseProvider):
         if self._ipc_retries_left > 0:
             self._ipc_poll_timer.start()
         else:
-            logging.debug("Everything IPC not available after 10 retries")
+            logging.warning("Everything IPC not available after 10 retries")
 
     def _everything_not_running_results(self) -> list[ProviderResult]:
         exe = self._everything.find_exe()

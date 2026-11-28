@@ -70,7 +70,7 @@ def _read_dxgi_gpus() -> list[_DxgiGpu]:
     result: list[_DxgiGpu] = []
     factory = CreateDXGIFactory1()
     if factory is None:
-        logger.debug("DXGI enumeration failed: CreateDXGIFactory1")
+        logger.warning("DXGI enumeration failed: CreateDXGIFactory1")
         return result
     index = 0
     while True:
