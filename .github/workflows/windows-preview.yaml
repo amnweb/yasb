@@ -61,26 +61,11 @@ jobs:
       shell: pwsh
 
     - name: Upload unsigned DLL artifact
+      id: upload_dll
       uses: actions/upload-artifact@v7
       with:
         name: ${{ matrix.unsigned_dll_name }}
         path: src/core/services/systray/hook/${{ matrix.dll_file }}
-
-    - name: Get unsigned-dll artifact id
-      id: get_dll_artifact
-      uses: actions/github-script@v9
-      env:
-        ARTIFACT_NAME: ${{ matrix.unsigned_dll_name }}
-      with:
-        github-token: ${{ secrets.PAT }}
-        script: |
-          const { owner, repo } = context.repo;
-          const run_id = context.runId;
-          const expectedName = process.env.ARTIFACT_NAME;
-          const res = await github.rest.actions.listWorkflowRunArtifacts({ owner, repo, run_id });
-          const artifact = res.data.artifacts.find(a => a.name === expectedName);
-          if (!artifact) throw new Error(`${expectedName} artifact not found`);
-          return artifact.id;
 
     - name: Submit DLL signing request
       id: sign_dll
@@ -91,7 +76,7 @@ jobs:
         project-slug: 'yasb'
         signing-policy-slug: '${{ secrets.SIGN_POLICY_SLUG }}'
         artifact-configuration-slug: 'signing_dll'
-        github-artifact-id: '${{ steps.get_dll_artifact.outputs.result }}'
+        github-artifact-id: '${{ steps.upload_dll.outputs.artifact-id }}'
         wait-for-completion: 'true'
         output-artifact-directory: 'src/signed'
 
@@ -163,6 +148,7 @@ jobs:
       shell: pwsh
 
     - name: Upload unsigned EXE artifacts
+      id: upload_exes
       uses: actions/upload-artifact@v7
       with:
         name: ${{ matrix.unsigned_exe_name }}
@@ -171,22 +157,6 @@ jobs:
           src/dist/yasbc.exe
           src/dist/yasb_cloud.exe
           src/dist/yasb_addons.exe
-
-    - name: Get unsigned-exes artifact id
-      id: get_exes_artifact
-      uses: actions/github-script@v9
-      env:
-        ARTIFACT_NAME: ${{ matrix.unsigned_exe_name }}
-      with:
-        github-token: ${{ secrets.PAT }}
-        script: |
-          const { owner, repo } = context.repo;
-          const run_id = context.runId;
-          const expectedName = process.env.ARTIFACT_NAME;
-          const res = await github.rest.actions.listWorkflowRunArtifacts({ owner, repo, run_id });
-          const artifact = res.data.artifacts.find(a => a.name === expectedName);
-          if (!artifact) throw new Error(`${expectedName} artifact not found`);
-          return artifact.id;
 
     - name: Submit EXE signing request
       id: sign_exes
@@ -197,7 +167,7 @@ jobs:
         project-slug: 'yasb'
         signing-policy-slug: '${{ secrets.SIGN_POLICY_SLUG }}'
         artifact-configuration-slug: 'signing_executable'
-        github-artifact-id: '${{ steps.get_exes_artifact.outputs.result }}'
+        github-artifact-id: '${{ steps.upload_exes.outputs.artifact-id }}'
         wait-for-completion: 'true'
         output-artifact-directory: 'src/signed'
 
@@ -237,26 +207,11 @@ jobs:
       shell: pwsh
 
     - name: Upload unsigned MSI
+      id: upload_msi
       uses: actions/upload-artifact@v7
       with:
         name: ${{ matrix.unsigned_msi_name }}
         path: src/dist/out/*.msi
-
-    - name: Get unsigned-msi artifact id
-      id: get_msi_artifact
-      uses: actions/github-script@v9
-      env:
-        ARTIFACT_NAME: ${{ matrix.unsigned_msi_name }}
-      with:
-        github-token: ${{ secrets.PAT }}
-        script: |
-          const { owner, repo } = context.repo;
-          const run_id = context.runId;
-          const expectedName = process.env.ARTIFACT_NAME;
-          const res = await github.rest.actions.listWorkflowRunArtifacts({ owner, repo, run_id });
-          const artifact = res.data.artifacts.find(a => a.name === expectedName);
-          if (!artifact) throw new Error(`${expectedName} artifact not found`);
-          return artifact.id;
 
     - name: Submit MSI signing request
       id: sign_msi
@@ -267,7 +222,7 @@ jobs:
         project-slug: 'yasb'
         signing-policy-slug: '${{ secrets.SIGN_POLICY_SLUG }}'
         artifact-configuration-slug: 'signing_installer'
-        github-artifact-id: '${{ steps.get_msi_artifact.outputs.result }}'
+        github-artifact-id: '${{ steps.upload_msi.outputs.artifact-id }}'
         wait-for-completion: 'true'
         output-artifact-directory: 'src/signed'
 
