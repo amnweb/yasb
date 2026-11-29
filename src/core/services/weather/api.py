@@ -135,7 +135,11 @@ def read_reply(reply: QNetworkReply) -> tuple[Any, str]:
         return (data, "") if data is not None else (None, "Open-Meteo sent an answer YASB could not read.")
     status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
     reason = cast(dict[str, Any], data).get("reason") if isinstance(data, dict) else None
-    logging.warning("Open-Meteo request failed: %s %s %s", error.name, status, reason or "")
+    if status:
+        problem = f"HTTP {status}, {reason}" if reason else f"HTTP {status}"
+    else:
+        problem = reply.errorString()
+    logging.warning("Open-Meteo request failed: %s", problem)
     if reason:
         return None, f"Open-Meteo: {reason}"
     if status:

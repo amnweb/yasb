@@ -77,10 +77,10 @@ def _init_com() -> None:
     """Join the thread to a COM apartment if it is not already in one."""
     try:
         comtypes.CoInitializeEx()  # pyright: ignore[reportUnknownMemberType]
-    except (OSError, COMError) as e:
+    except OSError, COMError:
         # Usually means the thread is already in a multi-threaded apartment,
         # which is fine for our purposes.
-        logger.debug("CoInitializeEx declined: %s", e)
+        pass
 
 
 class VirtualDesktopApi:
@@ -124,7 +124,7 @@ class VirtualDesktopApi:
                     provider, interfaces.IVirtualDesktopManagerInternal2, CLSID_VirtualDesktopManagerInternal
                 )
             except COMError:
-                logger.debug("IVirtualDesktopManagerInternal2 unavailable; desktops cannot be renamed")
+                logger.info("IVirtualDesktopManagerInternal2 unavailable; desktops cannot be renamed")
 
         logger.info("Virtual desktop COM ready (tier %d, build %d)", interfaces.tier, sys.getwindowsversion().build)
         return com
@@ -302,7 +302,6 @@ class VirtualDesktopApi:
         try:
             return view.GetAppUserModelId()
         except COMError:
-            logger.debug("Window has no app user model id")
             return None
 
     def is_app_pinned(self, view: Any) -> bool:

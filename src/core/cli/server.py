@@ -65,7 +65,6 @@ class LogPipeServer:
         self.server_thread = threading.Thread(target=self._run_server, daemon=True)
         self.server_thread.name = "LogPipeServer"
         self.server_thread.start()
-        logger.info("Log pipe server started")
 
     def stop(self):
         """Stop the logging pipe server"""
@@ -73,7 +72,6 @@ class LogPipeServer:
         if self.server_thread and self.server_thread.is_alive():
             self.server_thread.join(timeout=0.1)
             self.stop_event.clear()
-        logger.info("Log pipe server stopped")
 
     def _run_server(self):
         """Run the logging pipe server loop"""
@@ -104,8 +102,6 @@ class LogPipeServer:
                 time.sleep(0.1)
                 continue
 
-            logger.debug("Log pipe server client connected")
-
             root_logger = logging.getLogger()
             handler = PipeLogHandler(handle)
             handler.setLevel(root_logger.handlers[0].level if root_logger.handlers else logging.INFO)
@@ -116,7 +112,6 @@ class LogPipeServer:
             while True:
                 msg = read_message(handle)
                 if msg is None:
-                    logger.info("Client disconnected or read error. Err: %s", GetLastError())
                     time.sleep(0.1)
                     break
 
@@ -130,7 +125,6 @@ class LogPipeServer:
             DisconnectNamedPipe(handle)
             CloseHandle(handle)
             root_logger.removeHandler(handler)
-            logger.debug("Log pipe server client disconnected")
 
 
 class CliPipeHandler:
@@ -168,8 +162,6 @@ class CliPipeHandler:
         try:
             self.stop_event.set()
             self.log_server.stop()
-
-            logger.debug("CLI server stopped")
         except Exception as e:
             logger.error("Error stopping CLI server: %s", e)
 
@@ -209,7 +201,6 @@ class CliPipeHandler:
         """Handle a client connection and process commands"""
         success, data = ReadFile(pipe, 64 * 1024)
         if not success or len(data) == 0:
-            logger.info("CLI client disconnected or read error. Err: %s", GetLastError())
             return None
 
         full_command = data.decode("utf-8").strip()

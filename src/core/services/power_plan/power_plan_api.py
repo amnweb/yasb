@@ -178,7 +178,7 @@ class PowerPlans(QObject):
         try:
             key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, POWER_SCHEMES_KEY, access=winreg.KEY_NOTIFY)
         except OSError:
-            logger.debug("Could not watch Windows power plans", exc_info=True)
+            logger.warning("Could not watch Windows power plans", exc_info=True)
             return
 
         handle = CreateEvent(None, False, False, None)

@@ -889,11 +889,9 @@ def resolve_tier() -> int:
     """
     build = sys.getwindowsversion().build
     if build >= TIER_26100:
-        logger.debug("Virtual desktop tier %d selected from build %d", TIER_26100, build)
         return TIER_26100
     if build < TIER_20231:
         # Windows 10 shipped 19041 to 19045 on one shell generation.
-        logger.debug("Virtual desktop tier %d selected from build %d", TIER_WIN10, build)
         return TIER_WIN10
 
     provider = _service_provider()
@@ -903,7 +901,6 @@ def resolve_tier() -> int:
         # 22449 added a method to the 21313 interface without changing its GUID.
         if tier == TIER_21313 and build >= TIER_22449:
             tier = TIER_22449
-        logger.debug("Virtual desktop tier %d resolved by probe on build %d", tier, build)
         return tier
 
     tried = ", ".join(str(MANAGER_GUID_BY_TIER[t]) for t in PROBE_ORDER)

@@ -186,7 +186,7 @@ class IconService(QObject):
             try:
                 icon = _load(key)
             except Exception:
-                logger.debug("Failed to load the icon of %s", key.source, exc_info=True)
+                logger.warning("Failed to load the icon of %s", key.source, exc_info=True)
                 icon = None
 
             with self._lock:

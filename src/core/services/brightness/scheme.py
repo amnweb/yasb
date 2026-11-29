@@ -56,7 +56,7 @@ def set_scheme_brightness(value: int) -> bool:
     value = max(0, min(100, int(value)))
     scheme_ptr = POINTER(GUID)()
     if powrprof.PowerGetActiveScheme(None, byref(scheme_ptr)) != ERROR_SUCCESS:
-        logging.debug("set_scheme_brightness: PowerGetActiveScheme failed")
+        logging.warning("set_scheme_brightness: PowerGetActiveScheme failed")
         return False
     try:
         for writer in (powrprof.PowerWriteACValueIndex, powrprof.PowerWriteDCValueIndex):
@@ -70,10 +70,10 @@ def set_scheme_brightness(value: int) -> bool:
                 )
                 != ERROR_SUCCESS
             ):
-                logging.debug("set_scheme_brightness: PowerWrite failed")
+                logging.warning("set_scheme_brightness: PowerWrite failed")
                 return False
         if powrprof.PowerSetActiveScheme(None, scheme_ptr) != ERROR_SUCCESS:
-            logging.debug("set_scheme_brightness: PowerSetActiveScheme failed")
+            logging.warning("set_scheme_brightness: PowerSetActiveScheme failed")
             return False
         return True
     finally:

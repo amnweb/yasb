@@ -170,7 +170,7 @@ def _panorama_threshold(landscape: bool) -> float:
         # and otherwise falls back to the same defaults used here.
         return default
     except (OSError, ValueError) as exc:
-        logger.debug("Could not read %s (%s), using %s", name, exc, default)
+        logger.warning("Could not read %s (%s), using %s", name, exc, default)
         return default
     return value / 1000.0 if value else default
 
@@ -241,7 +241,7 @@ def _transcode_limits() -> tuple[int, int] | None:
         # Windows has not recorded them yet; it skips the resize in that case too.
         return None
     except (OSError, ValueError) as exc:
-        logger.debug("Could not read the wallpaper transcode limits (%s)", exc)
+        logger.warning("Could not read the wallpaper transcode limits (%s)", exc)
         return None
     if max_virtual_desktop > 0 and max_monitor > 0:
         return max_virtual_desktop, max_monitor
@@ -622,7 +622,6 @@ class WallpaperEngine(QObject):
         if not self._areas:
             self._skip()
             return
-        logger.debug("Transition %s to %s starts on %d monitors", self._animation, self._image_path, len(self._areas))
         self._wallpaper_loader = _ImageLoader(
             self._image_path, self._old_path, self._areas, self.fit_mode, self._bg_color
         )
@@ -646,7 +645,6 @@ class WallpaperEngine(QObject):
             self._skip()
             return
         self._shown = True
-        logger.debug("Transition to %s shown, ends in %d ms", self._image_path, self._ANIMATION_MS)
         # The compositor plays the animation by itself; this only tells when it is over
         QTimer.singleShot(self._ANIMATION_MS, self._on_finished)
 
@@ -729,13 +727,11 @@ class WallpaperEngine(QObject):
     def _on_finished(self) -> None:
         if not self._committed:
             self._committed = True
-            logger.debug("Transition to %s finished", self._image_path)
             self.finished.emit(self._image_path)
 
     def on_window_destroyed(self) -> None:
         """Windows destroyed the window, as Explorer replaces WorkerW for the new wallpaper. Destroyed before the
         animation ended, the transition ends here, so the wallpaper is still set."""
-        logger.debug("Transition window for %s destroyed by Windows", self._image_path)
         if not self._committed:
             logger.warning(
                 "Windows destroyed the wallpaper transition %s, the wallpaper is set without it",

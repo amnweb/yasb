@@ -126,7 +126,7 @@ class Win32AppBar:
         else:
             data.rc.left = geometry.x() + screen_width - size
         bar_info = f"Bar {bar_name}" if bar_name else "Bar"
-        logging.debug(
+        logging.info(
             "%s Created on Screen: %s [Bar Thickness: %spx, DPI Scale: %s]",
             bar_info,
             screen.name(),

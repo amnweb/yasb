@@ -128,7 +128,7 @@ def force_foreground_focus(hwnd: int) -> None:
             u32.SetForegroundWindow(hwnd)
             u32.SetFocus(hwnd)
     except Exception as e:
-        logging.debug("Failed to force foreground focus: %s", e)
+        logging.warning("Failed to force foreground focus: %s", e)
 
 
 def close_application(hwnd: int, force: bool = False):

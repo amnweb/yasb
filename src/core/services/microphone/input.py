@@ -42,7 +42,7 @@ class AudioInput(QObject):
             self._volume = round(volume.GetMasterVolumeLevelScalar() * 100) if volume else 0
             self._muted = bool(volume.GetMute()) if volume else False
         except Exception as e:
-            logging.debug("Could not read the microphone level: %s", e)
+            logging.warning("Could not read the microphone level: %s", e)
 
     @qml_property(bool, notify=deviceChanged)
     def available(self) -> bool:

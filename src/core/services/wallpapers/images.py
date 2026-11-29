@@ -54,11 +54,11 @@ def current_wallpapers(screens: dict[str, tuple[int, int, int, int]]) -> dict[st
             # The monitor's device interface path is the monitor ID IDesktopWallpaper takes.
             device = EnumDisplayDevices(info.szDevice, 0, EDD_GET_DEVICE_INTERFACE_NAME) if info else None
             if device is None:
-                logging.debug("Could not find the monitor of %s", name)
+                logging.warning("Could not find the monitor of %s", name)
                 continue
             wallpapers[name] = desktop.GetWallpaper(device.DeviceID)
         except Exception:
-            logging.debug("Could not read the wallpaper on %s", name, exc_info=True)
+            logging.warning("Could not read the wallpaper on %s", name, exc_info=True)
     return wallpapers
 
 
@@ -103,6 +103,6 @@ class FolderScanner(QRunnable):
             try:
                 current = find_wallpapers(files, current_wallpapers(self.screens))
             except Exception:
-                logging.debug("Could not read the current wallpapers", exc_info=True)
+                logging.warning("Could not read the current wallpapers", exc_info=True)
         self.signals.finished.emit(files, current)
         thumbnails.prune()

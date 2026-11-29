@@ -39,7 +39,7 @@ async def _query_monitor(device_path: str) -> DisplayTarget:
         is_internal = monitor.connection_kind == DisplayMonitorConnectionKind.INTERNAL
         return DisplayTarget(name, connector, is_internal)
     except Exception as ex:
-        logging.debug("DisplayMonitor lookup failed: %s", ex)
+        logging.warning("DisplayMonitor lookup failed: %s", ex)
         return DisplayTarget("", "", False)
 
 

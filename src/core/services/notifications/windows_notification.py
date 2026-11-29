@@ -119,7 +119,6 @@ class WindowsNotificationEventListener(QThread):
 
     def _cleanup(self):
         """Clean up thread resources and unregister events."""
-        logging.info("Notification service stopped")
         for event, signal, slot in self._events:
             self.event_service.unregister_event(event, signal)
             try:
@@ -175,7 +174,6 @@ class WindowsNotificationEventListener(QThread):
                 self._wnf_sub = sub
                 self._wnf_active = True
                 return True
-            logging.debug("%s unavailable (0x%08X)", name, status & 0xFFFFFFFF)
         except Exception:
             logging.exception("Failed to subscribe to %s", name)
         return False
@@ -185,10 +183,8 @@ class WindowsNotificationEventListener(QThread):
         if self._wnf_active or not WNF_SUPPORTED:
             return
         if self._try_subscribe(WNF_SHEL_NOTIFICATION_TOTAL, "WNF_SHEL_NOTIFICATION_TOTAL"):
-            logging.info("Notification service started (WNF_SHEL_NOTIFICATION_TOTAL)")
             return
         if self._try_subscribe(WNF_SHEL_NOTIFICATIONS, "WNF_SHEL_NOTIFICATIONS"):
-            logging.info("Notification service started (WNF_SHEL_NOTIFICATIONS)")
             return
         logging.error("Notification service failed to subscribe to WNF")
 
@@ -202,7 +198,6 @@ class WindowsNotificationEventListener(QThread):
             pass
         self._wnf_sub = None
         self._wnf_active = False
-        logging.debug("Unsubscribed from WNF notifications")
 
     def _wnf_toast_callback(
         self,
@@ -250,7 +245,7 @@ class WindowsNotificationEventListener(QThread):
         try:
             future = asyncio.run_coroutine_threadsafe(function(*args), loop)
         except RuntimeError as e:
-            logging.debug("Failed to schedule %s: %s", function.__name__, e)
+            logging.warning("Failed to schedule %s: %s", function.__name__, e)
             return False
         future.add_done_callback(_log_task_error)
         return True
@@ -296,7 +291,7 @@ class WindowsNotificationEventListener(QThread):
         try:
             self._listener.remove_notification(notification_id)
         except Exception as e:
-            logging.debug("Failed to remove notification %s: %s", notification_id, e)
+            logging.warning("Failed to remove notification %s: %s", notification_id, e)
         self._schedule_refresh()
 
     async def _clear(self, aumid: str | None):
@@ -309,7 +304,7 @@ class WindowsNotificationEventListener(QThread):
             try:
                 ToastNotificationManager.history.clear(app)
             except Exception as e:
-                logging.debug("Failed to clear the notifications of %s: %s", app, e)
+                logging.warning("Failed to clear the notifications of %s: %s", app, e)
         if aumid is None:
             try:
                 leftovers = [n.id for n in await listener.get_notifications_async(NotificationKinds.TOAST)]
@@ -322,7 +317,7 @@ class WindowsNotificationEventListener(QThread):
             try:
                 listener.remove_notification(notification_id)
             except Exception as e:
-                logging.debug("Failed to remove notification %s: %s", notification_id, e)
+                logging.warning("Failed to remove notification %s: %s", notification_id, e)
         self._schedule_refresh()
 
 
@@ -385,7 +380,7 @@ def _get_texts(notification: UserNotification) -> list[str]:
         # an empty text element comes back as whitespace
         return [text for element in binding.get_text_elements() if (text := (element.text or "").strip())]
     except Exception as e:
-        logging.debug("Notification %s has no readable text: %s", notification.id, e)
+        logging.warning("Notification %s has no readable text: %s", notification.id, e)
         return []
 
 
@@ -396,7 +391,7 @@ def _read_toast_xml(aumid: str, count: int) -> list[ET.Element]:
     try:
         history = ToastNotificationManager.history.get_history(aumid)
     except Exception as e:
-        logging.debug("Failed to read the toast history of %s: %s", aumid, e)
+        logging.warning("Failed to read the toast history of %s: %s", aumid, e)
         return []
     toasts: list[ET.Element] = []
     for toast in history:

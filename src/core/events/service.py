@@ -51,7 +51,7 @@ class EventService(QObject):
                 try:
                     event_signal.emit(*args)
                 except Exception:
-                    logging.debug("Failed to emit signal %s. Removing link to %s.", event_signal, event_type)
+                    logging.warning("Failed to emit signal %s. Removing link to %s.", event_signal, event_type)
                     with self._mutex:
                         if event_signal in event_signals:
                             event_signals.remove(event_signal)

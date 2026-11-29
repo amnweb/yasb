@@ -442,7 +442,7 @@ class WifiNetworks(QObject):
                 status = wlan.connect(ssid, password, auto_connect, hidden)
                 error = "" if status == WiFiConnectionStatus.SUCCESS else CONNECT_ERRORS.get(status, error)
             except OSError as problem:
-                logger.debug("Could not connect to the network: %s", problem)
+                logger.warning("Could not connect to the network: %s", problem)
                 if problem.winerror == E_ACCESSDENIED:
                     error = "accessDenied"
             finally:
@@ -459,7 +459,7 @@ class WifiNetworks(QObject):
         self._read_networks()
 
     def _on_failed(self, error: str) -> None:
-        logger.debug("Wi-Fi request failed: %s", error)
+        logger.warning("Wi-Fi request failed: %s", error)
         self._error = error
         self._error_timer.start()
         self.stateChanged.emit()

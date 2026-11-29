@@ -101,14 +101,14 @@ class WlanClient:
         result = WlanOpenHandle(2, None, byref(version), byref(self._handle))
         if result != ERROR_SUCCESS:
             self._handle = HANDLE()
-            logger.debug("WLAN service unavailable: %s", format_error_message(result))
+            logger.warning("WLAN service unavailable: %s", format_error_message(result))
             return False
         if self._callback is not None:
             result = WlanRegisterNotification(self._handle, self._source, True, self._callback, None, None, None)
             self.notifying = result == ERROR_SUCCESS
             # Signal changes need location access, so Windows refusing them is expected.
             if result not in (ERROR_SUCCESS, ACCESS_DENIED):
-                logger.debug("Could not register for WLAN notifications: %s", format_error_message(result))
+                logger.warning("Could not register for WLAN notifications: %s", format_error_message(result))
         return True
 
     def close(self) -> None:
@@ -129,7 +129,7 @@ class WlanClient:
         pointer = POINTER(WLAN_INTERFACE_INFO_LIST)()
         result = WlanEnumInterfaces(self._handle, None, byref(pointer))
         if result != ERROR_SUCCESS:
-            logger.debug("Could not list WLAN interfaces: %s", format_error_message(result))
+            logger.warning("Could not list WLAN interfaces: %s", format_error_message(result))
             return []
         try:
             info = pointer.contents
@@ -153,7 +153,7 @@ class WlanClient:
                 return ScanStatus.ACCESS_DENIED
             if result == ERROR_NDIS_DOT11_POWER_STATE_INVALID:
                 return ScanStatus.ADAPTER_OFF
-            logger.debug("Could not scan for Wi-Fi networks: %s", format_error_message(result))
+            logger.warning("Could not scan for Wi-Fi networks: %s", format_error_message(result))
             return ScanStatus.ERROR
         return ScanStatus.SUCCESS
 
@@ -164,7 +164,7 @@ class WlanClient:
         if result != ERROR_SUCCESS:
             # Without location access or with the radio off, Windows refuses; the scan reports both.
             if result not in (ACCESS_DENIED, ERROR_NDIS_DOT11_POWER_STATE_INVALID):
-                logger.debug("Could not list Wi-Fi networks: %s", format_error_message(result))
+                logger.warning("Could not list Wi-Fi networks: %s", format_error_message(result))
             return []
         try:
             listing = pointer.contents
@@ -232,7 +232,7 @@ class WlanClient:
         for interface in self._interfaces():
             result = WlanDeleteProfile(self._handle, byref(interface), profile, None)
             if result != ERROR_SUCCESS:
-                logger.debug("Could not forget the network: %s", format_error_message(result))
+                logger.warning("Could not forget the network: %s", format_error_message(result))
 
     def set_auto_connect(self, profile: str, auto_connect: bool) -> None:
         if not self.open():
@@ -249,7 +249,7 @@ class WlanClient:
             if result != ERROR_SUCCESS:
                 text = create_unicode_buffer(256)
                 WlanReasonCodeToString(reason.value, len(text), text, None)
-                logger.debug("Could not change the profile: %s", text.value)
+                logger.warning("Could not change the profile: %s", text.value)
 
 
 def _adapter() -> WiFiAdapter | None:

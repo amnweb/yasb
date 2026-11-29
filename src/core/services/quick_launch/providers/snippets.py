@@ -129,7 +129,7 @@ class SnippetsProvider(BaseProvider):
                                 snippets.append(snippet)
                     return snippets
         except Exception as e:
-            logging.debug("Failed to load snippets: %s", e)
+            logging.warning("Failed to load snippets: %s", e)
         return []
 
     def _save_snippets(self):
@@ -138,7 +138,7 @@ class SnippetsProvider(BaseProvider):
             with open(_SNIPPETS_FILE, "w", encoding="utf-8") as f:
                 json.dump(self._snippets, f, ensure_ascii=False, indent=2)
         except Exception as e:
-            logging.debug("Failed to save snippets: %s", e)
+            logging.warning("Failed to save snippets: %s", e)
 
     def _find_snippet(self, snippet_id: str) -> dict[str, Any] | None:
         for s in self._snippets:

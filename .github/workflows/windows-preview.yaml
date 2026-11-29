@@ -2,6 +2,14 @@ name: Build Preview Release
 
 on:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Rolling release to publish'
+        type: choice
+        options:
+          - preview
+          - dev
+        default: preview
 
 permissions:
   contents: read
@@ -132,11 +140,13 @@ jobs:
         .\venv\Scripts\Activate
         $settingsPath = "src/settings.py"
         $content = Get-Content $settingsPath -Raw
-        $replacement = 'RELEASE_CHANNEL = "preview-' + $env:COMMIT_HASH + '"'
+        $replacement = 'RELEASE_CHANNEL = "' + $env:CHANNEL + '-' + $env:COMMIT_HASH + '"'
         $content = $content -replace 'RELEASE_CHANNEL = "stable"', $replacement
         Set-Content -Path $settingsPath -Value $content -NoNewline
-        Write-Host "Updated RELEASE_CHANNEL to preview-$env:COMMIT_HASH"
+        Write-Host "Updated RELEASE_CHANNEL to $env:CHANNEL-$env:COMMIT_HASH"
       shell: pwsh
+      env:
+        CHANNEL: ${{ inputs.channel }}
 
     - name: Install dependencies
       run: |
@@ -160,6 +170,7 @@ jobs:
           src/dist/yasb.exe
           src/dist/yasbc.exe
           src/dist/yasb_cloud.exe
+          src/dist/yasb_addons.exe
 
     - name: Get unsigned-exes artifact id
       id: get_exes_artifact
@@ -291,7 +302,7 @@ jobs:
     - name: Upload Artifacts
       uses: actions/upload-artifact@v7
       with:
-        name: yasb-preview-${{ steps.get_info.outputs.COMMIT_HASH }}-${{ matrix.artifact_suffix }}
+        name: yasb-${{ inputs.channel }}-${{ steps.get_info.outputs.COMMIT_HASH }}-${{ matrix.artifact_suffix }}
         path: |
           src/dist/out/*.msi
         retention-days: 10
@@ -349,7 +360,7 @@ jobs:
     - name: Download MSI artifacts
       uses: actions/download-artifact@v8
       with:
-        pattern: yasb-preview-*
+        pattern: yasb-${{ inputs.channel }}-*
         path: artifacts
         merge-multiple: true
 
@@ -358,19 +369,21 @@ jobs:
         cd artifacts
         sha256sum *.msi > checksums.txt
 
-    - name: Delete existing preview release
+    - name: Delete existing ${{ inputs.channel }} release
       run: |
-        gh release delete preview --yes || true
-        git tag -d preview || true
-        git push origin :refs/tags/preview || true
+        gh release delete "$CHANNEL" --yes || true
+        git tag -d "$CHANNEL" || true
+        git push origin ":refs/tags/$CHANNEL" || true
       env:
         GH_TOKEN: ${{ github.token }}
+        CHANNEL: ${{ inputs.channel }}
 
     - name: Create GitHub Release
       uses: softprops/action-gh-release@v3
       with:
-        name: YASB ${{ steps.release_info.outputs.BASE_VERSION }} Preview (${{ steps.release_info.outputs.COMMIT_HASH }})
-        tag_name: preview
+        name: YASB ${{ steps.release_info.outputs.BASE_VERSION }} ${{ inputs.channel == 'dev' && 'Dev' || 'Preview' }} (${{ steps.release_info.outputs.COMMIT_HASH }})
+        tag_name: ${{ inputs.channel }}
+        target_commitish: ${{ github.sha }}
         prerelease: true
         files: |
           artifacts/*.msi

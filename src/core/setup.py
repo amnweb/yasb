@@ -102,9 +102,7 @@ def build_config(choices: SetupChoices) -> dict[str, Any]:
     bar["reserve_space"] = choices.reserve_space
     bar["backdrop"] = choices.backdrop
     bar["widgets"] = {position: list(names) for position in POSITIONS if (names := choices.widgets.get(position))}
-    fields = YasbConfig.model_fields
     config: dict[str, Any] = {
-        "debug": fields["debug"].default,
         "update_check": choices.update_check,
         "theme": THEME_NAME,
         "bars": {BAR_NAME: bar},

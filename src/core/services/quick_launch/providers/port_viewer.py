@@ -65,7 +65,7 @@ def _read_netstat() -> list[_NetstatEntry]:
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
         except Exception as e:
-            logging.debug("Port Viewer: netstat failed: %s", e)
+            logging.warning("Port Viewer: netstat failed: %s", e)
             return []
 
     entries: list[_NetstatEntry] = []
@@ -187,7 +187,7 @@ class PortViewerProvider(BaseProvider):
         try:
             pid_to_name = {process.pid: process.exe for process in snapshot_processes()}
         except Exception as e:
-            logging.debug("Port Viewer: process enumeration failed: %s", e)
+            logging.warning("Port Viewer: process enumeration failed: %s", e)
             pid_to_name = {}
 
         entries = _read_netstat()
@@ -313,7 +313,7 @@ class PortViewerProvider(BaseProvider):
                 if clipboard and text:
                     clipboard.setText(text)
             except Exception as e:
-                logging.debug("Port Viewer: clipboard copy failed: %s", e)
+                logging.warning("Port Viewer: clipboard copy failed: %s", e)
             return False
 
         if mode == "kill":
@@ -325,9 +325,9 @@ class PortViewerProvider(BaseProvider):
                 if ok:
                     logging.info("Port Viewer: terminated PID %s", pid)
                 else:
-                    logging.debug("Port Viewer: failed to terminate PID %s", pid)
+                    logging.warning("Port Viewer: failed to terminate PID %s", pid)
             except Exception as e:
-                logging.debug("Port Viewer: terminate failed: %s", e)
+                logging.warning("Port Viewer: terminate failed: %s", e)
             return False
 
         return False

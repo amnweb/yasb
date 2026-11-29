@@ -72,7 +72,7 @@ class AppChanges(QObject):
             try:
                 remove(token)
             except Exception as e:
-                logging.debug("Could not stop watching app packages: %s", e)
+                logging.warning("Could not stop watching app packages: %s", e)
         self._handlers.clear()
         self._catalog = None
         if self._collector is not None:

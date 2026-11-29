@@ -297,7 +297,7 @@ class IpInfoProvider(BaseProvider):
             logging.warning("IP Info: failed to fetch public IP: %s", reason)
             results.append(self._make_result("Could not fetch public IP", "Check your internet connection", ""))
         except Exception as e:
-            logging.debug("IP Info: unexpected error fetching public IP: %s", e)
+            logging.warning("IP Info: unexpected error fetching public IP: %s", e)
             results.append(self._make_result("Could not fetch public IP", str(e), ""))
 
         return results
@@ -484,7 +484,7 @@ class IpInfoProvider(BaseProvider):
         except socket.gaierror:
             results.append(self._make_result(f"Could not resolve '{hostname}'", "DNS lookup failed", ""))
         except Exception as e:
-            logging.debug("IP Info: DNS lookup error: %s", e)
+            logging.warning("IP Info: DNS lookup error: %s", e)
             results.append(self._make_result("DNS lookup failed", str(e), ""))
 
         return results

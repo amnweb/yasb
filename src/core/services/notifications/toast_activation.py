@@ -107,6 +107,6 @@ def get_install_folder(aumid: str) -> Path | None:
     try:
         folder = AppInfo.get_from_app_user_model_id(aumid).package.installed_path
     except Exception as e:
-        logging.debug("No install folder for %s: %s", aumid, e)
+        logging.warning("No install folder for %s: %s", aumid, e)
         return None
     return Path(folder) if folder else None

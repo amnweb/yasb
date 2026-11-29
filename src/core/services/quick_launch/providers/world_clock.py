@@ -287,7 +287,7 @@ class WorldClockProvider(BaseProvider):
                 if isinstance(data, list):
                     return [c for c in cast(list[object], data) if isinstance(c, str) and c in _CITIES]
         except Exception as e:
-            logging.debug("Failed to load pinned cities: %s", e)
+            logging.warning("Failed to load pinned cities: %s", e)
         return []
 
     def _save_pinned(self):
@@ -296,7 +296,7 @@ class WorldClockProvider(BaseProvider):
             with open(_PINNED_FILE, "w", encoding="utf-8") as f:
                 json.dump(self._pinned, f, ensure_ascii=False, indent=2)
         except Exception as e:
-            logging.debug("Failed to save pinned cities: %s", e)
+            logging.warning("Failed to save pinned cities: %s", e)
 
     def is_pinned(self, city: str) -> bool:
         return city in self._pinned

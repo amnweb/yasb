@@ -63,7 +63,7 @@ def get_default_app_icon() -> Image.Image | None:
         size = GetSystemMetrics(SM_CXICON)
         default_hicon = LoadImage(0, MAKEINTRESOURCE(IDI_APPLICATION), IMAGE_ICON, size, size, LR_SHARED)
     except Exception as e:
-        logging.debug("Failed to get default icon: %s", e)
+        logging.warning("Failed to get default icon: %s", e)
         return None
     return hicon_to_image(default_hicon) if default_hicon else None
 

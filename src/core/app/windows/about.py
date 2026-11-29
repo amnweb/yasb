@@ -24,8 +24,8 @@ def release_notes_url() -> str:
     if RELEASE_CHANNEL.startswith("pr-"):
         number = RELEASE_CHANNEL.split("-", 1)[1].split("-", 1)[0]
         return f"{GITHUB_URL}/pull/{number}" if number.isdigit() else GITHUB_URL
-    if RELEASE_CHANNEL.startswith("preview-"):
-        return f"{GITHUB_URL}/releases/tag/preview"
+    if RELEASE_CHANNEL.startswith(("preview-", "dev-")):
+        return f"{GITHUB_URL}/releases/tag/{RELEASE_CHANNEL.split('-', 1)[0]}"
     return f"{GITHUB_URL}/releases/tag/v{BUILD_VERSION}"
 
 

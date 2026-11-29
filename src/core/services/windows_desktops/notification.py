@@ -201,7 +201,6 @@ class DesktopNotificationListener:
             self._sink = None
             self._cookie = None
             return False
-        logger.info("Registered for virtual desktop notifications (cookie=%s)", self._cookie)
         self._start_view_changes()
         return True
 
@@ -224,26 +223,22 @@ class DesktopNotificationListener:
             self._views = None
             self._view_sink = None
             self._view_cookie = None
-            return
-        logger.info("Registered for window changes (cookie=%s)", self._view_cookie)
 
     def stop(self) -> None:
         """Unregister and drop the sink. Safe to call when not started."""
         if self._cookie is not None and self._service is not None:
             try:
                 self._service.Unregister(self._cookie)
-                logger.info("Unregistered virtual desktop notifications (cookie=%s)", self._cookie)
             except Exception:
-                logger.debug("Failed to unregister virtual desktop notifications", exc_info=True)
+                logger.warning("Failed to unregister virtual desktop notifications", exc_info=True)
         self._cookie = None
         self._service = None
         self._sink = None
         if self._view_cookie is not None and self._views is not None:
             try:
                 self._views.UnregisterForApplicationViewChanges(self._view_cookie)
-                logger.info("Unregistered window changes (cookie=%s)", self._view_cookie)
             except Exception:
-                logger.debug("Failed to unregister window changes", exc_info=True)
+                logger.warning("Failed to unregister window changes", exc_info=True)
         self._views = None
         self._view_sink = None
         self._view_cookie = None

@@ -62,12 +62,13 @@ class _LogFile(RotatingFileHandler):
 def _suppress_third_party_warnings():
     """Suppress noisy warnings and logs from third-party libraries."""
     logging.getLogger("asyncio").setLevel(logging.WARNING)
+    logging.getLogger("PIL").setLevel(logging.INFO)
     logging.getLogger("comtypes").setLevel(logging.ERROR)
     warnings.filterwarnings("ignore", category=UserWarning, module="pycaw")
 
 
 # Suppress Qt internal messages (e.g. QObject::disconnect wildcard warnings from QWebSocket)
-_QT_SUPPRESSED_PREFIXES = ("QObject::disconnect", "Could not create pixmap from")
+_QT_SUPPRESSED_PREFIXES = ("QObject::disconnect", "Could not create pixmap from", "Retrying to obtain clipboard")
 _QT_LEVELS = {
     QtMsgType.QtDebugMsg: logging.DEBUG,
     QtMsgType.QtInfoMsg: logging.INFO,
@@ -95,11 +96,11 @@ def init_logger(path: str = LOG_PATH, app: str = APP_NAME):
     _install_qt_message_filter()
     # File handler should be without colors
     file_handler = _LogFile(path, maxBytes=1024 * 1024, backupCount=5, encoding="utf-8")
-    file_handler.setLevel(logging.INFO)
+    file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(logging.Formatter(LOG_FORMAT, datefmt=LOG_DATETIME))
     # Configure logging with colors
     console_handler = logging.StreamHandler()
-    console_handler.setLevel(logging.INFO)
+    console_handler.setLevel(logging.DEBUG)
     console_handler.setFormatter(ColoredFormatter(CONSOLE_FORMAT, datefmt=CONSOLE_DATETIME))
     handlers: list[logging.Handler] = [file_handler, console_handler]
     logging.basicConfig(level=logging.DEBUG, handlers=handlers)
@@ -107,9 +108,3 @@ def init_logger(path: str = LOG_PATH, app: str = APP_NAME):
     if file_handler.stream is not None:
         faulthandler.enable(file=file_handler.stream, all_threads=True, c_stack=False)
     logging.info("%s v%s", app, BUILD_VERSION)
-
-
-def enable_debug_logging():
-    """Lower all root-logger handlers to DEBUG level."""
-    for handler in logging.root.handlers:
-        handler.setLevel(logging.DEBUG)

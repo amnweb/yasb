@@ -41,7 +41,7 @@ def _write_json(name: str, data: dict[str, Any]) -> None:
     try:
         app_data_path(name).write_text(json.dumps(data), encoding="utf-8")
     except OSError:
-        logging.debug("Could not save %s", name, exc_info=True)
+        logging.warning("Could not save %s", name, exc_info=True)
 
 
 class SourceFeed(Feed[tuple[str, int]]):

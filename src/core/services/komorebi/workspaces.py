@@ -228,7 +228,7 @@ class KomorebiWorkspacesModel(QObject):
             try:
                 workspaces = self._read_workspaces(state, monitor)
             except KeyError, TypeError, AttributeError:
-                logger.debug("Komorebi sent a state YASB could not read", exc_info=True)
+                logger.warning("Komorebi sent a state YASB could not read", exc_info=True)
 
         current = (
             state is not None,

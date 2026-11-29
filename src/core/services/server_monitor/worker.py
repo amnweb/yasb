@@ -95,7 +95,7 @@ def check_server(name: str, server: str, ssl_verify: bool, ssl_check: bool, time
             with response:
                 code, final_url = response.code, response.url
     except (OSError, ValueError, http.client.HTTPException) as exc:
-        logger.debug("Server '%s' is unreachable: %s", url, exc)
+        logger.warning("Server '%s' is unreachable: %s", url, exc)
         return result
 
     if code is None:
@@ -120,5 +120,5 @@ def _check_ssl_expiry(url: str, context: ssl.SSLContext, timeout: int) -> int | 
         if der:
             return (_cert_not_after(der) - datetime.now(UTC)).days
     except (OSError, ValueError, IndexError) as exc:
-        logger.debug("SSL check failed for '%s': %s", url, exc)
+        logger.warning("SSL check failed for '%s': %s", url, exc)
     return None

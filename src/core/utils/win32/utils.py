@@ -195,13 +195,13 @@ def _find_package(full_name: str) -> Package | None:
         if package:
             return package
     except Exception as e:
-        logging.debug("Direct UWP lookup failed for %s: %s", full_name, e)
+        logging.warning("Direct UWP lookup failed for %s: %s", full_name, e)
     try:
         for package in PackageManager().find_packages_for_user(""):
             if package.id.full_name == full_name:
                 return package
     except Exception as e:
-        logging.debug("Fallback UWP lookup failed for %s: %s", full_name, e)
+        logging.warning("Fallback UWP lookup failed for %s: %s", full_name, e)
     return None
 
 
@@ -241,7 +241,7 @@ def get_app_name_from_pid(pid: int) -> str | None:
             names = get_version_strings(exe_path, ("FileDescription", "ProductName"))
             return names.get("FileDescription") or names.get("ProductName")
     except Exception as e:
-        logging.debug("Failed to get app name for PID %s: %s", pid, e)
+        logging.warning("Failed to get app name for PID %s: %s", pid, e)
     return None
 
 
@@ -254,7 +254,7 @@ def get_app_name_from_aumid(aumid: str) -> str | None:
                 if package.id.family_name == family and (name := _package_app_name(package, aumid)):
                     return name
     except Exception as e:
-        logging.debug("Failed to get UWP app name from PackageManager: %s", e)
+        logging.warning("Failed to get UWP app name from PackageManager: %s", e)
     return None
 
 

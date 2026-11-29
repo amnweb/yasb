@@ -64,7 +64,6 @@ class GitHubDataManager:
         cls._timer.start()
 
         cls._on_timer()
-        logging.info("GitHubDataManager started...")
 
     @classmethod
     def stop(cls) -> None:
@@ -136,7 +135,6 @@ class GitHubDataManager:
 
         with cls._lock:
             if cls._fetch_running:
-                logging.debug("GitHubDataManager fetch already in progress, skipping this cycle")
                 return
             cls._fetch_running = True
 

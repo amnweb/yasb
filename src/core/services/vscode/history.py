@@ -95,8 +95,6 @@ def load_recent_workspaces(state_file_path: str) -> list[RecentWorkspace]:
                             _add_recent_uri(result_list, file_uri, "file", remote_auth)
                     else:
                         logging.error("Unexpected entry type: %s", type(raw_entry).__name__)
-            else:
-                logging.debug("No recent workspaces found in %s", state_file_path)
             return result_list
     except Exception as e:
         logging.error("Error loading recent VS Code workspaces: %s", e)

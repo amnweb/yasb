@@ -155,7 +155,6 @@ class SystrayHook(QObject):
 
         # A message pipe that the DLL will connect to.
         # Using FILE_FLAG_OVERLAPPED for efficient waiting in a separate thread
-        logger.debug("Creating pipe %s...", MESSAGE_PIPE_NAME)
         self._message_pipe = CreateNamedPipe(
             MESSAGE_PIPE_NAME,
             PIPE_ACCESS_INBOUND | FILE_FLAG_OVERLAPPED,
@@ -257,11 +256,9 @@ class SystrayHook(QObject):
     def _run_pipe_session(self, pipe: int, h_event: int, buffer: ctypes.Array[ctypes.c_char]) -> None:
         """Connect and process messages until the DLL disconnects or shutdown begins."""
         try:
-            logger.debug("Waiting for DLL to connect")
             if not self._running or not self._connect_pipe(pipe, h_event) or not self._running:
                 return
 
-            logger.debug("DLL Connected")
             with self._state_lock:
                 self._unhook()
             self.update_icons.emit()
@@ -272,13 +269,8 @@ class SystrayHook(QObject):
                     break
                 self._process_message(message)
         except OSError as e:
-            if self._running:
-                if e.winerror == ERROR_BROKEN_PIPE:
-                    logger.debug("DLL Disconnected")
-                elif e.winerror == ERROR_OPERATION_ABORTED:
-                    logger.debug("Pipe operation aborted (closing)")
-                else:
-                    logger.error("Worker error: %s", e)
+            if self._running and e.winerror not in (ERROR_BROKEN_PIPE, ERROR_OPERATION_ABORTED):
+                logger.error("Worker error: %s", e)
         except Exception as e:
             if self._running:
                 logger.error("Worker error: %s", e)
@@ -353,7 +345,7 @@ class SystrayHook(QObject):
 
         if msg_type == 1:
             msg = data_bytes[4:].decode("utf-8", errors="ignore")
-            logger.debug(msg.strip())
+            logger.info(msg.strip())
         elif msg_type == 2:
             if len(data_bytes) < 28:
                 logger.error("Invalid COPYDATA message size: %s", len(data_bytes))

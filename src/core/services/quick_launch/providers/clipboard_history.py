@@ -112,7 +112,7 @@ class ClipboardHistoryProvider(BaseProvider):
                     return blob, img.size
             return blob, (0, 0)
         except Exception as exc:
-            logging.debug("Clipboard image read failed: %s", exc)
+            logging.warning("Clipboard image read failed: %s", exc)
             return b"", (0, 0)
 
     @staticmethod
@@ -130,7 +130,7 @@ class ClipboardHistoryProvider(BaseProvider):
             with ThreadPoolExecutor(max_workers=1) as pool:
                 result = pool.submit(self._get_history_items_mta).result(timeout=5)
         except Exception as exc:
-            logging.debug("Clipboard history query failed: %s", exc)
+            logging.warning("Clipboard history query failed: %s", exc)
             return "error", []
 
         status = result.status
@@ -353,7 +353,7 @@ class ClipboardHistoryProvider(BaseProvider):
                     Clipboard.set_history_item_as_content(item)
                     return True
         except Exception as exc:
-            logging.debug("Clipboard execute failed: %s", exc)
+            logging.warning("Clipboard execute failed: %s", exc)
             return False
 
         return False
@@ -379,7 +379,7 @@ class ClipboardHistoryProvider(BaseProvider):
                 try:
                     Clipboard.set_history_item_as_content(item)
                 except Exception as exc:
-                    logging.debug("Clipboard copy failed: %s", exc)
+                    logging.warning("Clipboard copy failed: %s", exc)
             return ProviderMenuActionResult(close_popup=True)
 
         if action_id == "delete":
@@ -390,7 +390,7 @@ class ClipboardHistoryProvider(BaseProvider):
                 try:
                     Clipboard.delete_item_from_history(item)
                 except Exception as exc:
-                    logging.debug("Clipboard delete failed: %s", exc)
+                    logging.warning("Clipboard delete failed: %s", exc)
             self._history_items.pop(item_id, None)
             return ProviderMenuActionResult(refresh_results=True)
 

@@ -25,8 +25,15 @@ as [JetBrainsMono Propo](https://github.com/ryanoasis/nerd-fonts/releases/latest
 ### Preview
 
 The [preview release](https://github.com/amnweb/yasb/releases/tag/preview) is built from the newest code. Its installers
-are `yasb-preview-x64.msi` and `yasb-preview-aarch64.msi`. `yasbc set-channel` switches an installed YASB between the
-stable and preview releases (see [YASB CLI](./CLI#yasbc-set-channel)).
+are `yasb-preview-x64.msi` and `yasb-preview-aarch64.msi`.
+
+### Dev
+
+The [dev release](https://github.com/amnweb/yasb/releases/tag/dev) holds early test builds. Its installers are
+`yasb-dev-x64.msi` and `yasb-dev-aarch64.msi`.
+
+`yasbc set-channel` switches an installed YASB between the stable, preview and dev releases (see
+[YASB CLI](./CLI#yasbc-set-channel)).
 
 ### Package managers
 

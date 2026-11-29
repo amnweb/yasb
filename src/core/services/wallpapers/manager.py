@@ -1,6 +1,5 @@
 import logging
 import os
-import time
 from typing import Any
 
 import comtypes.client
@@ -51,7 +50,6 @@ class WallpaperManager:
         """
         if cls._engine is not None:
             if cls._engine.playing:
-                logging.debug("A wallpaper transition is still playing, %s is not set", image_path)
                 return False
             cls._engine.close()
         if animation and monitor_id is None:
@@ -78,7 +76,7 @@ class WallpaperManager:
         try:
             return _desktop_wallpaper().GetWallpaper(None)
         except Exception:
-            logging.debug("Could not read the wallpaper Windows shows", exc_info=True)
+            logging.warning("Could not read the wallpaper Windows shows", exc_info=True)
             return ""
 
     @classmethod
@@ -97,11 +95,9 @@ class WallpaperManager:
 
     @classmethod
     def _apply(cls, image_path: str, monitor_id: str | None) -> bool:
-        start = time.perf_counter()
         try:
             _desktop_wallpaper().SetWallpaper(monitor_id, os.path.abspath(image_path))
         except Exception:
             logging.exception("Failed to set the wallpaper %s", image_path)
             return False
-        logging.debug("SetWallpaper of %s took %.0f ms", image_path, (time.perf_counter() - start) * 1000)
         return True

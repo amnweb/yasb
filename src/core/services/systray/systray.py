@@ -238,7 +238,6 @@ def broadcast_taskbar_created() -> None:
     try:
         message = RegisterWindowMessage("TaskbarCreated")
         SendNotifyMessage(HWND_BROADCAST, message, 0, 0)
-        logger.debug("Sent TaskbarCreated message: %s", message)
     finally:
         QTimer.singleShot(0, manager.unsuppress)
 
@@ -252,16 +251,15 @@ class _ClientThread(QThread):
     @override
     def run(self) -> None:
         threading.current_thread().name = self.name
-        logger.debug("%s thread is starting...", self.name)
         self.client.run()
 
 
 def _hook_usable() -> bool:
     if is_running_under_emulation():
-        logger.debug("Running under emulation. Systray hook disabled; falling back to legacy mode.")
+        logger.info("Running under emulation. Systray hook disabled; falling back to legacy mode.")
         return False
     if get_windows_host_arch() not in ("AMD64", "ARM64"):
-        logger.debug("Platform not supported by systray hook. Reverting to legacy mode.")
+        logger.info("Platform not supported by systray hook. Reverting to legacy mode.")
         return False
     if not hook_dll_exists():
         logger.warning("Systray hook DLL missing. Reverting to legacy mode.")
@@ -363,5 +361,5 @@ class SystrayIcons(QObject):
             if self._thread.isRunning():
                 self._thread.wait(3000)
         except Exception as e:
-            logger.debug("Error during thread cleanup: %s", e)
+            logger.warning("Error during thread cleanup: %s", e)
         SystrayIcons._instance = None

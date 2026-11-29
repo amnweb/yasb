@@ -130,7 +130,7 @@ class BookmarksProvider(BaseProvider):
                 if node:
                     self._walk_node(node, results, "")
         except Exception as e:
-            logging.debug("Bookmarks: chromium parse error: %s", e)
+            logging.warning("Bookmarks: chromium parse error: %s", e)
         return results
 
     def _walk_node(self, node: dict[str, Any], out: list[dict[str, Any]], folder: str) -> None:
@@ -168,7 +168,7 @@ class BookmarksProvider(BaseProvider):
             for title, url in rows:
                 results.append({"title": title or url, "url": url, "folder": ""})
         except Exception as e:
-            logging.debug("Bookmarks: firefox parse error: %s", e)
+            logging.warning("Bookmarks: firefox parse error: %s", e)
         finally:
             if tmp:
                 for suffix in ("", "-shm", "-wal"):

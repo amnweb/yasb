@@ -211,7 +211,6 @@ class BrightnessService(QObject):
         self._running = True
         self._stopped.clear()
         self._enumerate_monitors()
-        logging.info("BrightnessService started with %d monitors", len(self._monitors))
         threading.Thread(target=self._detect_capabilities_parallel, daemon=True, name="BrightnessDetect").start()
         threading.Thread(target=self._policy_message_loop, daemon=True, name="BrightnessPolicy").start()
         threading.Thread(target=self._ddc_poll_loop, daemon=True, name="BrightnessDDCPoll").start()
@@ -279,20 +278,20 @@ class BrightnessService(QObject):
         wc.hInstance = kernel32.GetModuleHandleW(None)
         wc.lpszClassName = class_name
         if not user32.RegisterClassW(byref(wc)) and GetLastError() not in (0, 1410):
-            logging.debug("BrightnessService: RegisterClassW failed")
+            logging.warning("BrightnessService: RegisterClassW failed")
             return
 
         hwnd = user32.CreateWindowExW(
             0, class_name, "YASB brightness policy", 0, 0, 0, 0, 0, HWND_MESSAGE, None, wc.hInstance, None
         )
         if not hwnd:
-            logging.debug("BrightnessService: CreateWindowExW failed")
+            logging.warning("BrightnessService: CreateWindowExW failed")
             return
         self._policy_hwnd = int(hwnd)
 
         notify = user32.RegisterPowerSettingNotification(hwnd, byref(self._policy_guid), DEVICE_NOTIFY_WINDOW_HANDLE)
         if not notify:
-            logging.debug("BrightnessService: RegisterPowerSettingNotification failed")
+            logging.warning("BrightnessService: RegisterPowerSettingNotification failed")
             user32.DestroyWindow(hwnd)
             self._policy_hwnd = None
             return
@@ -365,15 +364,11 @@ class BrightnessService(QObject):
                         # Duplicate/mirror: one HMONITOR can expose DDC on the
                         # external while WinRT still marks INTERNAL. Prefer scheme.
                         if monitor.is_internal:
-                            logging.debug(
-                                "Monitor %s: DDC ignored (internal) using scheme",
-                                hmonitor,
-                            )
                             pending_scheme.append(hmonitor)
                             continue
                         monitor.supports_ddc = True
                         monitor.tested = True
-                        logging.debug("Monitor %s: DDC=True scheme=False", hmonitor)
+                        logging.info("Monitor %s: DDC=True scheme=False", hmonitor)
                     brightness = self._vcp_read(hmonitor, VCP_BRIGHTNESS)
                     if brightness is not None:
                         with self._lock:
@@ -403,7 +398,7 @@ class BrightnessService(QObject):
                 can_scheme = monitor.is_internal and self._claim_scheme_owner(hmonitor)
                 monitor.supports_scheme = can_scheme
                 monitor.tested = True
-                logging.debug(
+                logging.info(
                     "Monitor %s: DDC=False scheme=%s internal=%s name=%s",
                     hmonitor,
                     monitor.supports_scheme,
@@ -440,13 +435,6 @@ class BrightnessService(QObject):
                 monitor.name = name
                 monitor.connection_type = target.connection_type
                 monitor.is_internal = target.is_internal
-            logging.debug(
-                "Monitor %s metadata: %s internal=%s conn=%s",
-                hmon,
-                name,
-                target.is_internal,
-                target.connection_type,
-            )
 
     def _claim_scheme_owner(self, hmonitor: int) -> bool:
         """Assign power-scheme brightness to one internal panel."""
@@ -507,7 +495,6 @@ class BrightnessService(QObject):
             index[0] += 1
             with self._lock:
                 self._monitors[hmon] = info
-            logging.debug("BrightnessService found monitor: %s device=%s", hmon, info.device)
             return True
 
         user32.EnumDisplayMonitors(None, None, MONITORENUMPROC(enum_callback), 0)

@@ -178,13 +178,13 @@ class FailingSession:
 
 
 def test_only_a_player_that_is_still_starting_is_not_an_error(service: MediaService, caplog: pytest.LogCaptureFixture):
-    for winerror, level in ((media_module.NOT_READY, logging.DEBUG), (-2147467259, logging.ERROR)):
+    for winerror, levels in ((media_module.NOT_READY, []), (-2147467259, [logging.ERROR])):
         add(service, "music", title="Before")
         service._sessions["music"] = cast(Any, FailingSession(winerror))
         caplog.clear()
         with caplog.at_level(logging.DEBUG, logger="WindowsMedia"):
             service._loop.run_until_complete(service._sync_properties("music"))
-        assert [record.levelno for record in caplog.records if record.name == "WindowsMedia"] == [level]
+        assert [record.levelno for record in caplog.records if record.name == "WindowsMedia"] == levels
         assert service._players["music"].title == "Before"
 
 

@@ -201,7 +201,7 @@ class WindowsDesktopService(QObject):
         except TimeoutError:
             logger.warning("Explorer is not answering, virtual desktops will appear once it does")
         except SHELL_UNAVAILABLE:
-            logger.debug("Could not read initial virtual desktop state", exc_info=True)
+            logger.warning("Could not read initial virtual desktop state", exc_info=True)
 
     def _run_in_thread(self, job: Callable[[], object]) -> None:
         self._job_queued.emit(job)
@@ -255,7 +255,7 @@ class WindowsDesktopService(QObject):
         try:
             populated = self._api.populated_guids()
         except SHELL_UNAVAILABLE:
-            logger.debug("Could not read which desktops have windows", exc_info=True)
+            logger.warning("Could not read which desktops have windows", exc_info=True)
             return
         if populated != self._populated:
             self._populated = populated
@@ -314,7 +314,7 @@ class WindowsDesktopService(QObject):
             self._reload_desktops()
             number = self._current_number()
         except SHELL_UNAVAILABLE:
-            logger.debug("Failed to read virtual desktop state after notification", exc_info=True)
+            logger.warning("Failed to read virtual desktop state after notification", exc_info=True)
             return
 
         if current_changed:
@@ -330,7 +330,7 @@ class WindowsDesktopService(QObject):
             count = len(self._desktops)
             number = self._current_number()
         except SHELL_UNAVAILABLE:
-            logger.debug("Failed to refresh virtual desktop state", exc_info=True)
+            logger.warning("Failed to refresh virtual desktop state", exc_info=True)
             return
         if count != self._last_count or number != self._last_number or update_buttons:
             self._last_count = count
@@ -406,7 +406,7 @@ class WindowsDesktopService(QObject):
             self._reload_desktops()
             number = self._current_number()
         except SHELL_UNAVAILABLE:
-            logger.debug("Virtual desktop poll failed", exc_info=True)
+            logger.warning("Virtual desktop poll failed", exc_info=True)
             return
 
         # The shell answered, so it may now accept a notification sink. Polling
@@ -437,7 +437,7 @@ class WindowsDesktopService(QObject):
             number = self._current_number()
             self._last_count = len(self._desktops)
         except SHELL_UNAVAILABLE:
-            logger.debug("Failed to read state for forced refresh", exc_info=True)
+            logger.warning("Failed to read state for forced refresh", exc_info=True)
             number = self._last_number
         self._last_number = number
         self.desktops_updated.emit({"index": number}, {"update_buttons": update_buttons})
@@ -463,7 +463,7 @@ class WindowsDesktopService(QObject):
         try:
             return service._resolve(service._current_number())
         except SHELL_UNAVAILABLE:
-            logger.debug("Could not read the current desktop", exc_info=True)
+            logger.warning("Could not read the current desktop", exc_info=True)
             return DesktopInfo(number=0, guid="", name="")
 
     @staticmethod
@@ -524,7 +524,7 @@ class WindowsDesktopService(QObject):
         except TimeoutError:
             return None
         except Exception:
-            logger.debug("Could not read the foreground window", exc_info=True)
+            logger.warning("Could not read the foreground window", exc_info=True)
             return None
 
     def _read_foreground_view(self, hwnd: int) -> ForegroundView | None:

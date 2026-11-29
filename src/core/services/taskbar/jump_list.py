@@ -100,9 +100,9 @@ def explorer_pinned_folders() -> list[tuple[str, str]]:
                 if (item.IsFileSystem and os.path.isdir(path)) or KnownCLSID.RECYCLE_BIN in path.upper():
                     folders.append((item.Name or os.path.basename(path) or path, path))
             except Exception:
-                logging.debug("Could not read a Quick Access item", exc_info=True)
+                logging.warning("Could not read a Quick Access item", exc_info=True)
     except Exception:
-        logging.debug("Could not read Quick Access", exc_info=True)
+        logging.warning("Could not read Quick Access", exc_info=True)
     finally:
         if result >= 0:
             CoUninitialize()
@@ -130,7 +130,7 @@ def _terminal_items(app_id: str) -> list[dict[str, Any]]:
         section = cast(dict[str, Any], json.loads(source)["profiles"])
         profiles = cast(list[Any], section["list"])
     except OSError, ValueError, KeyError, TypeError:
-        logging.debug("Could not read Windows Terminal profiles from %s", settings_path, exc_info=True)
+        logging.warning("Could not read Windows Terminal profiles from %s", settings_path, exc_info=True)
         return []
     defaults = section.get("defaults")
     default_icon = cast(dict[str, object], defaults).get("icon") if isinstance(defaults, dict) else None

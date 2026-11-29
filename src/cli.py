@@ -24,7 +24,7 @@ from settings import (
     RELEASE_CHANNEL,
     SCRIPT_PATH,
 )
-lazy from core.app.update.service import ReleaseInfo, get_update_service
+lazy from core.app.update.service import ROLLING_CHANNELS, ReleaseInfo, get_update_service
 lazy from core.cli.addons import CLIAddonsHandler
 lazy from core.cli.pipe import CLI_SERVER_PIPE_NAME, LOG_SERVER_PIPE_NAME, read_message, write_message
 lazy from core.cloud.cli import run as run_cloud
@@ -108,8 +108,8 @@ YASBC = Command(
             arguments=(
                 Argument(
                     "target_channel",
-                    "'stable' for tested releases or 'preview' for the latest updates",
-                    choices=("stable", "preview"),
+                    "'stable' for tested releases, 'preview' for the latest updates or 'dev' for early test builds",
+                    choices=("stable", "preview", "dev"),
                 ),
             ),
         ),
@@ -618,7 +618,7 @@ class CLIChannelHandler:
         """Switch to a different release channel.
 
         Args:
-            target_channel: Target channel ('stable' or 'preview')
+            target_channel: Target channel ('stable', 'preview' or 'dev')
         """
         update_service = get_update_service()
         current_channel = update_service.current_channel
@@ -644,9 +644,9 @@ class CLIChannelHandler:
         print("  * You may need to reconfigure some settings after switching")
         print("  * Switching channels will download and install a new version of YASB")
 
-        if target_channel == "preview":
-            print("  * Bugs and instability may be present in preview channel")
-            print("  * Read the changelog: https://github.com/amnweb/yasb/releases/tag/preview")
+        if target_channel in ROLLING_CHANNELS:
+            print(f"  * Bugs and instability may be present in {target_channel} channel")
+            print(f"  * Read the changelog: https://github.com/amnweb/yasb/releases/tag/{target_channel}")
         else:
             print("  * Read the changelog: https://github.com/amnweb/yasb/releases")
 
@@ -669,8 +669,8 @@ class CLIChannelHandler:
             if release_info is None:
                 print(f"\nError switching channels: no {target_channel} release found.")
                 sys.exit(1)
-            if target_channel == "preview":
-                version_display = f"build {release_info.version.replace('preview-', '')}"
+            if target_channel in ROLLING_CHANNELS:
+                version_display = f"build {release_info.version.removeprefix(f'{target_channel}-')}"
             else:
                 version_display = f"version {release_info.version}"
             print(f"Found {Format.magenta}{target_channel}{Format.reset} {version_display}")
@@ -714,11 +714,12 @@ class CLIUpdateHandler:
                 sys.exit(0)
 
             # Update available
-            if update_service.current_channel == "preview":
+            channel = update_service.current_channel
+            if channel in ROLLING_CHANNELS:
                 print(
-                    f"Found {Format.cyan}YASB Reborn{Format.reset} Preview {release_info.version.replace('preview-', '')}"
+                    f"Found {Format.cyan}YASB Reborn{Format.reset} {channel.title()} {release_info.version.removeprefix(f'{channel}-')}"
                 )
-                print("Changelog https://github.com/amnweb/yasb/releases/tag/preview")
+                print(f"Changelog https://github.com/amnweb/yasb/releases/tag/{channel}")
             else:
                 print(f"Found {Format.cyan}YASB Reborn{Format.reset} Version {release_info.version}")
                 print("Changelog https://github.com/amnweb/yasb/releases/latest")

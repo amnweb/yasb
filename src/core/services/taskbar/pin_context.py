@@ -77,10 +77,10 @@ def collect_window_context(hwnd: int, window_data: dict[str, Any]) -> WindowCont
                                 explorer_path = location
                             break
                 except Exception as exc:
-                    logging.debug("Error getting LocationURL for explorer window %s: %s", hwnd, exc)
+                    logging.warning("Error getting LocationURL for explorer window %s: %s", hwnd, exc)
                     continue
         except Exception as exc:
-            logging.debug("Error accessing Shell.Application for explorer window %s: %s", hwnd, exc)
+            logging.warning("Error accessing Shell.Application for explorer window %s: %s", hwnd, exc)
             explorer_path = None
 
         # Fallback: If we couldn't get LocationURL but this is an explorer window,
@@ -102,7 +102,7 @@ def collect_window_context(hwnd: int, window_data: dict[str, Any]) -> WindowCont
                         # Window doesn't have Document/Folder/Self, or COM error - skip it
                         continue
             except Exception as exc:
-                logging.debug("Error detecting special folder for hwnd %s: %s", hwnd, exc)
+                logging.warning("Error detecting special folder for hwnd %s: %s", hwnd, exc)
 
     return WindowContext(
         hwnd=hwnd,
@@ -152,7 +152,7 @@ def _get_process_command_line(pid: int) -> str | None:
             finally:
                 kernel32.CloseHandle(hProcess)
     except Exception as exc:
-        logging.debug("NtQueryInformationProcess failed for PID %s: %s", pid, exc)
+        logging.warning("NtQueryInformationProcess failed for PID %s: %s", pid, exc)
 
     # Fallback to WMI if NtQueryInformationProcess fails
     try:
@@ -164,6 +164,6 @@ def _get_process_command_line(pid: int) -> str | None:
             if command_line:
                 return command_line
     except Exception as exc:
-        logging.debug("WMI fallback failed for PID %s: %s", pid, exc)
+        logging.warning("WMI fallback failed for PID %s: %s", pid, exc)
 
     return None
