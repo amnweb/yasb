@@ -23,7 +23,7 @@ QML_IMPORT_PATH = os.path.join(SCRIPT_PATH, "core", "qml")
 
 # The app's logo, and the copy on a transparent background that Windows notifications show
 APP_ICON = os.path.join(SCRIPT_PATH, "assets", "images", "app_icon.png")
-APP_ICON_TRANSPARENT = os.path.join(SCRIPT_PATH, "assets", "images", "app_transparent.png")
+APP_ICON_TRANSPARENT = os.path.join(SCRIPT_PATH, "assets", "images", "app_icon_transparent.png")
 
 # URLs
 GITHUB_URL = "https://github.com/amnweb/yasb"

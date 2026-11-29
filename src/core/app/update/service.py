@@ -26,9 +26,15 @@ from core.utils.system import app_data_path, get_architecture
 from settings import APP_ICON_TRANSPARENT, APP_ID, BUILD_VERSION, IS_FROZEN, RELEASE_CHANNEL
 
 # GitHub API configuration
-GITHUB_API_URL = "https://api.github.com/repos/amnweb/yasb/releases/latest"
-GITHUB_API_PREVIEW_URL = "https://api.github.com/repos/amnweb/yasb/releases/tags/preview"
+RELEASE_URLS = {
+    "stable": "https://api.github.com/repos/amnweb/yasb/releases/latest",
+    "preview": "https://api.github.com/repos/amnweb/yasb/releases/tags/preview",
+    "dev": "https://api.github.com/repos/amnweb/yasb/releases/tags/dev",
+}
 GITHUB_FALLBACK_URL = "https://api.yasb.dev/github-meta.json"
+FALLBACK_KEYS = {"stable": "stable_release", "preview": "nightly_release", "dev": "dev_release"}
+# Releases republished under one tag for every build, told apart by commit hash
+ROLLING_CHANNELS = ("preview", "dev")
 USER_AGENT_HEADER = {"User-Agent": "YASB Updater"}
 CHECK_INTERVAL = 60 * 60  # 60 minutes
 LAST_CHECK_FILE = app_data_path("last_update_check")
@@ -106,21 +112,23 @@ class UpdateService:
         """Detect the current release channel from RELEASE_CHANNEL.
 
         Returns:
-            'preview' if running preview build, 'pr' if running PR build, 'stable' otherwise
+            'preview' or 'dev' for those builds, 'pr' if running PR build, 'stable' otherwise
         """
         if RELEASE_CHANNEL.startswith("preview-"):
             return "preview"
+        if RELEASE_CHANNEL.startswith("dev-"):
+            return "dev"
         if RELEASE_CHANNEL.startswith("pr-"):
             return "pr"
         return "stable"
 
     def _get_current_commit_hash(self) -> str:
-        """Extract commit hash from preview RELEASE_CHANNEL.
+        """Extract commit hash from a preview or dev RELEASE_CHANNEL.
 
         Returns:
-            Commit hash if preview channel, empty string otherwise
+            Commit hash if preview or dev channel, empty string otherwise
         """
-        if self._current_channel == "preview" and "-" in RELEASE_CHANNEL:
+        if self._current_channel in ROLLING_CHANNELS:
             return RELEASE_CHANNEL.split("-", 1)[1]
         return ""
 
@@ -180,7 +188,7 @@ class UpdateService:
 
         Args:
             assets: List of release assets from GitHub API
-            channel: Release channel ('stable' or 'preview')
+            channel: Release channel ('stable', 'preview' or 'dev')
 
         Returns:
             The matching asset dict, or None if not found
@@ -193,21 +201,15 @@ class UpdateService:
 
         # Asset naming patterns:
         # Stable: yasb-{version}-{arch}.msi (e.g., yasb-1.8.4-x64.msi)
-        # Preview: yasb-preview-{arch}.msi (e.g., yasb-preview-x64.msi)
-        if channel == "preview":
-            pattern = f"yasb-preview-{arch_suffix}.msi"
-        else:
-            # Match any stable version pattern with architecture
-            pattern = f"-{arch_suffix}.msi"
-
+        # Preview and dev: yasb-{channel}-{arch}.msi (e.g., yasb-preview-x64.msi)
+        rolling_prefixes = tuple(f"yasb-{rolling}-" for rolling in ROLLING_CHANNELS)
         for asset in assets:
             name = asset.get("name", "").lower()
-            if channel == "preview":
-                if name == pattern:
+            if channel in ROLLING_CHANNELS:
+                if name == f"yasb-{channel}-{arch_suffix}.msi":
                     return asset
-            else:
-                if name.endswith(pattern) and not name.startswith("yasb-preview-"):
-                    return asset
+            elif name.endswith(f"-{arch_suffix}.msi") and not name.startswith(rolling_prefixes):
+                return asset
 
         logging.error("No suitable MSI asset found for %s channel, architecture: %s", channel, ARCHITECTURE)
         return None
@@ -215,10 +217,8 @@ class UpdateService:
     def _fetch_release_data(self, check_channel: str, timeout: int) -> dict[str, Any]:
         """Fetch release data from GitHub API with fallback to metadata endpoint."""
         context = ssl.create_default_context(cafile=certifi.where())
-        api_url = GITHUB_API_PREVIEW_URL if check_channel == "preview" else GITHUB_API_URL
-
         try:
-            request = urllib.request.Request(api_url, headers=USER_AGENT_HEADER)
+            request = urllib.request.Request(RELEASE_URLS[check_channel], headers=USER_AGENT_HEADER)
             with urllib.request.urlopen(request, context=context, timeout=timeout) as response:
                 return json.loads(response.read())
         except urllib.error.HTTPError as e:
@@ -231,7 +231,7 @@ class UpdateService:
         request = urllib.request.Request(GITHUB_FALLBACK_URL, headers=USER_AGENT_HEADER)
         with urllib.request.urlopen(request, context=context, timeout=timeout) as response:
             meta = json.loads(response.read())
-        key = "nightly_release" if check_channel == "preview" else "stable_release"
+        key = FALLBACK_KEYS[check_channel]
         if key not in meta:
             raise ValueError(f"Fallback metadata missing {key}")
         return meta[key]
@@ -244,13 +244,13 @@ class UpdateService:
     ) -> ReleaseInfo | None:
         """Check GitHub for available updates.
 
-        Supports both stable and preview channels:
+        Supports the stable, preview and dev channels:
         - Stable: Compares semantic versions
-        - Preview: Compares commit hashes
+        - Preview and dev: Compare commit hashes
 
         Args:
             timeout: Request timeout in seconds
-            channel: Release channel to check ('stable' or 'preview'). If None, uses current channel
+            channel: Release channel to check ('stable', 'preview' or 'dev'). If None, uses current channel
             skip_version_check: If True, returns release info without checking if it's newer
 
         Returns:
@@ -273,12 +273,12 @@ class UpdateService:
                 raise ValueError(f"No MSI installer found for {ARCHITECTURE} architecture")
 
             # Get version display based on channel
-            if check_channel == "preview":
+            if check_channel in ROLLING_CHANNELS:
                 release_name = release_data.get("name", "")
                 commit_hash = self._extract_commit_from_release_name(release_name)
-                version = f"preview-{commit_hash}"
+                version = f"{check_channel}-{commit_hash}"
 
-                # Check if it's actually an update for preview channel
+                # Check if it's actually an update for this channel
                 if not skip_version_check:
                     current_commit = self._get_current_commit_hash()
                     if commit_hash and commit_hash == current_commit:
@@ -416,8 +416,8 @@ def start_update_checker() -> None:
                 for cb in _update_callbacks:
                     cb(release_info)
 
-                if update_service.current_channel == "preview":
-                    message = "New preview build is available!"
+                if update_service.current_channel in ROLLING_CHANNELS:
+                    message = f"New {update_service.current_channel} build is available!"
                 else:
                     message = f"New version {release_info.version} is available!"
 

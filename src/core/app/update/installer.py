@@ -14,7 +14,7 @@ from PyQt6.QtCore import QObject, pyqtBoundSignal, pyqtSignal, pyqtSlot
 from PyQt6.QtQml import QQmlEngine
 
 from core.app.controller import exit_application
-from core.app.update.service import ReleaseInfo, get_update_service
+from core.app.update.service import ROLLING_CHANNELS, ReleaseInfo, get_update_service
 from core.app.windows.qml_window import show_window
 from core.utils.markdown import convert_img_tags, strip_commit_links
 from core.utils.process import is_process_running
@@ -90,8 +90,9 @@ class Updater(QObject):
     @qml_property(str, constant=True)
     def heading(self) -> str:
         release = self._release
-        if get_update_service().current_channel == "preview":
-            version = f"New Preview Build ({release.version.removeprefix('preview-')})"
+        channel = get_update_service().current_channel
+        if channel in ROLLING_CHANNELS:
+            version = f"New {channel.title()} Build ({release.version.removeprefix(f'{channel}-')})"
         else:
             version = f"Version {release.version}"
         return f"{version} - {release.architecture}" if release.architecture else version

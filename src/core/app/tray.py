@@ -101,7 +101,7 @@ def _window_class() -> str:
 def _app_icon(badge: bool = False) -> int:
     """The app icon at the notification area's size, with the update dot when badge is set."""
     size = GetSystemMetrics(SM_CXSMICON)
-    # The PNG, because it is what the build ships and preview builds swap in their own
+    # The PNG, because it is what the build ships and preview and dev builds swap in their own
     image = QImage(APP_ICON).scaled(
         size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
     )

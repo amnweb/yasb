@@ -176,7 +176,7 @@ Switch release channels
 Usage: yasbc set-channel [OPTIONS] <TARGET_CHANNEL>
 
 Arguments:
-  <TARGET_CHANNEL>  'stable' for tested releases or 'preview' for the latest updates [possible values: stable, preview]
+  <TARGET_CHANNEL>  'stable' for tested releases, 'preview' for the latest updates or 'dev' for early test builds [possible values: stable, preview, dev]
 
 Options:
   -h, --help  Print help

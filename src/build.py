@@ -1,5 +1,4 @@
 import datetime
-import os
 from pathlib import Path
 
 import winrt
@@ -8,14 +7,14 @@ from cx_Freeze import Executable, setup  # pyright: ignore[reportUnknownVariable
 from core.utils.system import detect_architecture
 from settings import APP_ID, BUILD_VERSION, MSI_UPGRADE_CODE, RELEASE_CHANNEL, TOAST_ACTIVATOR_CLSID
 
-icon_ico = "assets/images/app_icon.ico"
-icon_png = "assets/images/app_icon.png"
-
-if RELEASE_CHANNEL != "stable":
-    if os.path.exists("assets/images/app_icon_preview.ico"):
-        icon_ico = "assets/images/app_icon_preview.ico"
-    if os.path.exists("assets/images/app_icon_preview.png"):
-        icon_png = "assets/images/app_icon_preview.png"
+if RELEASE_CHANNEL == "stable":
+    icon_name, msi_name = "app_icon", BUILD_VERSION
+elif RELEASE_CHANNEL.startswith("dev-"):
+    icon_name, msi_name = "app_icon_dev", "dev"
+else:  # preview and PR builds
+    icon_name, msi_name = "app_icon_pre", "preview"
+icon_ico = f"assets/images/{icon_name}.ico"
+icon_png = f"assets/images/{icon_name}.png"
 
 arch_info = detect_architecture()
 if not arch_info:
@@ -51,8 +50,7 @@ build_options = {
     "optimize": 1,
     "include_files": [
         (icon_png, "assets/images/app_icon.png"),
-        ("assets/images/app_transparent.png", "assets/images/app_transparent.png"),
-        ("assets/images/media.png", "assets/images/media.png"),
+        ("assets/images/app_icon_transparent.png", "assets/images/app_icon_transparent.png"),
         ("assets/sound/notification01.wav", "assets/sound/notification01.wav"),
         ("core/qml", "core/qml"),
         (f"core/services/quick_launch/providers/resources/{everything_dll_name}", f"lib/{everything_dll_name}"),
@@ -114,7 +112,7 @@ bdist_msi_options = {
     "initial_target_dir": r"[ProgramFiles64Folder]\YASB",
     "all_users": True,
     "skip_build": True,
-    "output_name": f"yasb-{BUILD_VERSION if RELEASE_CHANNEL == 'stable' else 'preview'}-{msi_arch_suffix}.msi",
+    "output_name": f"yasb-{msi_name}-{msi_arch_suffix}.msi",
     "product_name": "YASB Reborn",
     "product_version": BUILD_VERSION,
     "summary_data": {
