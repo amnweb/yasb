@@ -271,15 +271,6 @@ jobs:
         name: built-msi-${{ matrix.artifact_suffix }}
         path: src/dist/out/*.msi
 
-    - name: Delete Artifacts
-      if: github.event_name == 'workflow_dispatch'
-      uses: geekyeggo/delete-artifact@v6
-      with:
-        failOnError: false
-        name: |
-          unsigned-*
-          signed-*
-
   release:
     needs: build
     runs-on: windows-latest
@@ -315,6 +306,15 @@ jobs:
         pattern: built-msi-*
         path: dist-msis
         merge-multiple: true
+
+    - name: Delete Artifacts
+      if: github.event_name == 'workflow_dispatch'
+      uses: geekyeggo/delete-artifact@v6
+      with:
+        failOnError: false
+        name: |
+          unsigned-*
+          signed-*
 
     - name: Get App Info
       id: get_version

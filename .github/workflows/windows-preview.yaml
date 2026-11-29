@@ -307,15 +307,6 @@ jobs:
           src/dist/out/*.msi
         retention-days: 10
 
-    - name: Delete Artifacts
-      if: github.event_name == 'workflow_dispatch'
-      uses: geekyeggo/delete-artifact@v6
-      with:
-        failOnError: false
-        name: |
-          unsigned-*
-          signed-*
-
   publish_preview_release:
     needs: build
     permissions:
@@ -363,6 +354,15 @@ jobs:
         pattern: yasb-${{ inputs.channel }}-*
         path: artifacts
         merge-multiple: true
+
+    - name: Delete Artifacts
+      if: github.event_name == 'workflow_dispatch'
+      uses: geekyeggo/delete-artifact@v6
+      with:
+        failOnError: false
+        name: |
+          unsigned-*
+          signed-*
 
     - name: Generate Checksums
       run: |
