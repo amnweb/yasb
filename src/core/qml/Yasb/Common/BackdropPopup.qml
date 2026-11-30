@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Shapes
 import Yasb
 import Yasb.Themes
 
@@ -99,7 +100,9 @@ QtObject {
             popup.close()
         }
         onVisibleChanged: {
-            if (!visible)
+            if (visible)
+                popup.redrawShapes(contentItem)
+            else
                 popup.closing = false
         }
         // Windows shows a window's last drawn frame again when it reopens
@@ -178,6 +181,21 @@ QtObject {
 
     function hide() {
         popupWindow.hide()
+    }
+
+    // Qt's CurveRenderer doesn't draw a Shape again after the scene graph is given back, until its path changes, so
+    // a graph or a CheckBox's check mark would reopen empty. Switching it to another renderer and back makes it build
+    // its geometry again. Other items rebuild by themselves
+    function redrawShapes(item: Item) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            const shape = child as Shape
+            if (shape && shape.preferredRendererType === Shape.CurveRenderer) {
+                shape.preferredRendererType = Shape.GeometryRenderer
+                shape.preferredRendererType = Shape.CurveRenderer
+            }
+            redrawShapes(child)
+        }
     }
 
     function sideOfAnchor(): string {

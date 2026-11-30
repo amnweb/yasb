@@ -353,6 +353,36 @@ def test_a_backdrop_popup_has_no_blur_when_its_bar_has_none(make_bar: MakeBar, w
     assert _opened_backdrop_popup(make_bar, widget_dir, backdrop=False)._backdrop_window is None
 
 
+def test_a_backdrop_popup_rebuilds_its_curve_renderer_shapes_each_time_it_shows(make_bar: MakeBar, widget_dir: Path):
+    file = _bar_file(
+        widget_dir,
+        "import QtQuick\nimport QtQuick.Shapes\nimport Yasb.Bar\nimport Yasb.Common\n\nBar {\n    id: root\n"
+        "    property alias popup: popup\n    property alias curveSwitches: curve.switches\n"
+        "    property alias plainSwitches: plain.switches\n"
+        "    readonly property bool curveKept: curve.preferredRendererType === Shape.CurveRenderer\n"
+        "    BackdropPopup {\n        id: popup\n        width: 200\n        height: 120\n        anchor: root\n"
+        "        theme: root.theme\n        Item {\n            Shape {\n                id: curve\n"
+        "                property int switches: 0\n                preferredRendererType: Shape.CurveRenderer\n"
+        "                onPreferredRendererTypeChanged: switches++\n"
+        "                ShapePath { startX: 1; startY: 6; PathLine { x: 5; y: 10 } }\n            }\n        }\n"
+        "        Shape {\n            id: plain\n            property int switches: 0\n"
+        "            onPreferredRendererTypeChanged: switches++\n"
+        "            ShapePath { startX: 1; startY: 6; PathLine { x: 5; y: 10 } }\n        }\n"
+        "    }\n}\n",
+    )
+    root = _root(make_bar(layout=file))
+    popup = root.property("popup")
+    QMetaObject.invokeMethod(popup, "open")
+    wait(50)
+    QMetaObject.invokeMethod(popup, "hide")
+    QMetaObject.invokeMethod(popup, "open")
+    wait(50)
+    # Switched away and back on each of the two shows, and left as it was; other Shapes rebuild by themselves
+    assert root.property("curveSwitches") == 4
+    assert root.property("curveKept")
+    assert root.property("plainSwitches") == 0
+
+
 def test_on_windows_10_a_backdrop_bar_and_its_popups_have_no_blur_and_say_so_once(
     make_bar: MakeBar, widget_dir: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ):

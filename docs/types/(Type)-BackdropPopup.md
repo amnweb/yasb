@@ -112,18 +112,6 @@ BackdropPopup {
 }
 ```
 
-## Shapes in a popup
-
-A Shape inside the popup loses its geometry when the popup hides and releases its graphics. A path that changes
-with each update, like a live graph line, is rebuilt anyway. A path that stays the same, like a graph's grid, isn't
-drawn again when the popup reopens. Leave it empty while the popup is hidden, so it's rebuilt each time it opens:
-
-```qml
-PathSvg {
-    path: popup.visible ? root.gridPath : ""
-}
-```
-
 ## BackdropPopup
 
 Every Label and control inside the popup uses `font`. Controls get their accent and text colours from `theme`.
