@@ -77,6 +77,8 @@ Some problems don't show an alert, only a warning in the log:
   [Layouts](./Layouts#custom-slots).
 - A widget's shortcut isn't valid, or another app already uses it. See [Hotkey](./(Type)-Hotkey).
 - A layout's `backdropShapes` isn't valid, so the bar has no blur. See [BarBase](./(Type)-BarBase).
+- `File name case mismatch` for a widget file: the file was added to the widget's folder after YASB had read
+  that folder. Restart YASB.
 
 ## Icons are missing
 

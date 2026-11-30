@@ -106,6 +106,8 @@ yasbc addons update --all
 `--all` updates everything except a config, because that replaces your whole config folder. Update a config by its id.
 `yasbc addons list` shows everything you have, with its version and where it came from.
 
+An update replaces the addon's folder, so files saved in it since it was installed are lost.
+
 ## From a GitHub link
 
 An addon that isn't in yasb-addons can be installed from its GitHub repository:
@@ -127,7 +129,8 @@ Put your widget, theme, layout or config in a public GitHub repository, with a `
   "type": "widget",
   "title": "Clock",
   "description": "A clock with the date under it",
-  "version": 1
+  "version": 1,
+  "released": "2026-11-30"
 }
 ```
 
@@ -136,9 +139,10 @@ Put your widget, theme, layout or config in a public GitHub repository, with a `
 - `type`: `widget`, `theme`, `layout` or `config`.
 - `title` and `description`: text on one line each.
 - `version`: a whole number. Raise it for each update, so `yasbc addons update` offers it.
+- `released`: the date of this version, as `YYYY-MM-DD`.
 
 The repository holds the addon's QML file, named after the part of the id after the dot, such as `clock.qml`, or
-`config.yaml` for a config. Files and folders whose names start with a dot are left out, and an addon can't hold
-`.exe` or `.dll` files. Others then install it with your repository's link.
+`config.yaml` for a config, and any other files it needs, such as icons, more QML files or a `qmldir`. Files and
+folders whose names start with a dot are left out, and an addon can't hold `.exe` or `.dll` files. Others then install it with your repository's link.
 
 To list it in the Addons window's Browse page, it has to be in [amnweb/yasb-addons](https://github.com/amnweb/yasb-addons).

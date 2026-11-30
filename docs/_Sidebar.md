@@ -60,6 +60,7 @@
     - [Bar](./(Type)-Bar)
     - [BarBase](./(Type)-BarBase)
     - [Environment](./(Type)-Environment)
+    - [FileStore](./(Type)-FileStore)
     - [Hotkey](./(Type)-Hotkey)
     - [IslandBar](./(Type)-IslandBar)
     - [LoadingLine](./(Type)-LoadingLine)
