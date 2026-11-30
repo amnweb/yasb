@@ -17,7 +17,7 @@ dependencies = [
     "pydantic==2.14.1",
     "certifi==2026.11.20",
     "humanize==4.16.0",
-    "pyyaml==6.0.3",
+    "pyyaml==6.0.4",
     "holidays==0.107",
     "watchdog==6.0.0",
     "pycaw==20260927",
