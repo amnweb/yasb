@@ -36,8 +36,8 @@ SAMPLE: dict[str, Any] = {
     **EMPTY_DATA,
     "downloadRate": 250000.0,
     "uploadRate": 125000.0,
-    "sessionDownloaded": 2048,
-    "sessionUploaded": 1024,
+    "sessionDownloaded": 2000,
+    "sessionUploaded": 1000,
     "sessionSeconds": 125,
     "available": True,
     "connected": True,
@@ -48,7 +48,7 @@ SAMPLE: dict[str, Any] = {
     "interfaces": ["Ethernet"],
 }
 STAMP = int(datetime.combine(date.today(), time.min).timestamp() * 1000)
-POINT = {"stamp": STAMP, "downloaded": 1024**3, "uploaded": 1024**2}
+POINT = {"stamp": STAMP, "downloaded": 10**9, "uploaded": 10**6}
 HISTORY = {**EMPTY_HISTORY, "daily": [POINT], "hourly": [POINT], "updatedAt": STAMP}
 
 
@@ -261,21 +261,21 @@ def test_bar_label_is_optional_and_session_label_can_be_overridden(
     item.property("settings").setProperty("label", "My traffic")
     assert label.property("text") == "My traffic"
     item.setProperty("showAlternate", True)
-    assert label.property("text") == "↓ 2.0 KiB  ↑ 1.0 KiB"
+    assert label.property("text") == "↓ 2.0 KB  ↑ 1.0 KB"
     item.property("settings").setProperty("alternateLabel", "My session")
     assert label.property("text") == "My session"
     item.property("settings").setProperty(
         "alternateLabel", "{download_speed} {upload_speed} {session_time} {today_downloaded} {today_uploaded} {x}"
     )
-    assert label.property("text") == "2.0 Mbps 1.0 Mbps 2m 1.0 GiB 1.0 MiB {x}"
+    assert label.property("text") == "2.0 Mbps 1.0 Mbps 2m 1.0 GB 1.0 MB {x}"
 
-    ten_days_ago = {"stamp": STAMP - 10 * 86400 * 1000, "downloaded": 1024**3, "uploaded": 0}
+    ten_days_ago = {"stamp": STAMP - 10 * 86400 * 1000, "downloaded": 10**9, "uploaded": 0}
     sampler.history = {**HISTORY, "daily": [ten_days_ago, POINT]}
     sampler.historyChanged.emit()
     item.property("settings").setProperty(
         "alternateLabel", "{week_downloaded} {month_downloaded} {month_uploaded} {network} {adapter} {ip}"
     )
-    assert label.property("text") == "1.0 GiB 2.0 GiB 1.0 MiB Home Ethernet 192.0.2.10"
+    assert label.property("text") == "1.0 GB 2.0 GB 1.0 MB Home Ethernet 192.0.2.10"
 
 
 def test_offline_hiding_releases_layout_space(widget: Callable[..., QQuickItem], sampler: FakeSampler):

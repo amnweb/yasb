@@ -156,11 +156,11 @@ Item {
     }
 
     function dataSize(bytes: real): string {
-        const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]
+        const units = ["B", "KB", "MB", "GB", "TB", "PB"]
         let value = Math.max(0, bytes)
         let unit = 0
-        while (value >= 1024 && unit < units.length - 1) {
-            value /= 1024
+        while (value >= 1000 && unit < units.length - 1) {
+            value /= 1000
             ++unit
         }
         return `${unit === 0 ? Math.floor(value) : value.toFixed(1)} ${units[unit]}`
@@ -379,7 +379,7 @@ Item {
             readonly property real totalUp: points.reduce((sum, point) => sum + point.uploaded, 0)
             readonly property real maximum: {
                 const value = Math.max(1, ...points.map(point => point.downloaded + point.uploaded))
-                const unit = value >= 1024 * 1024 * 1024 ? 1024 * 1024 * 1024 : 1024 * 1024
+                const unit = value >= 1e9 ? 1e9 : 1e6
                 return Math.ceil(value / unit) * unit
             }
 
@@ -390,11 +390,11 @@ Item {
             border.color: networkTraffic.settings.popupBorderColor
 
             function size(bytes: real): string {
-                const units = ["B", "KiB", "MiB", "GiB", "TiB"]
+                const units = ["B", "KB", "MB", "GB", "TB"]
                 let amount = Math.max(0, bytes)
                 let index = 0
-                while (amount >= 1024 && index < units.length - 1) {
-                    amount /= 1024
+                while (amount >= 1000 && index < units.length - 1) {
+                    amount /= 1000
                     ++index
                 }
                 return `${index === 0 ? Math.floor(amount) : amount.toFixed(amount < 10 ? 2 : 1)} ${units[index]}`
