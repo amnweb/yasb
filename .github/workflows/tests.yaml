@@ -3,7 +3,7 @@ name: Tests
 on:
   push:
     branches:
-      - main
+      - v2
   workflow_dispatch:
   workflow_call:
 
