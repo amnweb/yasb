@@ -22,8 +22,6 @@ jobs:
     permissions:
       contents: write
     strategy:
-      # A signing failure on one architecture doesn't cancel the other
-      fail-fast: false
       matrix:
         include:
           - arch: x64
@@ -71,27 +69,6 @@ jobs:
 
     - name: Submit DLL signing request
       id: sign_dll
-      # SignPath's connector sometimes rejects a request it accepts a moment later, so it's tried twice
-      continue-on-error: true
-      uses: signpath/github-action-submit-signing-request@v2
-      with:
-        api-token: '${{ secrets.SIGN_TOKEN }}'
-        organization-id: '9efb6764-d1fc-46c5-b050-5ef07bb67a8c'
-        project-slug: 'yasb'
-        signing-policy-slug: '${{ secrets.SIGN_POLICY_SLUG }}'
-        artifact-configuration-slug: 'signing_dll'
-        github-artifact-id: '${{ steps.upload_dll.outputs.artifact-id }}'
-        wait-for-completion: 'true'
-        output-artifact-directory: 'src/signed'
-
-    - name: Wait before retrying DLL signing
-      if: steps.sign_dll.outcome == 'failure'
-      run: Start-Sleep -Seconds 30
-      shell: pwsh
-
-    - name: Retry DLL signing request
-      id: sign_dll_retry
-      if: steps.sign_dll.outcome == 'failure'
       uses: signpath/github-action-submit-signing-request@v2
       with:
         api-token: '${{ secrets.SIGN_TOKEN }}'
@@ -104,7 +81,7 @@ jobs:
         output-artifact-directory: 'src/signed'
 
     - name: Replace unsigned DLL with signed
-      if: steps.sign_dll.outcome == 'success' || steps.sign_dll_retry.outcome == 'success'
+      if: steps.sign_dll.outcome == 'success'
       run: |
         $signedDir = 'src/signed'
         if (-not (Test-Path $signedDir)) {
@@ -183,26 +160,6 @@ jobs:
 
     - name: Submit EXE signing request
       id: sign_exes
-      continue-on-error: true
-      uses: signpath/github-action-submit-signing-request@v2
-      with:
-        api-token: '${{ secrets.SIGN_TOKEN }}'
-        organization-id: '9efb6764-d1fc-46c5-b050-5ef07bb67a8c'
-        project-slug: 'yasb'
-        signing-policy-slug: '${{ secrets.SIGN_POLICY_SLUG }}'
-        artifact-configuration-slug: 'signing_executable'
-        github-artifact-id: '${{ steps.upload_exes.outputs.artifact-id }}'
-        wait-for-completion: 'true'
-        output-artifact-directory: 'src/signed'
-
-    - name: Wait before retrying EXE signing
-      if: steps.sign_exes.outcome == 'failure'
-      run: Start-Sleep -Seconds 30
-      shell: pwsh
-
-    - name: Retry EXE signing request
-      id: sign_exes_retry
-      if: steps.sign_exes.outcome == 'failure'
       uses: signpath/github-action-submit-signing-request@v2
       with:
         api-token: '${{ secrets.SIGN_TOKEN }}'
@@ -215,7 +172,7 @@ jobs:
         output-artifact-directory: 'src/signed'
 
     - name: Replace unsigned EXE with signed
-      if: steps.sign_exes.outcome == 'success' || steps.sign_exes_retry.outcome == 'success'
+      if: steps.sign_exes.outcome == 'success'
       run: |
         .\venv\Scripts\Activate
         $signedDir = 'src/signed'
@@ -258,26 +215,6 @@ jobs:
 
     - name: Submit MSI signing request
       id: sign_msi
-      continue-on-error: true
-      uses: signpath/github-action-submit-signing-request@v2
-      with:
-        api-token: '${{ secrets.SIGN_TOKEN }}'
-        organization-id: '9efb6764-d1fc-46c5-b050-5ef07bb67a8c'
-        project-slug: 'yasb'
-        signing-policy-slug: '${{ secrets.SIGN_POLICY_SLUG }}'
-        artifact-configuration-slug: 'signing_installer'
-        github-artifact-id: '${{ steps.upload_msi.outputs.artifact-id }}'
-        wait-for-completion: 'true'
-        output-artifact-directory: 'src/signed'
-
-    - name: Wait before retrying MSI signing
-      if: steps.sign_msi.outcome == 'failure'
-      run: Start-Sleep -Seconds 30
-      shell: pwsh
-
-    - name: Retry MSI signing request
-      id: sign_msi_retry
-      if: steps.sign_msi.outcome == 'failure'
       uses: signpath/github-action-submit-signing-request@v2
       with:
         api-token: '${{ secrets.SIGN_TOKEN }}'
@@ -290,7 +227,7 @@ jobs:
         output-artifact-directory: 'src/signed'
 
     - name: Replace unsigned MSI with signed
-      if: steps.sign_msi.outcome == 'success' || steps.sign_msi_retry.outcome == 'success'
+      if: steps.sign_msi.outcome == 'success'
       run: |
         .\venv\Scripts\Activate
         $signedDir = 'src/signed'
