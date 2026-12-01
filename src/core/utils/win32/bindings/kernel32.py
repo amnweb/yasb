@@ -249,6 +249,9 @@ kernel32.IsWow64Process2.restype = BOOL
 kernel32.GetCurrentProcess.argtypes = []
 kernel32.GetCurrentProcess.restype = HANDLE
 
+kernel32.SetProcessWorkingSetSizeEx.argtypes = [HANDLE, c_size_t, c_size_t, DWORD]
+kernel32.SetProcessWorkingSetSizeEx.restype = BOOL
+
 kernel32.GetSystemWindowsDirectoryW.argtypes = [LPWSTR, UINT]
 kernel32.GetSystemWindowsDirectoryW.restype = UINT
 
@@ -694,6 +697,12 @@ def IsWow64Process2(hProcess: int, lpProcessMachine: CArgObject, lpNativeMachine
 
 def GetCurrentProcess() -> int:
     return int(kernel32.GetCurrentProcess())
+
+
+def SetProcessWorkingSetSizeEx(
+    hProcess: int, dwMinimumWorkingSetSize: int, dwMaximumWorkingSetSize: int, Flags: int
+) -> bool:
+    return bool(kernel32.SetProcessWorkingSetSizeEx(hProcess, dwMinimumWorkingSetSize, dwMaximumWorkingSetSize, Flags))
 
 
 def GetSystemWindowsDirectoryW(lpBuffer: Array[c_wchar], uSize: int) -> int:

@@ -14,12 +14,15 @@ from core.bar.hotkeys import WidgetHotkeys
 from core.bar.revisions import Revisions, path_key
 from core.bar.window import BAR_QML, BarWindow
 from core.config import get_config
+from core.utils.win32.bindings.kernel32 import GetCurrentProcess, GetLastError, SetProcessWorkingSetSizeEx
 from core.utils.win32.utils import display_monitors
 from core.validation.config import YasbConfig
 
 QML_RELOAD_DELAY_MS = 200
 # Lets the screens settle after they wake up
 MONITOR_CHECK_DELAY_MS = 500
+# Lets the bars and widgets settle after they're built, so only what they no longer touch leaves RAM
+PAGE_OUT_DELAY_MS = 5000
 
 
 class BarManager(QObject):
@@ -40,6 +43,11 @@ class BarManager(QObject):
         self._qml_timer.setInterval(QML_RELOAD_DELAY_MS)
         self._qml_timer.timeout.connect(self._reload_changed_qml)
         self.qml_changed.connect(self._on_qml_changed)
+
+        self._page_out_timer = QTimer(self)
+        self._page_out_timer.setSingleShot(True)
+        self._page_out_timer.setInterval(PAGE_OUT_DELAY_MS)
+        self._page_out_timer.timeout.connect(_page_out_idle_memory)
 
         app = QGuiApplication.instance()
         if not isinstance(app, QGuiApplication):
@@ -160,6 +168,7 @@ class BarManager(QObject):
         # The hotkeys belong to the widgets, which only a rebuilt bar replaces
         if rebuilt:
             self.hotkeys.restart(self.bars)
+            self._page_out_timer.start()
         if failed:
             show_alert(
                 title="A QML file has errors",
@@ -219,10 +228,12 @@ class BarManager(QObject):
         widget_files.report_outdated_widgets(self.config)
         self._report_widget_errors()
         self.hotkeys.restart(self.bars)
+        self._page_out_timer.start()
 
     @pyqtSlot()
     def shutdown(self) -> None:
         self._qml_timer.stop()
+        self._page_out_timer.stop()
         self.close_bars()
 
     def close_bars(self) -> None:
@@ -232,3 +243,8 @@ class BarManager(QObject):
         self.bars.clear()
         # The bars' QML items must be deleted while their engine still exists
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+
+
+def _page_out_idle_memory() -> None:
+    if not SetProcessWorkingSetSizeEx(GetCurrentProcess(), -1, -1, 0):
+        logging.warning("Failed to page out idle memory: error %d", GetLastError())
