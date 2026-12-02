@@ -12,9 +12,9 @@
 </p>
 
 <h3 align="center">
-  <a href="https://docs.yasb.dev/dev/installation">Installation</a>
+  <a href="https://docs.yasb.dev/preview/installation">Installation</a>
   <span> · </span>
-  <a href="https://docs.yasb.dev/dev">Documentation</a>
+  <a href="https://docs.yasb.dev/preview">Documentation</a>
   <span> · </span>
   <a href="https://github.com/amnweb/yasb-addons">Addons</a>
   <span> · </span>
@@ -29,7 +29,7 @@
 
 ## 📋 Installation
 
-For detailed installation instructions and system requirements, visit the [installation docs](https://docs.yasb.dev/dev/installation).
+For detailed installation instructions and system requirements, visit the [installation docs](https://docs.yasb.dev/preview/installation).
 <br/><br/>
 <details open>
 <summary><strong>Download .msi from GitHub</strong></summary>

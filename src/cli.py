@@ -23,6 +23,7 @@ from settings import (
     DEFAULT_CONFIG_DIRECTORY,
     RELEASE_CHANNEL,
     SCRIPT_PATH,
+    WEBSITE_DOCS_URL,
 )
 lazy from core.app.update.service import ROLLING_CHANNELS, ReleaseInfo, get_update_service
 lazy from core.cli.addons import CLIAddonsHandler
@@ -263,8 +264,7 @@ class CLIHandler:
                     * Offical Website https://yasb.dev
                     
                     # Documentation
-                    * Read the docs https://docs.yasb.dev/latest - how to configure and use YASB
-                    * Read the FAQ https://docs.yasb.dev/latest/faq
+                    * Read the docs {WEBSITE_DOCS_URL} - how to configure and use YASB
                     
                     # Support the project
                     * Consider sponsoring the project on GitHub Sponsors or Buy Me a Coffee

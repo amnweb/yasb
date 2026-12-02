@@ -29,7 +29,7 @@ APP_ICON_TRANSPARENT = os.path.join(SCRIPT_PATH, "assets", "images", "app_icon_t
 GITHUB_URL = "https://github.com/amnweb/yasb"
 GITHUB_WIKI_URL = "https://github.com/amnweb/yasb/wiki"
 WEBSITE_URL = "https://yasb.dev"
-WEBSITE_DOCS_URL = "https://docs.yasb.dev/latest"
+WEBSITE_DOCS_URL = f"https://docs.yasb.dev/{'latest' if RELEASE_CHANNEL == 'stable' else 'preview'}"
 YASB_ADDONS = "https://github.com/amnweb/yasb-addons"
 
 # Configuration Settings
