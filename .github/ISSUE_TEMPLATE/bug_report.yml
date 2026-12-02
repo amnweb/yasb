@@ -26,11 +26,22 @@ body:
       validations:
           required: true
 
+    - type: dropdown
+      id: yasb-major
+      attributes:
+          label: YASB version
+          description: The YASB version where the bug occurs.
+          options:
+              - "YASB 3"
+              - "YASB 2"
+      validations:
+          required: true
+
     - type: input
       id: yasb-version
       attributes:
-          label: YASB version installed
-          description: YASB version where the bug occurs. In console, type `yasbc --version` to get the version. If running from source, type `git rev-parse --short HEAD` in the YASB directory.
+          label: Exact YASB version
+          description: In console, type `yasbc --version` to get the version. If running from source, type `git rev-parse --short HEAD` in the YASB directory.
 
     - type: textarea
       id: what-happened

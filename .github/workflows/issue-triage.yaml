@@ -18,9 +18,27 @@ jobs:
   agentic-triage:
     runs-on: ubuntu-latest
     steps:
+      - name: Pick the YASB version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || github.event.inputs.issue_number }}
+        run: |
+          answer=$(gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
+            | tr -d '\r' | awk '/^### YASB version$/ { found = 1; next } found && NF { print; exit }')
+          # An issue without the bug form's answer, such as a feature request, is about YASB 3
+          if [ "$answer" = "YASB 2" ]; then
+            echo "major=2" >> "$GITHUB_OUTPUT"
+            echo "ref=v2" >> "$GITHUB_OUTPUT"
+          else
+            echo "major=3" >> "$GITHUB_OUTPUT"
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout Repository
         uses: actions/checkout@v6
         with:
+          ref: ${{ steps.version.outputs.ref }}
           fetch-depth: 0
           path: main-repo # Checkout the public repo into a subfolder so it doesn't conflict
 
@@ -48,5 +66,6 @@ jobs:
           YASB_AGENT_TOKEN: ${{ secrets.YASB_AGENT_TOKEN }}
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number || github.event.inputs.issue_number }}
+          YASB_MAJOR_VERSION: ${{ steps.version.outputs.major }}
         working-directory: ./main-repo
         run: python ../agent-core/triage/issue_agent.py
