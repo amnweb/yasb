@@ -1,8 +1,9 @@
 import datetime
+import shutil
 from pathlib import Path
 
 import winrt
-from cx_Freeze import Executable, setup  # pyright: ignore[reportUnknownVariableType, reportMissingTypeStubs]
+from cx_Freeze import Executable, build_exe, setup  # pyright: ignore[reportUnknownVariableType, reportMissingTypeStubs]
 
 from core.utils.system import detect_architecture
 from settings import APP_ID, BUILD_VERSION, MSI_UPGRADE_CODE, RELEASE_CHANNEL, TOAST_ACTIVATOR_CLSID
@@ -31,6 +32,53 @@ winrt_tables = [
     for root in map(Path, winrt.__path__)
     for table in root.rglob("_table.pywinrt")
 ]
+
+# cx_Freeze copies all of Qt that PyQt6 ships, these parts YASB never loads, relative to lib/PyQt6/Qt6
+UNUSED_QT_FILES = [
+    # Translations, which only a QTranslator reads, and files only Qt's tools read
+    "translations",
+    "plugins/qmllint",
+    "qml/**/*.qmltypes",
+    "qml/**/designer",
+    # Modules outside Qt Quick
+    "qml/QtQuick3D",
+    "bin/Qt6Quick3D*.dll",
+    "bin/Qt6ShaderTools.dll",
+    "bin/Qt6SpatialAudio.dll",
+    "qml/QtMultimedia",
+    "bin/Qt6Multimedia*.dll",
+    "qml/QtTextToSpeech",
+    "bin/Qt6TextToSpeech.dll",
+    "qml/QtTest",
+    "bin/Qt6Test.dll",
+    "bin/Qt6QuickTest.dll",
+    # Controls styles, YASB runs FluentWinUI3, which builds on Fusion and Basic
+    "qml/QtQuick/Controls/Imagine",
+    "qml/QtQuick/Controls/Material",
+    "qml/QtQuick/Controls/Universal",
+    "qml/QtQuick/Controls/Windows",
+    "qml/QtQuick/Controls/Native",
+    "qml/QtQuick/NativeStyle",
+    "bin/Qt6QuickControls2Imagine*.dll",
+    "bin/Qt6QuickControls2Material*.dll",
+    "bin/Qt6QuickControls2Universal*.dll",
+    "bin/Qt6QuickControls2Windows*.dll",
+    "bin/Qt6QuickNativeStyle.dll",
+]
+
+
+class BuildExe(build_exe):
+    def run(self) -> None:
+        super().run()
+        assert self.build_exe is not None
+        qt_dir = Path(self.build_exe, "lib", "PyQt6", "Qt6")
+        for pattern in UNUSED_QT_FILES:
+            for path in list(qt_dir.glob(pattern)):
+                if path.is_dir():
+                    shutil.rmtree(path)
+                elif path.exists():
+                    path.unlink()
+
 
 build_options = {
     "constants": [f"ARCHITECTURE='{display_arch}'"],
@@ -161,6 +209,7 @@ setup(
     author="AmN",
     description="YASB",
     executables=executables,
+    cmdclass={"build_exe": BuildExe},
     options={
         "build_exe": build_options,
         "bdist_msi": bdist_msi_options,
