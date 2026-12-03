@@ -39,7 +39,7 @@ class FileStore(QObject):
         if file is None or not file.is_file():
             return ""
         try:
-            return file.read_text(encoding="utf-8-sig")
+            return file.read_text(encoding="utf-8-sig", newline="")
         except (OSError, UnicodeDecodeError) as e:
             logging.warning("Could not read %s: %s", file, e)
             return ""

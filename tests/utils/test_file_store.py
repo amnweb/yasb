@@ -42,6 +42,7 @@ def test_line_ends_and_a_byte_order_mark_are_kept_and_skipped(tmp_path: Path):
     file = tmp_path / "lines.txt"
     store.write(str(file), "one\ntwo\r\nthree")
     assert file.read_bytes() == b"one\ntwo\r\nthree"
+    assert store.read(str(file)) == "one\ntwo\r\nthree"
     file.write_bytes(b"\xef\xbb\xbf{}")
     assert store.read(str(file)) == "{}"
 
