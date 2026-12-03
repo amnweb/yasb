@@ -1,6 +1,5 @@
 # pyright: reportPrivateUsage=false
 
-import ctypes
 from collections.abc import Iterator
 from typing import Any, cast
 
@@ -13,8 +12,8 @@ from core.bar import manager as bar_manager
 from core.bar.appbar import RECLAIM_DELAY_MS, AppBarManager
 from core.bar.manager import MONITOR_CHECK_DELAY_MS, BarManager
 from core.utils.win32 import app_bar
-from core.utils.win32.app_bar import APPBAR_CALLBACK_MESSAGE, AppBarEdge, AppBarMessage, AppBarNotify, Win32AppBar
-from core.utils.win32.structs import APPBARDATA, MSG
+from core.utils.win32.app_bar import AppBarEdge, AppBarMessage, AppBarNotify, Win32AppBar
+from core.utils.win32.structs import APPBARDATA
 from core.validation.config import YasbConfig
 from tests.support.qt import wait
 
@@ -173,8 +172,7 @@ class FakeBar:
 
 
 def _notify(appbars: AppBarManager, hwnd: int, code: int) -> None:
-    msg = MSG(hwnd=hwnd, message=APPBAR_CALLBACK_MESSAGE, wParam=code)
-    appbars.nativeEventFilter(b"windows_generic_MSG", sip.voidptr(ctypes.addressof(msg)))
+    appbars._app_bar_message(hwnd, code, 0)
 
 
 def test_a_burst_of_position_changes_makes_each_bar_ask_once(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):

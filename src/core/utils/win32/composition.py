@@ -5,12 +5,11 @@ import uuid
 import weakref
 from ctypes import COMError, wintypes
 from functools import cache
-from typing import Any, cast, override
+from typing import cast, override
 
 import comtypes
 from PyQt6 import sip
 from PyQt6.QtCore import (
-    QAbstractNativeEventFilter,
     QCoreApplication,
     QEvent,
     QEventLoop,
@@ -79,7 +78,8 @@ from core.utils.win32.constants import (
     WS_EX_TRANSPARENT,
     WS_POPUP,
 )
-from core.utils.win32.structs import D3D11_BOX, MSG, WNDCLASS, WNDPROC
+from core.utils.win32.structs import D3D11_BOX, WNDCLASS, WNDPROC
+from core.utils.win32.window_messages import remove_window_message, window_message
 
 BACKDROP_WINDOW_CLASS = "YasbBackdrop"
 # DXGI_FORMAT_B8G8R8A8_UNORM and DXGI_ALPHA_MODE_IGNORE; PyWinRT takes them as numbers, without its
@@ -237,21 +237,6 @@ def host_backdrop_supported() -> bool:
     return sys.getwindowsversion().build >= HOST_BACKDROP_BUILD
 
 
-class _BackdropEvents(QAbstractNativeEventFilter):
-    def __init__(self, backdrop: BackdropWindow) -> None:
-        super().__init__()
-        self._backdrop = weakref.ref(backdrop)
-
-    @override
-    def nativeEventFilter(self, eventType: Any, message: sip.voidptr | None) -> tuple[bool, sip.voidptr]:
-        backdrop = self._backdrop()
-        if backdrop is not None and not backdrop.closed and message is not None and eventType == b"windows_generic_MSG":
-            msg = ctypes.cast(int(message), ctypes.POINTER(MSG)).contents
-            if msg.hwnd == backdrop.bar_hwnd and msg.message == WM_WINDOWPOSCHANGED:
-                backdrop.follow()
-        return False, sip.voidptr(0)
-
-
 class BackdropWindow(QObject):
     """A click-through composition surface kept immediately behind its Qt window."""
 
@@ -307,10 +292,7 @@ class BackdropWindow(QObject):
             DestroyWindow(self.hwnd)
             self.deleteLater()
             raise
-        self._native_events = _BackdropEvents(self)
-        app = QCoreApplication.instance()
-        if app is not None:
-            app.installNativeEventFilter(self._native_events)
+        window_message(WM_WINDOWPOSCHANGED, self._window_pos_changed)
         window.installEventFilter(self)
         window.opacityChanged.connect(self.set_opacity)
         window.destroyed.connect(self.close)
@@ -402,9 +384,7 @@ class BackdropWindow(QObject):
         self._update_timer.stop()
         if not sip.isdeleted(self._window):
             self._window.removeEventFilter(self)
-        app = QCoreApplication.instance()
-        if app is not None:
-            app.removeNativeEventFilter(self._native_events)
+        remove_window_message(WM_WINDOWPOSCHANGED, self._window_pos_changed)
         try:
             # The WinRT setter accepts null, although the projection's stub does not.
             self._target.root = None  # pyright: ignore[reportAttributeAccessIssue]
@@ -416,6 +396,10 @@ class BackdropWindow(QObject):
         finally:
             DestroyWindow(self.hwnd)
             self.deleteLater()
+
+    def _window_pos_changed(self, hwnd: int, *_: int) -> None:
+        if hwnd == self.bar_hwnd:
+            self.follow()
 
     def follow(self) -> None:
         if self.closed:

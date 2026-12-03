@@ -467,7 +467,7 @@ class TaskbarWindowManager(QObject):
             except Exception as e:
                 logger.error("Delayed window add failed for %s: %s", hwnd, e)
 
-        QTimer.singleShot(delay, delayed_check)
+        QTimer.singleShot(delay, Qt.TimerType.CoarseTimer, delayed_check)
 
     def _remove_window(self, hwnd: int) -> None:
         """Stop tracking a window and emit removal."""

@@ -1,10 +1,8 @@
-import ctypes
 import logging
 import os
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING
 
-from PyQt6 import sip
-from PyQt6.QtCore import QAbstractNativeEventFilter, QCoreApplication, QTimer
+from PyQt6.QtCore import QTimer
 
 from core.utils.win32.app_bar import APPBAR_CALLBACK_MESSAGE, AppBarNotify
 from core.utils.win32.bindings.user32 import (
@@ -15,7 +13,7 @@ from core.utils.win32.bindings.user32 import (
     get_window_thread_process_id,
 )
 from core.utils.win32.constants import HWND_BOTTOM, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE
-from core.utils.win32.structs import MSG
+from core.utils.win32.window_messages import window_message
 
 if TYPE_CHECKING:
     from core.bar.window import BarWindow
@@ -35,7 +33,7 @@ EXCLUDED_WINDOW_CLASSES = {
 }
 
 
-class AppBarManager(QAbstractNativeEventFilter):
+class AppBarManager:
     """Routes fullscreen notifications and Explorer restarts to the registered bars."""
 
     _instance: AppBarManager | None = None
@@ -61,17 +59,11 @@ class AppBarManager(QAbstractNativeEventFilter):
             cls._instance = instance
         return cls._instance
 
-    def __init__(self):
-        if not hasattr(self, "_initialized"):
-            super().__init__()
-            self._initialized = True
-
     def register_bar(self, hwnd: int, bar: BarWindow) -> None:
         if not self._installed:
-            app = QCoreApplication.instance()
-            if app is not None:
-                app.installNativeEventFilter(self)
-                self._installed = True
+            window_message(WM_TASKBARCREATED, self._taskbar_created)
+            window_message(APPBAR_CALLBACK_MESSAGE, self._app_bar_message)
+            self._installed = True
         self._bars[hwnd] = bar
         self._intended_visible[hwnd] = True
 
@@ -86,24 +78,17 @@ class AppBarManager(QAbstractNativeEventFilter):
     def unsuppress(self) -> None:
         self._suppressed = False
 
-    @override
-    def nativeEventFilter(self, eventType: Any, message: sip.voidptr | None) -> tuple[bool, sip.voidptr]:
-        try:
-            if eventType == b"windows_generic_MSG" and message is not None:
-                msg = ctypes.cast(int(message), ctypes.POINTER(MSG)).contents
-                if msg.message == WM_TASKBARCREATED:
-                    # Broadcast to every top-level window, so many arrive at once; re-register once
-                    if not self._reregister_pending and not self._suppressed and self._bars:
-                        self._reregister_pending = True
-                        QTimer.singleShot(0, self._reregister)
-                elif msg.message == APPBAR_CALLBACK_MESSAGE and msg.wParam == AppBarNotify.FullScreenApp:
-                    self._handle_fullscreen(msg.hwnd, bool(msg.lParam))
-                elif msg.message == APPBAR_CALLBACK_MESSAGE and msg.wParam == AppBarNotify.PosChanged:
-                    if self._bars:
-                        self._reclaim_timer.start()
-        except Exception:
-            pass
-        return False, sip.voidptr(0)
+    def _taskbar_created(self, *_: int) -> None:
+        # Broadcast to every top-level window, so many arrive at once; re-register once
+        if not self._reregister_pending and not self._suppressed and self._bars:
+            self._reregister_pending = True
+            QTimer.singleShot(0, self._reregister)
+
+    def _app_bar_message(self, hwnd: int, notify: int, value: int) -> None:
+        if notify == AppBarNotify.FullScreenApp:
+            self._handle_fullscreen(hwnd, bool(value))
+        elif notify == AppBarNotify.PosChanged and self._bars:
+            self._reclaim_timer.start()
 
     def _reclaim(self) -> None:
         for bar in list(self._bars.values()):

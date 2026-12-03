@@ -1,24 +1,19 @@
-import ctypes
 import logging
-from typing import Any, override
 
-from PyQt6 import sip
-from PyQt6.QtCore import QAbstractNativeEventFilter, QCoreApplication, QObject, pyqtBoundSignal, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QObject, pyqtBoundSignal, pyqtSignal
 from PyQt6.QtGui import QGuiApplication, QWindow
 
 from core.utils.win32.bindings.user32 import DeregisterShellHookWindow, RegisterShellHookWindow, RegisterWindowMessage
-from core.utils.win32.structs import MSG
+from core.utils.win32.window_messages import window_message
 
 
 class _ShellSignal(QObject):
     triggered = pyqtSignal(int)
 
 
-class _ShellHook(QAbstractNativeEventFilter):
+class _ShellHook:
     def __init__(self) -> None:
-        super().__init__()
         self.signals: dict[int, _ShellSignal] = {}
-        self.message = 0
         self.hwnd = 0
         self._window: QWindow | None = None
         # Only a real window gets the messages, not the offscreen one the tests use
@@ -28,19 +23,15 @@ class _ShellHook(QAbstractNativeEventFilter):
         hwnd = int(self._window.winId())
         message = RegisterWindowMessage("SHELLHOOK")
         if message and RegisterShellHookWindow(hwnd):
-            self.message, self.hwnd = message, hwnd
+            self.hwnd = hwnd
+            # The shell posts it, so it would come twice without stop
+            window_message(message, self.receive, stop=True)
         else:
             logging.error("Could not register for the shell's messages")
 
-    @override
-    def nativeEventFilter(self, eventType: Any, message: sip.voidptr | None) -> tuple[bool, sip.voidptr]:
-        if self.hwnd and eventType == "windows_generic_MSG" and message is not None:
-            msg = ctypes.cast(int(message), ctypes.POINTER(MSG)).contents
-            if msg.message == self.message and int(msg.hwnd or 0) == self.hwnd:
-                if (signal := self.signals.get(int(msg.wParam))) is not None:
-                    signal.triggered.emit(int(msg.lParam or 0))
-                return True, sip.voidptr(0)
-        return False, sip.voidptr(0)
+    def receive(self, hwnd: int, code: int, window: int) -> None:
+        if hwnd == self.hwnd and (signal := self.signals.get(code)) is not None:
+            signal.triggered.emit(window)
 
     def stop(self) -> None:
         if self.hwnd:
@@ -59,7 +50,6 @@ def shell_event(code: int) -> pyqtBoundSignal:
         _hook = _ShellHook()
         app = QCoreApplication.instance()
         if app is not None:
-            app.installNativeEventFilter(_hook)
             app.aboutToQuit.connect(_hook.stop)
     if code not in _hook.signals:
         _hook.signals[code] = _ShellSignal()

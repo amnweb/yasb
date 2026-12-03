@@ -6,11 +6,9 @@ from concurrent.futures import Future
 from ctypes import COMError, wintypes
 from dataclasses import dataclass
 from functools import partial
-from typing import Any, override
+from typing import override
 
-from PyQt6 import sip
 from PyQt6.QtCore import (
-    QAbstractNativeEventFilter,
     QCoreApplication,
     QObject,
     Qt,
@@ -33,7 +31,7 @@ from core.utils.win32.bindings.user32 import (
     GetWindowThreadProcessId,
     RegisterWindowMessage,
 )
-from core.utils.win32.structs import MSG
+from core.utils.win32.window_messages import window_message
 
 logger = logging.getLogger("windows_desktop_service")
 
@@ -79,23 +77,6 @@ def _is_own_window(hwnd: int) -> bool:
     pid = wintypes.DWORD()
     GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
     return pid.value == os.getpid()
-
-
-class _TaskbarCreatedFilter(QAbstractNativeEventFilter):
-    def __init__(self, on_taskbar_created: Callable[[], None]):
-        super().__init__()
-        self._on_taskbar_created = on_taskbar_created
-
-    @override
-    def nativeEventFilter(self, eventType: Any, message: sip.voidptr | None) -> tuple[bool, sip.voidptr]:
-        try:
-            if eventType == b"windows_generic_MSG" and message is not None:
-                msg = ctypes.cast(int(message), ctypes.POINTER(MSG)).contents
-                if msg.message == WM_TASKBARCREATED:
-                    self._on_taskbar_created()
-        except Exception:
-            pass
-        return False, sip.voidptr(0)
 
 
 class _ServiceThread(QThread):
@@ -166,10 +147,8 @@ class WindowsDesktopService(QObject):
         self._job_queued.connect(self._run_job)
 
         self._shell_check_queued = False
-        self._taskbar_filter = _TaskbarCreatedFilter(self._on_taskbar_created)
+        window_message(WM_TASKBARCREATED, self._on_taskbar_created)
         app = QCoreApplication.instance()
-        if app is not None:
-            app.installNativeEventFilter(self._taskbar_filter)
 
         # Cached snapshot, replaced whenever the shell reports a change.
         self._desktops: list[DesktopInfo] = []
@@ -360,7 +339,7 @@ class WindowsDesktopService(QObject):
         self._timer.timeout.connect(self._poll)
         self._timer.start()
 
-    def _on_taskbar_created(self) -> None:
+    def _on_taskbar_created(self, *_: int) -> None:
         # Broadcast to every top-level window, so one restart arrives once per bar.
         if not self._shell_check_queued:
             self._shell_check_queued = True
