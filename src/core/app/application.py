@@ -24,6 +24,7 @@ from core.services.media.art import MEDIA_ART_PROVIDER, MediaArtProvider
 from core.services.systray.systray import SYSTRAY_ICON_PROVIDER, SystrayIconProvider
 from core.utils.icons.image_provider import ICON_PROVIDER, IconImageProvider
 from core.utils.win32.composition import shutdown_composition
+from core.utils.win32.fonts import start_font_loader
 from core.validation.config import YasbConfig
 from settings import QML_IMPORT_PATH
 
@@ -45,6 +46,7 @@ class YASBApplication(QGuiApplication):
         self._engine.addImageProvider(ICON_PROVIDER, IconImageProvider())
         self._engine.addImageProvider(MEDIA_ART_PROVIDER, MediaArtProvider())
         self._engine.addImageProvider(SYSTRAY_ICON_PROVIDER, SystrayIconProvider())
+        start_font_loader()
         self._bars: BarManager | None = None
         self._tray: SystemTrayManager | None = None
         self._setup: Setup | None = None
