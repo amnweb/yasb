@@ -402,7 +402,8 @@ YASB doesn't load a singleton again when you save it. Restart YASB after you cha
   a global shortcut, [Notifier](./(Type)-Notifier) shows toasts and plays sounds,
   [Environment](./(Type)-Environment) reads environment variables, and [FileStore](./(Type)-FileStore) reads and
   writes files.
-- **Popups**, from `import Yasb.Common`: [BackdropPopup](./(Type)-BackdropPopup), and
+- **Popups**, from `import Yasb.Common`: [BackdropPopup](./(Type)-BackdropPopup), a popup with a blurred background,
+  [PopupWindow](./(Type)-PopupWindow) for complex popups that draw their own shape and motion, and
   [LoadingLine](./(Type)-LoadingLine), a loading indicator for popups.
 - **The bar and its theme**, from `import Yasb.Bar` and `import Yasb.Themes`: the `bar` property is a
   [BarBase](./(Type)-BarBase), with its `edge`, `vertical` and `theme`.

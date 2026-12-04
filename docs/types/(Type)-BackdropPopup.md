@@ -8,6 +8,11 @@ area behind `backdropItem` is blurred.
 The popup closes when you press Escape, when it loses focus, or when you press the mouse on the bar or on the empty
 space around the popup. Pressing `anchor` doesn't close it. While hidden, its window releases its graphics resources.
 
+BackdropPopup gives a popup a blurred background and places and closes it for you. For a more complex popup that
+draws its own shape and motion, like a panel that morphs or grows out of the bar, use
+[PopupWindow](./(Type)-PopupWindow): a bare `Window` that also releases its graphics resources while hidden. Don't use
+a plain `Window` for a popup, as it keeps them.
+
 Guide: [Writing widgets](./Writing-Widgets)
 
 ## Example

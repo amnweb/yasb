@@ -80,6 +80,19 @@ Some problems don't show an alert, only a warning in the log:
 - `File name case mismatch` for a widget file: the file was added to the widget's folder after YASB had read
   that folder. Restart YASB.
 
+## YASB uses a lot of memory
+
+Every popup is a separate window. A plain QML `Window` keeps its graphics memory after it hides, so each popup you've
+opened once holds on to memory until YASB closes. With a theme that has many popups, this adds up.
+
+[BackdropPopup](./(Type)-BackdropPopup) and [PopupWindow](./(Type)-PopupWindow) give that memory back each time the
+popup closes. Look in your widgets and layouts for popups made with `Window {` and change them to `PopupWindow {`, with
+`import Yasb.Common` at the top of the file. A window that's destroyed when it closes already gives its memory back, so
+leave it as it is.
+
+If memory keeps growing while you open and close the same popup, ask in
+[Discussions](https://github.com/amnweb/yasb/discussions) and say which widget it is.
+
 ## Icons are missing
 
 YASB draws its icons with the Segoe Fluent Icons font, which Windows 10 doesn't include. The setup warns with

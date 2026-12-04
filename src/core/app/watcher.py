@@ -26,7 +26,9 @@ from settings import DEFAULT_CONFIG_FILENAME
 
 class FileModifiedEventHandler(PatternMatchingEventHandler):
     def __init__(self, bar_manager: BarManager):
-        super().__init__(patterns=[f"**/{DEFAULT_CONFIG_FILENAME}", "**/*.qml"], ignore_directories=True, case_sensitive=False)
+        super().__init__(
+            patterns=[f"**/{DEFAULT_CONFIG_FILENAME}", "**/*.qml"], ignore_directories=True, case_sensitive=False
+        )
         self.bar_manager = bar_manager
         self._config_key = path_key(get_config_path())
         self._last_config_hash = self._file_hash(get_config_path())

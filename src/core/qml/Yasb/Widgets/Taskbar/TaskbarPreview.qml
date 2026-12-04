@@ -2,9 +2,10 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Yasb
+import Yasb.Common
 
 // Live thumbnails in a window that never takes focus from the app in front.
-Window {
+PopupWindow {
     id: previewWindow
 
     objectName: "previewWindow"
@@ -331,10 +332,8 @@ Window {
             Qt.callLater(previewWindow.dismissIfEmpty)
     }
 
-    transientParent: null
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint
         | Qt.WindowDoesNotAcceptFocus
-    color: "transparent"
     // Keep enough native space for both previews until the window hides.
     width: Math.max(targetWidth, reservedSize.width)
     height: Math.max(targetHeight, reservedSize.height)
