@@ -135,8 +135,10 @@ Item {
 The window keeps its full size the whole time, and the animation scales the rectangle inside it. Size the window for
 the largest state of your popup and animate its content, so the window itself doesn't resize while it animates.
 
-Unlike BackdropPopup, PopupWindow doesn't give its content the theme's font and colours, so the example sets them on
-the Label.
+A `Label` or `Button` in a PopupWindow doesn't take the theme's font and text colour by itself, as it does in a
+BackdropPopup. Without them it gets the Windows defaults, which can be dark text on a dark popup. Set `palette` on the
+PopupWindow for the colours, and put the content in a `Control` with `font` set, or set both on each `Label` as the
+example does.
 
 ## PopupWindow
 
