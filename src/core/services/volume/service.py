@@ -130,7 +130,6 @@ class AudioOutputService(QObject):
 
         self._cached_speakers: AudioDevice | None = None
         self._cached_devices: list[tuple[str, str | None]] | None = None
-        self._cached_sessions: list[AudioSession] | None = None
         self._cache_lock = threading.Lock()
         self._initializing = False
         self._speakers_checked = False
@@ -144,7 +143,7 @@ class AudioOutputService(QObject):
         self.volume_change_requested.connect(self._on_volume_change)
 
     def _initialize_audio(self):
-        """Fetch devices and sessions in background thread.
+        """Fetch output devices in a background thread.
 
         The volume interface is resolved on the main thread only: replacing it from here
         would release the interface that holds the volume change callback.
@@ -159,10 +158,6 @@ class AudioOutputService(QObject):
                     if self._cached_devices is None:
                         self._cached_devices = _active_outputs()
 
-                with self._cache_lock:
-                    if self._cached_sessions is None:
-                        self._cached_sessions = _output_sessions()
-
             except Exception as e:
                 logging.warning("AudioOutputService prefetch failed: %s", e)
             finally:
@@ -175,7 +170,6 @@ class AudioOutputService(QObject):
         with self._cache_lock:
             self._cached_speakers = None
             self._cached_devices = None
-            self._cached_sessions = None
             self._speakers_checked = False
 
     def register_widget(self, widget: AudioOutputListener) -> None:
@@ -312,12 +306,7 @@ class AudioOutputService(QObject):
             return None
 
     def get_all_sessions(self) -> list[AudioSession]:
-        """Get audio sessions."""
-        with self._cache_lock:
-            if self._cached_sessions is not None:
-                result = self._cached_sessions
-                self._cached_sessions = None
-                return result
+        """Read current sessions when the app list is requested."""
 
         try:
             return _output_sessions()

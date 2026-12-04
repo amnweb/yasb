@@ -1,6 +1,7 @@
 # pyright: reportPrivateUsage=false
 
 from collections.abc import Callable, Iterator
+from threading import Lock
 from types import SimpleNamespace
 
 import pytest
@@ -12,6 +13,7 @@ from PyQt6.QtQuick import QQuickItem
 
 from core.qml_types import register_qml_types
 from core.services.volume import output as output_module
+from core.services.volume import service as service_module
 from core.services.volume.output import AudioOutput
 from core.utils.icons.service import IconService
 from core.widget_files import BUILTIN_WIDGETS_DIR
@@ -102,6 +104,44 @@ def test_apps_are_read_on_request_and_a_volume_drag_does_not_rebuild_them(
     assert service.app_volume.level == 0.25 and not rebuilt
     audio.setAppMuted(app["key"], True)
     assert service.app_volume.muted and rebuilt and audio.property("apps")[0]["muted"]
+
+
+@pytest.mark.parametrize("device_changed", [False, True])
+def test_first_app_refresh_uses_sessions_started_after_device_prefetch(
+    qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch, device_changed: bool
+):
+    sessions: list[SimpleNamespace] = []
+
+    def inline_thread(*, target: Callable[[], None], daemon: bool) -> SimpleNamespace:
+        return SimpleNamespace(start=target)
+
+    monkeypatch.setattr(service_module, "threading", SimpleNamespace(Lock=Lock, Thread=inline_thread))
+    monkeypatch.setattr(service_module.AudioUtilities, "GetDeviceEnumerator", lambda: None)
+    monkeypatch.setattr(service_module, "_active_outputs", lambda: [("speakers", "Speakers")])
+    monkeypatch.setattr(service_module, "_output_sessions", lambda: sessions.copy())
+    monkeypatch.setattr(service_module.AudioOutputService, "_instance", None)
+    audio_service = service_module.AudioOutputService()
+    monkeypatch.setattr(audio_service, "get_speakers", lambda: object())
+
+    try:
+        if device_changed:
+            audio_service._on_device_change()
+        else:
+            audio_service._initialize_audio()
+
+        sessions.append(
+            SimpleNamespace(
+                Process=SimpleNamespace(name=lambda: "browser.exe", pid=42),
+                ProcessId=42,
+                GroupingParam="",
+                DisplayName="Browser",
+                SimpleAudioVolume=object(),
+            )
+        )
+
+        assert [app["app_name"] for app in audio_service.get_active_audio_sessions()] == ["Browser"]
+    finally:
+        sip.delete(audio_service)
 
 
 def test_app_icons_ask_again_once_the_icon_service_loaded_them(make_audio: Callable[[], AudioOutput]):
