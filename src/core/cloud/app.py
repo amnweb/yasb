@@ -16,6 +16,7 @@ from PyQt6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterUncreatableType
 from core.cloud import logs
 from core.cloud.constants import APP_LOG_FILE, TASK_LOG_FILE
 from core.utils.win32.dwm import enable_mica
+from core.utils.win32.window_place import show_in_place
 from env import set_defaults
 from settings import APP_ICON, QML_IMPORT_PATH
 
@@ -89,7 +90,7 @@ def main() -> int:
         logging.error("Could not open YASB Cloud: %s", [error.toString() for error in component.errors()])
         return 1
     window.setProperty("mica", enable_mica(int(window.winId())))
-    window.show()
+    show_in_place(window, "Cloud")
     QTimer.singleShot(0, cloud.start)
     result = app.exec()
     # Qt's own threads can still call into Python while these go, which hangs for good once

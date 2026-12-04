@@ -6,7 +6,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QObject, QRect, QSettings, QTimer, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication
 
 from core.cloud.api import ApiClient, ApiError
@@ -274,18 +274,6 @@ class Cloud(QObject):
         self._sign_in.cancel()
         self._ops.cancel_active()
         self._api.abort_all()
-
-    @pyqtSlot(result="QRect")
-    def savedGeometry(self) -> QRect:
-        """The window's last place, or an empty rect when it was on a screen that is gone."""
-        saved = QSettings("YASB", "Cloud").value("window/rect")
-        if isinstance(saved, QRect) and any(s.availableGeometry().intersects(saved) for s in QGuiApplication.screens()):
-            return saved
-        return QRect()
-
-    @pyqtSlot(int, int, int, int)
-    def saveGeometry(self, x: int, y: int, width: int, height: int) -> None:
-        QSettings("YASB", "Cloud").setValue("window/rect", QRect(x, y, width, height))
 
     def _on_signed_out(self) -> None:
         self._stop_work()

@@ -301,6 +301,9 @@ user32.GetWindow.restype = HWND
 user32.GetWindowPlacement.argtypes = [HWND, POINTER(WINDOWPLACEMENT)]
 user32.GetWindowPlacement.restype = BOOL
 
+user32.SetWindowPlacement.argtypes = [HWND, POINTER(WINDOWPLACEMENT)]
+user32.SetWindowPlacement.restype = BOOL
+
 user32.CreatePopupMenu.argtypes = []
 user32.CreatePopupMenu.restype = HMENU
 
@@ -730,6 +733,10 @@ def GetWindow(hwnd: int, cmd: int) -> int:
 
 def GetWindowPlacement(hwnd: int, lpwndpl: CArgObject) -> bool:
     return bool(user32.GetWindowPlacement(hwnd, lpwndpl))
+
+
+def SetWindowPlacement(hwnd: int, lpwndpl: CArgObject) -> bool:
+    return bool(user32.SetWindowPlacement(hwnd, lpwndpl))
 
 
 def GetWindowLong(hwnd: int, index: int) -> int:

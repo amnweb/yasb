@@ -18,25 +18,20 @@ Window {
     minimumWidth: 820
     minimumHeight: 480
 
+    // A share of the free area of the screen, no less than the content needs and no more than it can use
+    function fit(free: real, share: real, least: real, most: real): real {
+        return Math.min(free, Math.max(least, Math.min(most, Math.round(free * share))))
+    }
+
     Component.onCompleted: {
-        const saved = cloud.savedGeometry()
-        if (saved.width > 0) {
-            x = saved.x
-            y = saved.y
-            width = saved.width
-            height = saved.height
-            return
-        }
-        width = Math.min(1000, screen.desktopAvailableWidth)
-        height = Math.min(700, screen.desktopAvailableHeight)
+        // desktopAvailable spans every screen, so it is cut to the screen the window opens on
+        width = fit(Math.min(screen.width, screen.desktopAvailableWidth), 0.75, minimumWidth, 1200)
+        height = fit(Math.min(screen.height, screen.desktopAvailableHeight), 0.8, minimumHeight, 800)
         x = screen.virtualX + (screen.width - width) / 2
         y = screen.virtualY + (screen.height - height) / 2
     }
 
-    onClosing: {
-        cloud.saveGeometry(x, y, width, height)
-        cloud.shutdown()
-    }
+    onClosing: cloud.shutdown()
 
     ColumnLayout {
         anchors.fill: parent
