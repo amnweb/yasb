@@ -560,7 +560,7 @@ class WeatherForecast(QObject):
             self._feed.fetch()
 
     # Shows a place here and in every widget with this location id: one of searchResults, or a widget's own such as
-    # ({ name: "Zagreb", latitude: 45.81, longitude: 15.98 }); the same place again keeps its forecast
+    # ({ name: "London", latitude: 51.51, longitude: -0.13 }); the same place again keeps its forecast
     @pyqtSlot("QVariantMap")
     def setLocation(self, place: dict[str, Any]) -> None:
         if places.has_coordinates(place):

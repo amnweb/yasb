@@ -9,6 +9,27 @@ one fetch.
 
 The place and its last forecast are saved by location id in `%LOCALAPPDATA%\YASB\weather.json`.
 
+## Choosing a place
+
+WeatherForecast shows no forecast until a place is saved for its `locationId`. There are three ways to get one:
+
+- Leave `locationId` at its default, `weather`. YASB's own Weather widget uses the same id, so your widget shows the
+  place chosen in that widget's popup, with no code.
+- Set a place you know, with its coordinates. Give your widget a `locationId` of its own, or it also changes the place
+  of every widget with the same id. Setting the same place again keeps its forecast, so it can be set each time the
+  widget loads:
+
+  ```qml
+  WeatherForecast {
+      locationId: "london"
+      Component.onCompleted: setLocation({ name: "London", latitude: 51.51, longitude: -0.13 })
+  }
+  ```
+
+- Let the user search for it: call `search()` with the text of a `TextField` as it changes, list `searchResults`, and
+  pass the one picked to `setLocation()`. Show `searching` and `searchError` beside the list. To open the field in a popup,
+  see [BackdropPopup](./(Type)-BackdropPopup).
+
 ## WeatherForecast
 
 ### Properties
@@ -202,7 +223,8 @@ Forgets the place of `locationId`, for every WeatherForecast with that id.
 
 Searches for places once typing pauses: a name, narrowed by a region or country after a comma, as in `Paris, Texas`. The
 region matches the start of a place's regions, country or country code, in any case and without accents. Fewer than 2
-letters before the comma clears `searchResults`. Names are in Windows' display language.
+letters before the comma clears `searchResults`. Names are in Windows' display language. See
+[Choosing a place](#choosing-a-place).
 
 WeatherForecast has no signals.
 
