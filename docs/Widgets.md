@@ -56,6 +56,12 @@ This writes all the widget's options, with their values and comments, to a file 
 Open that file, change what you like and save it. From then on, YASB uses this file instead of the default options and
 applies each change when you save. Delete the folder to go back to the defaults.
 
+### Notification text
+
+The Notifications popup shows up to four lines from each notification body by default. To change the
+limit, run `yasbc addons install Notifications` and edit the widget's `Settings` block. Set
+`bodyMaxLines` to `0` to show the full body.
+
 ## Where the widgets are
 
 YASB's own widgets are in YASB's install folder, under `core\qml\Yasb\Widgets`, one folder each, and on GitHub in
