@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QUrl, pyqtBoundSignal
+from PyQt6.QtCore import QMetaObject, QObject, QUrl, pyqtBoundSignal
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtQml import QQmlComponent, QQmlEngine
+from PyQt6.QtQml import QQmlComponent, QQmlEngine, QQmlProperty
 from PyQt6.QtQuick import QQuickItem, QQuickWindow
 
 from core.qml_types import register_qml_types
@@ -19,7 +19,7 @@ from core.utils.icons.service import IconService
 from core.widget_files import BUILTIN_WIDGETS_DIR
 from settings import QML_IMPORT_PATH
 from tests.support.bar import create_with_bar
-from tests.support.qt import wait
+from tests.support.qt import find_item, wait
 
 SENT = datetime(2026, 10, 31, 9, 30, tzinfo=UTC)
 
@@ -196,3 +196,45 @@ def test_the_widget_shows_waiting_notifications_and_groups_by_app(events: Events
     assert not widget.property("shown") and widget.property("implicitWidth") == 0
     sip.delete(widget)
     sip.delete(window)
+
+
+def test_notification_body_can_show_all_lines(events: Events):
+    register_qml_types()
+    engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
+    path = BUILTIN_WIDGETS_DIR / "Notifications" / "Notifications.qml"
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(path)))
+    widget = create_with_bar(component)
+    assert isinstance(widget, QQuickItem), [error.toString() for error in component.errors()]
+    settings = widget.property("settings")
+    host = QQuickWindow()
+    widget.setParentItem(host.contentItem())
+
+    try:
+        assert settings.property("bodyMaxLines") == 4
+        host.show()
+        message = "\n".join(f"Line {number}" for number in range(1, 13))
+        events.emit_event("WindowsNotificationsChanged", [item(4, aumid="", body=message)])
+        QMetaObject.invokeMethod(widget, "togglePopup")
+        wait(10)
+
+        popup = widget.findChild(QObject, "popup")
+        assert popup is not None
+        window = QQmlProperty.read(popup, "window")
+        assert isinstance(window, QQuickWindow) and window.isVisible()
+        content = window.contentItem()
+        assert content is not None
+        body = find_item(content, "notificationBody")
+        assert body is not None
+        assert body.property("lineCount") == 4 and body.property("truncated")
+
+        assert settings.setProperty("bodyMaxLines", 0)
+        wait(10)
+        assert body.property("lineCount") == 12 and not body.property("truncated")
+
+        assert settings.setProperty("bodyMaxLines", 2)
+        wait(10)
+        assert body.property("lineCount") == 2 and body.property("truncated")
+    finally:
+        sip.delete(widget)
+        sip.delete(host)
