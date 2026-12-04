@@ -48,7 +48,7 @@ ItemDelegate {
             source: card.addon.cover
             fill: card.host.subtleFill
             glyph: card.addon.type === "theme" ? "\uE790" : card.addon.type === "layout" ? "\uE75A"
-                : card.addon.type === "config" ? "\uE713" : "\uECA5"
+                : card.addon.type === "config" ? "\uE7F4" : "\uECA5"
             glyphSize: 40
             glyphColor: card.host.secondaryText
         }

@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import logging
 import os
 import re
 import shutil
@@ -16,17 +17,26 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, cast
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from core import widget_files
 from core.addons.settings_copy import has_settings, refresh_copy
 from core.utils.process import is_process_running
 from core.widget_files import MANIFEST, builtin_manifest, builtin_manifests, file_name, folder_manifest
-from settings import DEFAULT_CONFIG_DIRECTORY, DEFAULT_CONFIG_FILENAME, DEFAULT_LOG_FILENAME, YASB_ADDONS
+from settings import (
+    BUILD_VERSION,
+    DEFAULT_CONFIG_DIRECTORY,
+    DEFAULT_CONFIG_FILENAME,
+    DEFAULT_LOG_FILENAME,
+    YASB_ADDONS,
+    YASB_ADDONS_MIRROR,
+)
 
 ADDONS_REPOSITORY = YASB_ADDONS.rstrip("/").rpartition("/")[2]
 ADDONS_RAW = YASB_ADDONS.rstrip("/").replace("https://github.com/", "https://raw.githubusercontent.com/", 1) + "/main"
 GITHUB = "https://github.com/"
+# Where index.json came from, GitHub or YASB's copy, which the Addons window shows the addons' images from
+index_source = ADDONS_RAW
 
 _ADDON_ID = re.compile(r"([a-z0-9-]+)\.([a-z][a-z0-9]*)")
 _GITHUB_LINK = re.compile(rf"{GITHUB}([A-Za-z0-9-]+)/[\w.-]+")
@@ -65,26 +75,43 @@ def target(addon_id: str, kind: str) -> Path:
 
 
 def installed() -> list[tuple[str, str, Path]]:
-    """The id, type and folder of the installed config, then of all widgets, then of the installed themes and layouts."""
+    """The id, type and folder of the installed config, then of the widgets, themes and layouts that have a manifest.
+    The user's own, and those a config brings, have none: nothing can update them, so they aren't listed."""
     config = Path(DEFAULT_CONFIG_DIRECTORY)
     config_id = _config_id(config)
     found = [(config_id, "config", config)] if config_id else []
     for kind in ("widget", "theme", "layout"):
         folder = addons_folder(kind)
-        found += [(name, kind, folder / name) for name in _widgets(folder) if kind == "widget" or "." in name]
+        found += [(name, kind, folder / name) for name in _widgets(folder) if (folder / name / MANIFEST).is_file()]
     return found
 
 
 def download(url: str) -> bytes:
-    with urlopen(url, timeout=15) as response:
+    with urlopen(Request(url, headers={"User-Agent": f"YASB-Addons/{BUILD_VERSION}"}), timeout=15) as response:
         return response.read()
 
 
 @cache
 def addons_index() -> dict[str, dict[str, Any]]:
     """The addons repository's addons by id in lower case."""
-    data = json.loads(download(f"{ADDONS_RAW}/index.json"))
-    return {entry["id"].casefold(): entry for entry in data["addons"]}
+    global index_source
+    index_source, data = _addons_file("index.json")
+    return {entry["id"].casefold(): entry for entry in json.loads(data)["addons"]}
+
+
+def addons_file(path: str) -> bytes:
+    """A file of the addons repository from GitHub, or from YASB's copy of it when GitHub doesn't give it, such as
+    when it can't be reached or limits how often it is asked."""
+    return _addons_file(path)[1]
+
+
+def _addons_file(path: str) -> tuple[str, bytes]:
+    """Where a file of the addons repository came from, and the file."""
+    try:
+        return ADDONS_RAW, download(f"{ADDONS_RAW}/{path}")
+    except OSError as e:
+        logging.warning("Could not read %s from GitHub (%s), reading it from YASB's copy", path, e)
+        return YASB_ADDONS_MIRROR, download(f"{YASB_ADDONS_MIRROR}/{path}")
 
 
 def release(entry: dict[str, Any], number: int | None = None) -> dict[str, Any]:
@@ -101,7 +128,7 @@ def release(entry: dict[str, Any], number: int | None = None) -> dict[str, Any]:
 def install_release(entry: dict[str, Any], chosen: dict[str, Any], folder: Path) -> None:
     """Downloads the version's ZIP file, checks it against index.json and unpacks it as the folder."""
     login, _, name = entry["id"].partition(".")
-    data = download(f"{ADDONS_RAW}/{entry['type']}s/{login}/{name}/{chosen['version']}/{name}.zip")
+    data = addons_file(f"{entry['type']}s/{login}/{name}/{chosen['version']}/{name}.zip")
     if hashlib.sha256(data).hexdigest() != chosen["sha256"]:
         raise ValueError(f"the download of v{chosen['version']} does not match its sha256 in index.json")
     shutil.rmtree(folder, ignore_errors=True)
@@ -134,6 +161,17 @@ def repository_manifest(repository: str) -> dict[str, Any]:
     if type(data.get("version")) is not int:
         raise ValueError(f"the version in {MANIFEST} must be a whole number")
     return data
+
+
+def check_not_official(manifest: dict[str, Any]) -> None:
+    """Raises ValueError for an addon from a link whose id is one in the addons repository: two addons can't share an
+    id, as it names the addon's folder and is what config.yaml refers to. Raises OSError when the repository can't be
+    read, as then the id can't be checked."""
+    if str(manifest["id"]).casefold() in addons_index():
+        raise ValueError(
+            f"{manifest['id']} is already an addon in {ADDONS_REPOSITORY}. Install that one, or change the id in "
+            f"{MANIFEST}."
+        )
 
 
 def install_repository(repository: str, manifest: dict[str, Any], folder: Path) -> None:

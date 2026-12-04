@@ -158,6 +158,7 @@ class CLIAddonsHandler:
         repository = link.removesuffix("/").removesuffix(".git")
         try:
             manifest = operations.repository_manifest(repository)
+            operations.check_not_official(manifest)
         except (OSError, ValueError) as e:
             print(f"Could not install {repository}: {e}")
             return 1
@@ -261,7 +262,7 @@ class CLIAddonsHandler:
     def list(self) -> int:
         rows = [_row(addon_id, kind, folder) for addon_id, kind, folder in operations.installed()]
         if not rows:
-            print(f"No widgets, themes or layouts in {DEFAULT_CONFIG_DIRECTORY}")
+            print(f"No addons or copies of YASB's widgets in {DEFAULT_CONFIG_DIRECTORY}")
             return 0
         headers = ("Name", "Id", "Type", "Version", "Source", "Warning")
         # The warning column only when a widget has one

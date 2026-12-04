@@ -8,10 +8,11 @@ can change their options, and keep those copies up to date.
 
 ### In the Addons window
 
-Open **YASB Addons** from YASB's tray menu. **Browse** lists the addons in
+Open **YASB Addons** from YASB's tray menu. **Home** lists the addons in
 [amnweb/yasb-addons](https://github.com/amnweb/yasb-addons), sorted into Widgets, Themes, Layouts and Configs. Open
-one to see its pictures and description, then install it. **Installed** lists what you have, with **Update all**,
-and **Install from a GitHub link...** for an addon that isn't in yasb-addons.
+one to see its pictures and description, then install it. **Installed** lists your addons and copies of YASB's widgets,
+with **Update all**, and **Install from a GitHub link...** for an addon that isn't in yasb-addons.
+**How to** explains what the window does and how to install, turn on, turn off and remove an addon.
 
 ### With yasbc
 
@@ -104,7 +105,9 @@ yasbc addons update --all
 ```
 
 `--all` updates everything except a config, because that replaces your whole config folder. Update a config by its id.
-`yasbc addons list` shows everything you have, with its version and where it came from.
+`yasbc addons list` shows your addons and copies of YASB's widgets, with their version and where they came from.
+Widgets, themes and layouts without a `manifest.json`, such as your own or those a config brings, aren't listed, as
+nothing can update them.
 
 An update replaces the addon's folder, so files saved in it since it was installed are lost.
 
@@ -118,6 +121,10 @@ yasbc addons install https://github.com/amnweb/clock
 
 YASB's developers haven't reviewed it, so YASB shows a warning and asks first. An addon runs with your user rights:
 it can read, change and delete your files. Install one only if you trust its author.
+
+An id that is already in yasb-addons can't be installed from a link. The id names the addon's folder and is what
+config.yaml refers to, so two addons can't share one. Install the one from yasb-addons, or change the id in the
+`manifest.json` of the one on GitHub.
 
 ## Share your own
 
@@ -145,4 +152,4 @@ The repository holds the addon's QML file, named after the part of the id after 
 `config.yaml` for a config, and any other files it needs, such as icons, more QML files or a `qmldir`. Files and
 folders whose names start with a dot are left out, and an addon can't hold `.exe` or `.dll` files. Others then install it with your repository's link.
 
-To list it in the Addons window's Browse page, it has to be in [amnweb/yasb-addons](https://github.com/amnweb/yasb-addons).
+To list it in the Addons window, it has to be in [amnweb/yasb-addons](https://github.com/amnweb/yasb-addons).

@@ -8,6 +8,8 @@ BrowsePage 1.0 BrowsePage.qml
 DetailPage 1.0 DetailPage.qml
 Field 1.0 Field.qml
 Glyph 1.0 Glyph.qml
+HelpPage 1.0 HelpPage.qml
 ImageViewer 1.0 ImageViewer.qml
 InstalledPage 1.0 InstalledPage.qml
+PromoCard 1.0 PromoCard.qml
 RoundedImage 1.0 RoundedImage.qml

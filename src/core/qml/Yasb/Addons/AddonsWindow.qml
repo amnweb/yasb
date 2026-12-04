@@ -18,9 +18,15 @@ Window {
     minimumWidth: 860
     minimumHeight: 540
 
+    // A share of the free area of the screen, no less than the content needs and no more than it can use
+    function fit(free: real, share: real, least: real, most: real): real {
+        return Math.min(free, Math.max(least, Math.min(most, Math.round(free * share))))
+    }
+
     Component.onCompleted: {
-        width = Math.min(1260, screen.desktopAvailableWidth)
-        height = Math.min(740, screen.desktopAvailableHeight)
+        // desktopAvailable spans every screen, so it is cut to the screen the window opens on
+        width = fit(Math.min(screen.width, screen.desktopAvailableWidth), 0.75, minimumWidth, 1500)
+        height = fit(Math.min(screen.height, screen.desktopAvailableHeight), 0.8, minimumHeight, 960)
         x = screen.virtualX + (screen.width - width) / 2
         y = screen.virtualY + (screen.height - height) / 2
     }
@@ -84,15 +90,16 @@ Window {
         }
 
         contentItem: Item {
+            // The chosen section shows its icon larger and no name
             Column {
                 anchors.centerIn: parent
-                spacing: 4
 
                 Glyph {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: item.glyph
                     font.pixelSize: 20
-                    color: item.chosen ? system.accent : palette.windowText
+                    // Full only for the chosen section and under the pointer, so the rest stay quiet
+                    color: item.chosen ? system.accent : item.hovered ? palette.windowText : browsing.secondaryText
                     scale: item.pressed ? 0.86 : 1
 
                     Behavior on color {
@@ -108,40 +115,52 @@ Window {
                             easing.bezierCurve: browsing.decelerate
                         }
                     }
+
+                    // A dot on the icon's corner when there is something new, in place of a count
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.rightMargin: -5
+                        anchors.top: parent.top
+                        anchors.topMargin: -2
+                        width: 8
+                        height: 8
+                        radius: 4
+                        visible: item.badge > 0
+                        color: system.accent
+                    }
                 }
 
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
+                    // Folds away for the chosen section, so its icon moves into the middle
+                    height: item.chosen ? 0 : implicitHeight
+                    topPadding: 4
+                    opacity: item.chosen ? 0 : 1
                     text: item.text
                     font.pixelSize: 10
-                    color: item.pressed ? browsing.tertiaryText : item.chosen ? palette.windowText : browsing.secondaryText
+                    font.weight: Font.DemiBold
+                    color: item.pressed ? browsing.tertiaryText : item.hovered ? palette.windowText
+                        : browsing.tertiaryText
+
+                    Behavior on height {
+                        NumberAnimation {
+                            duration: 167
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: browsing.decelerate
+                        }
+                    }
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 83
+                        }
+                    }
 
                     Behavior on color {
                         ColorAnimation {
                             duration: 83
                         }
                     }
-                }
-            }
-
-            Label {
-                anchors.right: parent.right
-                anchors.rightMargin: 10
-                anchors.top: parent.top
-                anchors.topMargin: 6
-                height: 16
-                width: Math.max(16, implicitWidth)
-                visible: item.badge > 0
-                leftPadding: 4
-                rightPadding: 4
-                text: item.badge
-                font.pixelSize: 11
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                color: browsing.onAccent
-                background: Rectangle {
-                    radius: 8
-                    color: system.accent
                 }
             }
         }
@@ -152,7 +171,7 @@ Window {
     }
 
     // The rail's sections in order, and whether the selection last moved down it
-    readonly property list<string> railOrder: ["all", "widget", "theme", "layout", "config", "installed"]
+    readonly property list<string> railOrder: ["all", "widget", "theme", "layout", "config", "help", "installed"]
     property bool selectionDown: true
     property string lastSection: "all"
 
@@ -195,7 +214,7 @@ Window {
             RailItem {
                 name: "all"
                 glyph: "\uE80F"
-                text: qsTr("Browse")
+                text: qsTr("Home")
             }
 
             RailItem {
@@ -218,7 +237,7 @@ Window {
 
             RailItem {
                 name: "config"
-                glyph: "\uE713"
+                glyph: "\uE7F4"
                 text: qsTr("Configs")
             }
 
@@ -227,8 +246,14 @@ Window {
             }
 
             RailItem {
+                name: "help"
+                glyph: "\uE9CE"
+                text: qsTr("How to")
+            }
+
+            RailItem {
                 name: "installed"
-                glyph: "\uE896"
+                glyph: "\uEBD3"
                 text: qsTr("Installed")
                 badge: window.addons.installed.filter(row => row.update > 0).length
             }
@@ -246,23 +271,59 @@ Window {
                 anchors.topMargin: 16
                 spacing: 4
 
-                Field {
-                    id: search
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: search.implicitHeight
 
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: Math.min(440, parent.width - 48)
-                    rightPadding: 36
-                    placeholderText: qsTr("Search addons")
-                    maximumLength: 24
-                    onTextChanged: browsing.shown = null
+                    // Back from an addon's page, at the start of the search box's line, its glyph in line with the page
+                    Button {
+                        id: backButton
 
-                    Glyph {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
+                        readonly property bool open: browsing.shown !== null
+
+                        anchors.left: parent.left
+                        anchors.leftMargin: 16
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "\uE721"
-                        font.pixelSize: 12
-                        color: browsing.secondaryText
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        flat: true
+                        enabled: open
+                        opacity: open ? 1 : 0
+                        visible: opacity > 0
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        ToolTip.text: qsTr("Back")
+                        onClicked: browsing.shown = null
+
+                        contentItem: Glyph {
+                            text: "\uE72B"
+                        }
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 120
+                            }
+                        }
+                    }
+
+                    Field {
+                        id: search
+
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(440, parent.width - 48)
+                        rightPadding: 36
+                        placeholderText: qsTr("Search addons")
+                        maximumLength: 24
+                        onTextChanged: browsing.shown = null
+
+                        Glyph {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "\uE721"
+                            font.pixelSize: 12
+                            color: browsing.secondaryText
+                        }
                     }
                 }
 
@@ -277,7 +338,8 @@ Window {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    currentIndex: browsing.shown ? 2 : browsing.section === "installed" && !browsing.searching ? 1 : 0
+                    currentIndex: browsing.shown ? 2 : browsing.searching ? 0 : browsing.section === "installed" ? 1
+                        : browsing.section === "help" ? 3 : 0
                     transform: [
                         Translate {
                             id: shift
@@ -358,6 +420,10 @@ Window {
                     DetailPage {
                         host: browsing
                         addon: browsing.shown
+                    }
+
+                    HelpPage {
+                        host: browsing
                     }
                 }
             }
@@ -560,7 +626,7 @@ Window {
                                 anchors.centerIn: parent
                                 text: linkDialog.manifest.type === "theme" ? "\uE790"
                                     : linkDialog.manifest.type === "layout" ? "\uE75A"
-                                    : linkDialog.manifest.type === "config" ? "\uE713" : "\uECA5"
+                                    : linkDialog.manifest.type === "config" ? "\uE7F4" : "\uECA5"
                             }
                         }
 

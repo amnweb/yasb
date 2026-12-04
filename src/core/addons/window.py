@@ -17,7 +17,7 @@ from core.utils.markdown import strip_images_and_html
 from core.utils.qml import qml_property
 from core.utils.shell_utils import shell_open
 from core.widget_files import manifest_problem
-from settings import DEFAULT_CONFIG_FILENAME, YASB_ADDONS
+from settings import DEFAULT_CONFIG_FILENAME, WEBSITE_DOCS_URL, YASB_ADDONS
 
 _FAILED = (OSError, ValueError, KeyError, zipfile.BadZipFile)
 # yasb-addons writes the change log after this, under a Changes heading
@@ -39,15 +39,16 @@ def _readme(text: str, description: str) -> tuple[str, str]:
     return strip_images_and_html("\n\n".join(blocks)), strip_images_and_html(changes)
 
 
-def _folder_url(entry: dict[str, Any]) -> str:
+def _folder(entry: dict[str, Any]) -> str:
+    """The addon's folder in the addons repository."""
     login, _, name = entry["id"].partition(".")
-    return f"{operations.ADDONS_RAW}/{entry['type']}s/{login}/{name}"
+    return f"{entry['type']}s/{login}/{name}"
 
 
 def _entry_row(entry: dict[str, Any]) -> dict[str, Any]:
     latest = operations.release(entry)
     login, _, name = entry["id"].partition(".")
-    assets = f"{_folder_url(entry)}/assets"
+    assets = f"{operations.index_source}/{_folder(entry)}/assets"
     return {
         "id": entry["id"],
         "type": entry["type"],
@@ -182,6 +183,10 @@ class Addons(QObject):
     def configFile(self) -> str:
         return DEFAULT_CONFIG_FILENAME
 
+    @qml_property(str, constant=True)
+    def docsUrl(self) -> str:
+        return WEBSITE_DOCS_URL
+
     @pyqtSlot()
     def refresh(self) -> None:
         self._state = "loading"
@@ -273,6 +278,7 @@ class Addons(QObject):
         def work() -> Callable[[], None]:
             try:
                 manifest = operations.repository_manifest(repository)
+                operations.check_not_official(manifest)
             except _FAILED as e:
                 error = str(e)
                 return partial(answer, {"error": error[:1].upper() + error[1:]})
@@ -330,7 +336,7 @@ class Addons(QObject):
 
         def work() -> Callable[[], None]:
             try:
-                text = operations.download(f"{_folder_url(row)}/README.md").decode("utf-8")
+                text = operations.addons_file(f"{_folder(row)}/README.md").decode("utf-8")
             except _FAILED as e:
                 logging.warning("Could not read the README of %s: %s", addon_id, e)
                 text = ""

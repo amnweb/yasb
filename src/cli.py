@@ -149,7 +149,7 @@ YASBC = Command(
                     arguments=(Argument("id", "Update this widget, theme or layout", optional=True),),
                     options=(Option(("--all",), "Update all of them"),),
                 ),
-                Command("list", "List your widgets and installed themes, layouts and config"),
+                Command("list", "List your addons and copies of YASB's widgets"),
             ),
         ),
         Command("config-dir", "Open config directory in file explorer"),

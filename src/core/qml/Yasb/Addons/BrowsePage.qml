@@ -18,8 +18,13 @@ Item {
             ? [addon.title, addon.id, addon.description, addon.author, addon.type]
                 .some(field => field.toLowerCase().includes(words))
             : host.section === "all" || addon.type === host.section)
-        return sort.currentIndex === 1 ? found.sort((a, b) => a.title.localeCompare(b.title)) : found
+        return !home && sort.currentIndex === 1 ? found.sort((a, b) => a.title.localeCompare(b.title)) : found
     }
+
+    readonly property bool home: host.section === "all" && !host.searching
+    // The card is the grid's header, which has no height away from Home. The view keeps its place when the header
+    // grows back, so start from the top to show the card in full
+    onHomeChanged: Qt.callLater(grid.positionViewAtBeginning)
 
     readonly property string heading: {
         if (host.searching)
@@ -29,7 +34,29 @@ Item {
         case "theme": return qsTr("Themes")
         case "layout": return qsTr("Layouts")
         case "config": return qsTr("Configs")
-        default: return qsTr("All addons")
+        default: return ""
+        }
+    }
+
+    readonly property string description: {
+        if (host.searching)
+            return ""
+        const file = host.addons.configFile
+        switch (host.section) {
+        case "widget":
+            return qsTr("Things to put on a bar, such as a clock or a media player. Add one to a bar's widgets in "
+                + "%1.").arg(file)
+        case "theme":
+            return qsTr("The colors and fonts of a bar, its widgets, popups and menus. Set one as a bar's theme in "
+                + "%1.").arg(file)
+        case "layout":
+            return qsTr("A bar's own look: its background, corners, border and spacing, and where its widgets go. "
+                + "Set one as a bar's layout in %1.").arg(file)
+        case "config":
+            return qsTr("A whole YASB config: its bars, widgets, themes and layouts. Installing one replaces yours, "
+                + "which is saved first.")
+        default:
+            return ""
         }
     }
 
@@ -43,6 +70,7 @@ Item {
         RowLayout {
             Layout.fillHeight: false
             Layout.rightMargin: 12
+            visible: !page.home
             spacing: 8
 
             Label {
@@ -60,6 +88,16 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 model: [qsTr("Newest"), qsTr("Name")]
             }
+        }
+
+        Label {
+            Layout.fillWidth: true
+            Layout.rightMargin: 12
+            Layout.topMargin: -6
+            visible: page.description !== ""
+            text: page.description
+            color: page.host.secondaryText
+            wrapMode: Text.Wrap
         }
 
         Item {
@@ -125,6 +163,23 @@ Item {
             cellHeight: cellWidth + 60
             model: page.shown
             ScrollBar.vertical: ScrollBar {}
+
+            header: Item {
+                width: grid.width
+                // By page.home and not promo.visible, which is false whenever the page itself is hidden, as while an
+                // addon is open: the header would collapse, and the view would come back past the card
+                height: page.home ? promo.implicitHeight + 12 : 0
+
+                PromoCard {
+                    id: promo
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    visible: page.home
+                    host: page.host
+                }
+            }
 
             populate: Transition {
                 id: arrival

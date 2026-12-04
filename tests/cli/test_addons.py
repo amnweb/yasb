@@ -6,6 +6,7 @@ import re
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.error import URLError
 
 import pytest
 from PyQt6 import sip
@@ -21,7 +22,7 @@ from core.bar.revisions import Revisions
 from core.cli.addons import CLIAddonsHandler, builtin_widgets
 from core.qml_types import register_qml_types
 from core.theme_files import config_qml_file, load_theme
-from settings import QML_IMPORT_PATH
+from settings import QML_IMPORT_PATH, YASB_ADDONS_MIRROR
 
 WIDGET = """pragma ComponentBehavior: Bound
 
@@ -243,11 +244,16 @@ def test_unknown_widgets_and_widgets_without_settings_are_refused(
     assert not any(user_widgets.iterdir())
 
 
-def test_list_shows_the_config_folders_widgets_one_line_each(user_widgets: Path, capsys: pytest.CaptureFixture[str]):
+def test_list_shows_addons_and_copies_one_line_each_but_not_widgets_without_a_manifest(
+    user_widgets: Path, capsys: pytest.CaptureFixture[str]
+):
     handler = CLIAddonsHandler()
+    (user_widgets / "Mine").mkdir()
+    (user_widgets / "Mine" / "Mine.qml").write_text("import QtQuick\n\nItem {}\n", encoding="utf-8")
+    assert handler.list() == 0
+    assert capsys.readouterr().out.startswith("No addons or copies of YASB's widgets in ")
+
     handler.install("Clock")
-    (user_widgets / "amnweb.clock").mkdir()
-    (user_widgets / "amnweb.clock" / "Clock.qml").write_text("import QtQuick\n\nItem {}\n", encoding="utf-8")
     note = {"id": "amnweb.note", "title": "Note", "version": 2}
     (user_widgets / "amnweb.note").mkdir()
     (user_widgets / "amnweb.note" / "Note.qml").write_text("import QtQuick\n\nItem {}\n", encoding="utf-8")
@@ -258,7 +264,6 @@ def test_list_shows_the_config_folders_widgets_one_line_each(user_widgets: Path,
     assert [line.split() for line in lines] == [
         ["Name", "Id", "Type", "Version", "Source"],
         ["-" * len(lines[0])],
-        ["amnweb.clock", "amnweb.clock", "widget", "-", "custom"],
         ["Note", "amnweb.note", "widget", "2", operations.ADDONS_REPOSITORY],
         ["Clock", "Clock", "widget", "1", "YASB"],
     ]
@@ -268,7 +273,18 @@ def test_list_shows_the_config_folders_widgets_one_line_each(user_widgets: Path,
     handler.list()
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].endswith("Warning")
-    assert lines[4].endswith("copy of v0, YASB's Clock is v1")
+    assert lines[3].endswith("copy of v0, YASB's Clock is v1")
+
+
+def test_a_theme_or_layout_is_listed_only_with_a_manifest(user_widgets: Path):
+    for kind in ("themes", "layouts"):
+        folder = user_widgets / kind / "someone.own"
+        folder.mkdir(parents=True)
+        (folder / "Own.qml").write_text("import QtQuick\n\nItem {}\n", encoding="utf-8")
+    assert operations.installed() == []
+
+    (user_widgets / "themes" / "someone.own" / "manifest.json").write_text('{"id": "someone.own"}', encoding="utf-8")
+    assert [(addon_id, kind) for addon_id, kind, _ in operations.installed()] == [("someone.own", "theme")]
 
 
 def test_update_refreshes_a_settings_copy_and_keeps_the_users_settings(
@@ -315,6 +331,22 @@ def test_install_takes_the_newest_version_and_update_lists_before_it_changes_any
     assert note.read_text(encoding="utf-8") == "// v1\n"
     assert handler.update(everything=True) == 0
     assert note.read_text(encoding="utf-8") == "// v4\n"
+
+
+def test_the_addons_come_from_yasbs_copy_when_github_cant_be_reached(
+    user_widgets: Path, repository: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+):
+    _publish(repository, "someone.note", "widget", 1)
+    copy = {url.replace(ADDONS_RAW, YASB_ADDONS_MIRROR): data for url, data in repository.items()}
+
+    def download(url: str) -> bytes:
+        if url.startswith(ADDONS_RAW):
+            raise URLError("blocked")
+        return copy[url]
+
+    monkeypatch.setattr(operations, "download", download)
+    assert CLIAddonsHandler().install("someone.note") == 0
+    assert (user_widgets / "someone.note" / "Note.qml").read_text(encoding="utf-8") == "// v1\n"
 
 
 def test_search_lists_yasbs_widgets_and_the_addons(repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]):
@@ -405,6 +437,8 @@ def test_an_addon_installs_from_github_and_updates_from_there(
     capsys: pytest.CaptureFixture[str],
 ):
     link = "https://github.com/Someone/my-note"
+    # Only a link's id is checked against the repository's, which has to be there to be read
+    _publish(repository, "amnweb.clock", "widget", 1)
     manifest: dict[str, object] = {
         "id": "someone.note",
         "type": "widget",
@@ -463,6 +497,17 @@ def test_an_addon_installs_from_github_and_updates_from_there(
     handler.update("someone.note")
     assert "now holds the widget someone.other" in capsys.readouterr().out
     assert (note / "Note.qml").read_text() == "v2"
+
+
+def test_a_link_cant_bring_an_id_the_addons_repository_has(
+    user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
+):
+    manifest = {"id": "someone.note", "type": "widget", "title": "Note", "description": "A note", "version": 1}
+    repository["https://raw.githubusercontent.com/Someone/note/HEAD/manifest.json"] = json.dumps(manifest).encode()
+    _publish(repository, "someone.note", "widget", 1)
+    assert CLIAddonsHandler().install("https://github.com/Someone/note") == 1
+    assert f"someone.note is already an addon in {operations.ADDONS_REPOSITORY}" in capsys.readouterr().out
+    assert not (user_widgets / "someone.note").exists()
 
 
 def test_install_copies_yasbs_own_widget(user_widgets: Path):

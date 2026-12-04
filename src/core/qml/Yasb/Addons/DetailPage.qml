@@ -27,19 +27,6 @@ Item {
     property string changes
     property bool readmeLoading: false
 
-    readonly property string backText: {
-        if (host.searching)
-            return qsTr("Search results")
-        switch (host.section) {
-        case "widget": return qsTr("Widgets")
-        case "theme": return qsTr("Themes")
-        case "layout": return qsTr("Layouts")
-        case "config": return qsTr("Configs")
-        case "installed": return qsTr("Installed")
-        default: return qsTr("All addons")
-        }
-    }
-
     readonly property string usage: {
         if (!ready)
             return ""
@@ -165,31 +152,6 @@ Item {
             width: flick.width - 48
             spacing: 12
             visible: page.ready
-
-            Button {
-                id: back
-
-                Layout.leftMargin: -10
-                flat: true
-                leftPadding: 10
-                rightPadding: 10
-                text: page.backText
-                onClicked: page.host.shown = null
-
-                contentItem: RowLayout {
-                    spacing: 8
-
-                    Glyph {
-                        Layout.alignment: Qt.AlignVCenter
-                        text: "\uE72B"
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignVCenter
-                        text: back.text
-                    }
-                }
-            }
 
             RowLayout {
                 Layout.fillWidth: true

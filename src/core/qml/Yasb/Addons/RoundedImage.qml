@@ -37,7 +37,8 @@ Item {
 
         anchors.fill: parent
         visible: image.status === Image.Ready
-        layer.enabled: picture.visible
+        // Not tied to visible: images reload on a screen of another scale, and toggling the layer then crashes Qt
+        layer.enabled: true
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: mask

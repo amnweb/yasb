@@ -381,7 +381,7 @@ Commands:
   search   Search YASB's widgets and the addons repository
   install  Install an addon, or YASB's own widget to change its settings
   update   List updates for your copies of YASB's widgets and your addons, or update them
-  list     List your widgets and installed themes, layouts and config
+  list     List your addons and copies of YASB's widgets
   help     Print this message or the help of the given command
 
 Options:
@@ -437,7 +437,7 @@ Options:
 ## yasbc addons list
 
 ```text
-List your widgets and installed themes, layouts and config
+List your addons and copies of YASB's widgets
 
 Usage: yasbc addons list [OPTIONS]
 

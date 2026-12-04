@@ -15,6 +15,7 @@ from core.app.single_instance import single_instance_lock
 from core.utils.markdown import Markdown
 from core.utils.system import app_data_path
 from core.utils.win32.dwm import enable_mica
+from core.utils.win32.window_place import show_in_place
 from env import set_defaults
 from settings import APP_ICON, QML_IMPORT_PATH
 
@@ -41,7 +42,7 @@ def main() -> int:
         return 1
     addons.setParent(window)
     window.setProperty("mica", enable_mica(int(window.winId())))
-    window.show()
+    show_in_place(window, "Addons")
     QTimer.singleShot(0, addons.refresh)
     result = app.exec()
     addons.wait()

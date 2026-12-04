@@ -1,9 +1,22 @@
 # pyright: reportPrivateUsage=false
 
-import pytest
-from PyQt6.QtGui import QGuiApplication
+import json
+import re
+from functools import cache
+from pathlib import Path
+from typing import Any
 
+import pytest
+from PyQt6 import sip
+from PyQt6.QtCore import QMessageLogContext, QObject, QtMsgType, QUrl, qInstallMessageHandler
+from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterUncreatableType
+
+from core.addons import operations
 from core.addons.window import Addons, _readme
+from core.qml_types import register_qml_types
+from settings import QML_IMPORT_PATH
+from tests.support.qt import wait
 
 # As yasb-addons' process-addon.py writes it
 TEMPLATE = """# Weather
@@ -63,3 +76,116 @@ def test_a_config_installs_alone(qapp: QGuiApplication, monkeypatch: pytest.Monk
     addons._work_on("john.frame", "config", "", lambda: "")
     addons._work_on("john.clock", "widget", "", lambda: "")
     assert addons.property("busy") == ["john.frame"] and addons.property("configBusy") and len(refused) == 2
+
+
+def test_a_link_with_an_id_the_addons_repository_has_is_refused(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
+    manifest = {"id": "someone.note", "type": "widget", "title": "Note", "description": "A note", "version": 1}
+    files = {
+        "https://raw.githubusercontent.com/someone/note/HEAD/manifest.json": json.dumps(manifest).encode(),
+        f"{operations.ADDONS_RAW}/index.json": json.dumps({"addons": [{"id": "someone.note"}]}).encode(),
+    }
+    monkeypatch.setattr(operations, "download", files.__getitem__)
+    operations.addons_index.cache_clear()
+    addons = Addons()
+    checked: list[dict[str, Any]] = []
+    addons.linkChecked.connect(checked.append)
+    addons.checkLink("https://github.com/someone/note")
+    for _ in range(100):
+        if checked:
+            break
+        wait(20)
+    addons.wait()
+    operations.addons_index.cache_clear()
+    assert len(checked) == 1
+    assert checked[0]["error"].startswith("Someone.note is already an addon in")
+
+
+@cache
+def _register_addons_type() -> None:
+    qmlRegisterUncreatableType(Addons, "Yasb", 1, 0, "Addons is created by the Addons window", "Addons")
+
+
+def _offline(_url: str) -> bytes:
+    raise OSError("offline")
+
+
+def _class_name(item: QObject) -> str:
+    meta = item.metaObject()
+    return (meta.className() if meta is not None else "") or ""
+
+
+def test_the_addons_window_loads_every_page(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
+    register_qml_types()
+    _register_addons_type()
+    # An addon's page asks for its README, which must not go to the network
+    monkeypatch.setattr(operations, "download", _offline)
+    # What a page's binding or script gets wrong is only logged, so the messages are collected
+    errors: list[str] = []
+
+    def collect(_kind: QtMsgType, _context: QMessageLogContext, message: str | None) -> None:
+        if message and re.search(
+            r"TypeError|ReferenceError|SyntaxError|Unable to assign|Cannot assign|is not a function", message
+        ):
+            errors.append(message)
+
+    previous = qInstallMessageHandler(collect)
+    try:
+        engine = QQmlEngine()
+        engine.addImportPath(QML_IMPORT_PATH)
+        path = Path(QML_IMPORT_PATH, "Yasb", "Addons", "AddonsWindow.qml")
+        component = QQmlComponent(engine, QUrl.fromLocalFile(str(path)))
+        addons = Addons()
+        window = component.createWithInitialProperties({"addons": addons})
+        assert window is not None, [error.toString() for error in component.errors()]
+        addons.setParent(window)
+        entry = {
+            "author": "john",
+            "version": 1,
+            "released": "2026-12-01",
+            "versions": [1],
+            "cover": "",
+            "previews": [],
+            "authorUrl": "",
+            "pageUrl": "",
+            "description": "An addon",
+        }
+        addons._addons = [
+            {**entry, "id": f"john.{kind}", "type": kind, "title": kind.title()}
+            for kind in ("widget", "theme", "layout", "config")
+        ]
+        addons._installed = [
+            {
+                "id": "john.widget",
+                "type": "widget",
+                "title": "Widget",
+                "version": 1,
+                "source": "yasb-addons",
+                "external": False,
+                "update": 2,
+                "note": "",
+                "problem": "",
+                "folder": "",
+            }
+        ]
+        addons._state = "ready"
+        addons.listsChanged.emit()
+        addons.stateChanged.emit()
+        state = next(child for child in window.findChildren(QObject) if _class_name(child).startswith("AddonsState"))
+        for section in ("widget", "theme", "layout", "config", "help", "installed", "all"):
+            state.setProperty("section", section)
+            wait(20)
+        readme: list[tuple[Any, ...]] = []
+        addons.readmeLoaded.connect(lambda *args: readme.append(args))
+        state.setProperty("shown", addons._addons[0])
+        # Its thread has finished with the window once it answers
+        for _ in range(100):
+            if readme:
+                break
+            wait(20)
+        assert readme
+    finally:
+        qInstallMessageHandler(previous)
+    window.deleteLater()
+    wait(0)
+    sip.delete(engine)
+    assert errors == []

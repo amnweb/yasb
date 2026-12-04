@@ -31,6 +31,7 @@ GITHUB_WIKI_URL = "https://github.com/amnweb/yasb/wiki"
 WEBSITE_URL = "https://yasb.dev"
 WEBSITE_DOCS_URL = f"https://docs.yasb.dev/{'latest' if RELEASE_CHANNEL == 'stable' else 'preview'}"
 YASB_ADDONS = "https://github.com/amnweb/yasb-addons"
+YASB_ADDONS_MIRROR = "https://api.yasb.dev/yasb-addons"
 
 # Configuration Settings
 DEFAULT_CONFIG_DIRECTORY = os.getenv("YASB_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config", "yasb")

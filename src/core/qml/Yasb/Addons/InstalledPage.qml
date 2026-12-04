@@ -71,7 +71,7 @@ Item {
             Label {
                 anchors.centerIn: parent
                 visible: page.host.addons.state !== "loading"
-                text: qsTr("Nothing installed yet. Pick an addon in All, or install one from a GitHub link.")
+                text: qsTr("Nothing installed yet. Pick an addon on Home, or install one from a GitHub link.")
                 color: page.host.secondaryText
             }
         }
@@ -123,7 +123,7 @@ Item {
                         source: row.entry !== null ? row.entry.cover : ""
                         fill: page.host.subtleFill
                         glyph: row.modelData.type === "theme" ? "\uE790" : row.modelData.type === "layout" ? "\uE75A"
-                            : row.modelData.type === "config" ? "\uE713" : "\uECA5"
+                            : row.modelData.type === "config" ? "\uE7F4" : "\uECA5"
                         glyphColor: page.host.secondaryText
                     }
 

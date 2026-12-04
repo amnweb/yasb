@@ -6,7 +6,7 @@ QtObject {
     id: state
 
     required property Addons addons
-    // all, widget, theme, layout, config, or installed
+    // all, widget, theme, layout, config, help, or installed
     property string section: "all"
     // The addon the detail page shows, or null
     property var shown: null
