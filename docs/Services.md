@@ -4,7 +4,8 @@ A service gives your widgets data from Windows or from another program: the CPU,
 windows, the weather and more. Each one is a QML type from `import Yasb`. Your widget creates the service, configures it
 and displays its data. The built-in widgets use the same services.
 
-This page covers how all services work. Each service has its own page with examples and a full reference.
+This page covers how all services work. Each service has its own page with a full reference, and
+[Writing widgets](./Writing-Widgets) builds a widget from them step by step.
 
 ## Create it
 
