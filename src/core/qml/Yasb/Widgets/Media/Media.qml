@@ -47,7 +47,7 @@ Item {
         property bool artworkBackground: true
         property real artworkDim: 0.85
         // Shuffle and repeat while they are on
-        property color activeColor: theme.dark ? "#05ec4a" : "#0a8a3a"
+        property color activeColor: theme.colors.success
         // Text on the bar takes the theme's colour, and labels the bar's font; parts set in font replace the bar's
         property color textColor: theme.colors.text
         property font font

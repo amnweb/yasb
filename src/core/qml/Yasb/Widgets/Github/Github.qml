@@ -50,8 +50,10 @@ Item {
         iconFont.weight: theme.bar.iconFont.weight
         iconFont.variableAxes: theme.bar.iconFont.variableAxes
         // The dot on the bar while there is something unread, and on each unread notification
-        property color badgeColor: "#ff4545"
-        property color unreadColor: "#58a6ff"
+        property color badgeColor: theme.colors.critical
+        property color unreadColor: theme.colors.accent
+        // Errors in the popup, such as a fetch that failed
+        property color errorColor: theme.colors.critical
         // The popup: the theme's, unless set here
         property color popupColor: theme.popup.background
         property color popupBorderColor: theme.popup.border
@@ -110,8 +112,6 @@ Item {
         theme: github.theme
     }
 
-    readonly property bool dark: theme.dark
-    readonly property color errorColor: dark ? "#ff9991" : "#b42318"
     readonly property string edge: bar.edge
     property real now: Date.now()
 
@@ -488,7 +488,7 @@ Item {
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
-                color: github.errorColor
+                color: github.settings.errorColor
                 font: github.settings.popupSmallFont
             }
 
@@ -633,7 +633,7 @@ Item {
                     textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    color: github.errorColor
+                    color: github.settings.errorColor
                     font: github.settings.popupSmallFont
                 }
             }
