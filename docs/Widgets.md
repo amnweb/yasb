@@ -60,3 +60,9 @@ applies each change when you save. Delete the folder to go back to the defaults.
 
 YASB's own widgets are in YASB's install folder, under `core\qml\Yasb\Widgets`, one folder each, and on GitHub in
 [src/core/qml/Yasb/Widgets](https://github.com/amnweb/yasb/tree/main/src/core/qml/Yasb/Widgets).
+
+## Taskbar icon tint
+
+To give pinned and running app icons one color, install the Taskbar widget's options with
+`yasbc addons install Taskbar`. Set `iconTint` in its `Settings` block to a color such as
+`"#ff2a6d"`. Use `"transparent"` for the app's original colors.
