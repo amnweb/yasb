@@ -18,7 +18,6 @@ dependencies = [
     "certifi==2026.11.20",
     "humanize==4.16.0",
     "pyyaml==6.0.3",
-    "watchdog==7.1.1",
     "pycaw==20260927",
     "pillow==13.0.0",
     "comtypes==1.5.0",
