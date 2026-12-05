@@ -104,7 +104,7 @@ QtObject {
         accent: theme.system.accent
         success: theme.dark ? "#6CCB5F" : "#0F7B0F"
         warning: theme.dark ? "#FCE100" : "#9D5D00"
-        critical: theme.dark ? "#FF99A4" : "#C42B1C"
+        critical: theme.dark ? "#FF6464" : "#C42B1C"
     }
 
     // Fonts are given part by part: a theme file that sets one part keeps the others

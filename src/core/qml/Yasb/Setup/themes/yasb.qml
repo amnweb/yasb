@@ -36,7 +36,7 @@ Theme {
         accent: system.accent
         success: dark ? "#6CCB5F" : "#0F7B0F"
         warning: dark ? "#FCE100" : "#9D5D00"
-        critical: dark ? "#FF99A4" : "#C42B1C"
+        critical: dark ? "#FF6464" : "#C42B1C"
     }
 
     bar {
