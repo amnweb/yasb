@@ -63,7 +63,8 @@ Item {
         property color upColor: theme.dark ? "#b39aff" : "#8457ce"
         property color internetColor: theme.dark ? "#8fd5a4" : "#237b45"
         // The chosen period's tab, and the card with the numbers of the pointed sample
-        property color tabColor: theme.colors.card
+        // The tab takes the selected fill over a card: a card alone is fainter in dark mode than a tab under the pointer
+        property color tabColor: Qt.tint(theme.colors.card, theme.colors.selected)
         property color tabBorderColor: theme.colors.cardBorder
         // The numbers card floats over the graph, so it takes the menu's colours, which hide what is behind it
         property color detailColor: theme.menu.background

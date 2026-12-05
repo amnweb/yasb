@@ -18,7 +18,6 @@ COLORS = [
     ("Github", "errorColor", "colors.critical"),
     ("Gpu", "temperatureColor", "colors.warning"),
     ("Media", "activeColor", "colors.success"),
-    ("NetworkTraffic", "tabColor", "colors.card"),
     ("NetworkTraffic", "tabBorderColor", "colors.cardBorder"),
     ("NetworkTraffic", "detailColor", "menu.background"),
     ("NetworkTraffic", "detailBorderColor", "menu.border"),
@@ -49,11 +48,9 @@ def _unbound_copy(widget: str, folder: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize(("widget", "setting", "theme_color"), COLORS)
-def test_a_widget_color_follows_the_theme(
-    widget: str, setting: str, theme_color: str, engine: QQmlEngine, tmp_path: Path
-):
-    path = _unbound_copy(widget, tmp_path)
+def _settings_and_theme(widget: str, engine: QQmlEngine, folder: Path) -> QObject:
+    """An object holding a theme and the settings of a widget that takes its colours from it."""
+    path = _unbound_copy(widget, folder)
     source = f"""
 import QtQuick
 import Yasb.Themes
@@ -68,8 +65,30 @@ QtObject {{
     component.setData(QByteArray(source.encode()), QUrl.fromLocalFile(str(path.with_name("test.qml"))))
     root = component.create()
     assert isinstance(root, QObject), [error.toString() for error in component.errors()]
+    return root
+
+
+def _set_theme_color(root: QObject, theme_color: str, value: str) -> None:
     theme: QObject = root.property("theme")
     group, name = theme_color.split(".")
-    theme.property(group).setProperty(name, QColor("#123456"))
+    theme.property(group).setProperty(name, QColor(value))
+
+
+@pytest.mark.parametrize(("widget", "setting", "theme_color"), COLORS)
+def test_a_widget_color_follows_the_theme(
+    widget: str, setting: str, theme_color: str, engine: QQmlEngine, tmp_path: Path
+):
+    root = _settings_and_theme(widget, engine, tmp_path)
+    _set_theme_color(root, theme_color, "#123456")
     assert root.property("settings").property(setting) == QColor("#123456")
+    sip.delete(root)
+
+
+def test_the_chosen_period_tab_is_the_selected_fill_over_a_card(engine: QQmlEngine, tmp_path: Path):
+    root = _settings_and_theme("NetworkTraffic", engine, tmp_path)
+    _set_theme_color(root, "colors.card", "#123456")
+    _set_theme_color(root, "colors.selected", "transparent")
+    assert root.property("settings").property("tabColor") == QColor("#123456")
+    _set_theme_color(root, "colors.selected", "#654321")
+    assert root.property("settings").property("tabColor") == QColor("#654321")
     sip.delete(root)
