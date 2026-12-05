@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Shapes
 import Yasb
 import Yasb.Themes
 
@@ -31,8 +30,6 @@ QtObject {
     property bool closing: false
     // Windows can take focus away for a moment while the popup shows
     property bool opening: false
-    // Frames left until the window hides, so the closed state is drawn first
-    property int framesUntilHidden: 0
     property alias visible: popupWindow.visible
     property alias title: popupWindow.title
     property alias color: popupWindow.color
@@ -54,7 +51,7 @@ QtObject {
         item: popup.backdropItem
     }
 
-    readonly property PopupGraphics graphics: PopupGraphics {
+    readonly property GraphicsMemory graphics: GraphicsMemory {
         window: popup.window
     }
 
@@ -100,24 +97,8 @@ QtObject {
             popup.close()
         }
         onVisibleChanged: {
-            if (visible)
-                popup.redrawShapes(contentItem)
-            else
+            if (!visible)
                 popup.closing = false
-        }
-        // Windows shows a window's last drawn frame again when it reopens
-        onAfterAnimating: {
-            if (popup.framesUntilHidden === 0)
-                return
-            if (--popup.framesUntilHidden === 0) {
-                // Hidden after this signal: giving back the graphics inside it hangs the app
-                Qt.callLater(() => {
-                    if (popup.closing)
-                        popupWindow.hide()
-                })
-            } else {
-                popupWindow.update()
-            }
         }
 
         // A press in the room around the popup counts as a press outside it
@@ -151,7 +132,6 @@ QtObject {
     function open() {
         exit?.stop()
         closing = false
-        framesUntilHidden = 0
         opening = true
         side = sideOfAnchor()
         makeRoom()
@@ -181,21 +161,6 @@ QtObject {
 
     function hide() {
         popupWindow.hide()
-    }
-
-    // Qt's CurveRenderer doesn't draw a Shape again after the scene graph is given back, until its path changes, so
-    // a graph or a CheckBox's check mark would reopen empty. Switching it to another renderer and back makes it build
-    // its geometry again. Other items rebuild by themselves
-    function redrawShapes(item: Item) {
-        for (let i = 0; i < item.children.length; i++) {
-            const child = item.children[i]
-            const shape = child as Shape
-            if (shape && shape.preferredRendererType === Shape.CurveRenderer) {
-                shape.preferredRendererType = Shape.GeometryRenderer
-                shape.preferredRendererType = Shape.CurveRenderer
-            }
-            redrawShapes(child)
-        }
     }
 
     function sideOfAnchor(): string {
@@ -231,10 +196,8 @@ QtObject {
         target: popup.exit
 
         function onFinished() {
-            if (popup.closing) {
-                popup.framesUntilHidden = 2
-                popupWindow.update()
-            }
+            if (popup.closing)
+                popupWindow.hide()
         }
     }
 

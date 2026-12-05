@@ -205,6 +205,10 @@ class WindowsDesktopService(QObject):
             logger.warning("Virtual desktop call failed", exc_info=True)
 
     def _stop_thread(self) -> None:
+        try:
+            self._call_in_thread(self._stop_listening, SHUTDOWN_WAIT_MS / 1000)
+        except TimeoutError:
+            logger.warning("Explorer is not answering, virtual desktop notifications were not unregistered")
         self._thread.quit()
         self._thread.wait(SHUTDOWN_WAIT_MS)
 

@@ -10,7 +10,7 @@ from PyQt6 import sip
 from PyQt6.QtCore import QCoreApplication, QEvent, QMetaObject, QPoint, QPointF, QRectF, Qt, QUrl
 from PyQt6.QtGui import QColor, QContextMenuEvent, QGuiApplication, QWindow
 from PyQt6.QtQml import QQmlEngine
-from PyQt6.QtQuick import QQuickItem
+from PyQt6.QtQuick import QQuickItem, QQuickWindow
 from PyQt6.QtTest import QTest
 
 from core import widget_files
@@ -353,34 +353,81 @@ def test_a_backdrop_popup_has_no_blur_when_its_bar_has_none(make_bar: MakeBar, w
     assert _opened_backdrop_popup(make_bar, widget_dir, backdrop=False)._backdrop_window is None
 
 
-def test_a_backdrop_popup_rebuilds_its_curve_renderer_shapes_each_time_it_shows(make_bar: MakeBar, widget_dir: Path):
+# A CurveRenderer Shape that counts its renderer switches
+CURVE_SHAPE = (
+    "        property alias curveSwitches: curve.switches\n"
+    "        readonly property bool curveKept: curve.preferredRendererType === Shape.CurveRenderer\n"
+    "        Item {\n            Shape {\n                id: curve\n                property int switches: 0\n"
+    "                preferredRendererType: Shape.CurveRenderer\n"
+    "                onPreferredRendererTypeChanged: switches++\n"
+    "                ShapePath { startX: 1; startY: 6; PathLine { x: 5; y: 10 } }\n            }\n        }\n"
+)
+
+
+def _popup_window(make_bar: MakeBar, widget_dir: Path, body: str = "") -> Any:
     file = _bar_file(
         widget_dir,
         "import QtQuick\nimport QtQuick.Shapes\nimport Yasb.Bar\nimport Yasb.Common\n\nBar {\n    id: root\n"
-        "    property alias popup: popup\n    property alias curveSwitches: curve.switches\n"
-        "    property alias plainSwitches: plain.switches\n"
-        "    readonly property bool curveKept: curve.preferredRendererType === Shape.CurveRenderer\n"
-        "    BackdropPopup {\n        id: popup\n        width: 200\n        height: 120\n        anchor: root\n"
-        "        theme: root.theme\n        Item {\n            Shape {\n                id: curve\n"
-        "                property int switches: 0\n                preferredRendererType: Shape.CurveRenderer\n"
-        "                onPreferredRendererTypeChanged: switches++\n"
-        "                ShapePath { startX: 1; startY: 6; PathLine { x: 5; y: 10 } }\n            }\n        }\n"
-        "        Shape {\n            id: plain\n            property int switches: 0\n"
-        "            onPreferredRendererTypeChanged: switches++\n"
-        "            ShapePath { startX: 1; startY: 6; PathLine { x: 5; y: 10 } }\n        }\n"
-        "    }\n}\n",
+        # A QtObject, which PyQt hands back as a QQuickWindow; an alias to a window comes back as a pointer
+        "    property QtObject popup: popup\n"
+        f"    PopupWindow {{\n        id: popup\n        width: 200\n        height: 120\n{body}    }}\n}}\n",
     )
-    root = _root(make_bar(layout=file))
-    popup = root.property("popup")
-    QMetaObject.invokeMethod(popup, "open")
+    return _root(make_bar(layout=file)).property("popup")
+
+
+def _releases(monkeypatch: pytest.MonkeyPatch) -> list[tuple[bool, bool]]:
+    """Each releaseResources() call, with whether the window kept its graphics and scene graph during it. The
+    offscreen platform the tests run on never gives them back, so the call is what can be checked here."""
+    releases: list[tuple[bool, bool]] = []
+
+    def release(window: QQuickWindow) -> None:
+        releases.append((window.isPersistentGraphics(), window.isPersistentSceneGraph()))
+
+    monkeypatch.setattr(QQuickWindow, "releaseResources", release)
+    return releases
+
+
+def test_a_popup_window_gives_back_its_graphics_after_it_has_hidden(
+    make_bar: MakeBar, widget_dir: Path, monkeypatch: pytest.MonkeyPatch
+):
+    popup = _popup_window(make_bar, widget_dir)
+    releases = _releases(monkeypatch)
+    popup.setVisible(True)
     wait(50)
-    QMetaObject.invokeMethod(popup, "hide")
-    QMetaObject.invokeMethod(popup, "open")
+    popup.setVisible(False)
+    # Not while it hides, which can be inside a frame, where giving them back hangs the app
+    assert releases == []
     wait(50)
-    # Switched away and back on each of the two shows, and left as it was; other Shapes rebuild by themselves
-    assert root.property("curveSwitches") == 4
-    assert root.property("curveKept")
-    assert root.property("plainSwitches") == 0
+    assert releases == [(False, False)]
+    # Left as Qt has them, apart from the release itself
+    assert popup.isPersistentGraphics() and popup.isPersistentSceneGraph()
+
+
+def test_a_popup_window_shown_again_at_once_keeps_its_graphics(
+    make_bar: MakeBar, widget_dir: Path, monkeypatch: pytest.MonkeyPatch
+):
+    popup = _popup_window(make_bar, widget_dir)
+    releases = _releases(monkeypatch)
+    popup.setVisible(True)
+    wait(50)
+    popup.setVisible(False)
+    popup.setVisible(True)
+    wait(50)
+    assert releases == []
+
+
+def test_a_popup_window_rebuilds_curve_renderer_shapes_after_giving_back_its_graphics(
+    make_bar: MakeBar, widget_dir: Path
+):
+    popup = _popup_window(make_bar, widget_dir, CURVE_SHAPE)
+    for _ in range(2):
+        popup.setVisible(True)
+        wait(50)
+        popup.setVisible(False)
+        wait(50)
+    # Switched away and back on the second show only, the first after the graphics were given back
+    assert popup.property("curveSwitches") == 2
+    assert popup.property("curveKept")
 
 
 def test_on_windows_10_a_backdrop_bar_and_its_popups_have_no_blur_and_say_so_once(

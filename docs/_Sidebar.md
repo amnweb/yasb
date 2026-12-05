@@ -65,6 +65,7 @@
     - [IslandBar](./(Type)-IslandBar)
     - [LoadingLine](./(Type)-LoadingLine)
     - [Notifier](./(Type)-Notifier)
+    - [PopupWindow](./(Type)-PopupWindow)
     - [Theme](./(Type)-Theme)
     - [WidgetSlot](./(Type)-WidgetSlot)
 - Qt Quick:
