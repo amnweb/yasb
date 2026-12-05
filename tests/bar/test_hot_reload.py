@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import shutil
@@ -9,6 +10,7 @@ from ctypes.wintypes import DWORD, HANDLE
 from pathlib import Path
 from types import SimpleNamespace, TracebackType
 from typing import Any, cast
+from unittest.mock import Mock
 
 import pytest
 from PyQt6 import sip
@@ -16,7 +18,7 @@ from PyQt6.QtCore import QEventLoop, QTimer
 from PyQt6.QtGui import QColor, QGuiApplication
 from PyQt6.QtQml import QQmlEngine
 
-from core import widget_files
+from core import config, widget_files
 from core.app import watcher
 from core.app.watcher import FileModifiedEventHandler
 from core.bar import manager as bar_manager
@@ -567,7 +569,11 @@ def test_the_config_watcher_watches_named_folders_outside_without_their_subfolde
         return {config / "themes", outside, nested, tmp_path / "missing"}
 
     manager = SimpleNamespace(
-        qml_changed=qml_changed, config_modified=_Signal(), uses_file=uses_file, qml_folders=qml_folders
+        qml_changed=qml_changed,
+        config_modified=_Signal(),
+        config_reloaded=Mock(),
+        uses_file=uses_file,
+        qml_folders=qml_folders,
     )
     config_watcher = watcher.ConfigWatcher(cast(Any, manager))
     try:
@@ -578,6 +584,49 @@ def test_the_config_watcher_watches_named_folders_outside_without_their_subfolde
             file.write_text("")
         _wait_for(lambda: all((str(file),) in qml_changed.calls for file in files))
         assert sorted(qml_changed.calls) == sorted((str(file),) for file in files)
+    finally:
+        config_watcher.stop()
+
+
+def test_reloading_config_watches_a_new_external_layout_folder(
+    make_manager: MakeManager, folder: Path, monkeypatch: pytest.MonkeyPatch
+):
+    config_dir = folder / "config"
+    config_dir.mkdir()
+    config_path = config_dir / "config.yaml"
+    monkeypatch.setattr(config, "HOME_CONFIGURATION_DIR", str(config_dir))
+    monkeypatch.setattr(config, "HOME_CONFIG_PATH", str(config_path))
+
+    first, second = folder / "first", folder / "second"
+    for parent in (first, second):
+        (parent / "bars").mkdir(parents=True)
+    old_layout = _bar_file(first, "#ff0000")
+    new_layout = _bar_file(second, "#00ff00")
+
+    def write_config(layout: Path) -> None:
+        config_path.write_text(json.dumps({"bars": {"top": {"layout": str(layout)}}}), encoding="utf-8")
+
+    closed: list[Path] = []
+    close = watcher.FolderWatch.close
+
+    def track_close(folder_watch: watcher.FolderWatch) -> None:
+        closed.append(folder_watch.folder)
+        close(folder_watch)
+
+    monkeypatch.setattr(watcher.FolderWatch, "close", track_close)
+    write_config(old_layout)
+    manager = make_manager(top={"layout": str(old_layout)})
+    config_watcher = watcher.ConfigWatcher(manager)
+    try:
+        write_config(new_layout)
+        _wait_for(lambda: bool(manager.bars) and manager.bars[0].bar_file == new_layout)
+        assert manager.bars[0].bar_file == new_layout
+        assert _color(manager.bars[0]) == QColor("#00ff00")
+
+        _bar_file(second, "#0000ff")
+        _wait_for(lambda: _color(manager.bars[0]) == QColor("#0000ff"))
+        assert _color(manager.bars[0]) == QColor("#0000ff")
+        assert closed == [old_layout.parent]
     finally:
         config_watcher.stop()
 

@@ -27,6 +27,7 @@ PAGE_OUT_DELAY_MS = 5000
 
 class BarManager(QObject):
     config_modified = pyqtSignal()
+    config_reloaded = pyqtSignal()
     qml_changed = pyqtSignal(str)
 
     def __init__(self, config: YasbConfig, engine: QQmlEngine):
@@ -93,6 +94,7 @@ class BarManager(QObject):
         logging.info("Configuration updated, reloading the bars.")
         self.close_bars()
         self.initialize_bars()
+        self.config_reloaded.emit()
 
     @pyqtSlot(QScreen)
     def on_screens_update(self, _screen: QScreen) -> None:
