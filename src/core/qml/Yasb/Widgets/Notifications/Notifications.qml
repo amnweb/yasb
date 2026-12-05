@@ -39,7 +39,7 @@ Item {
         iconFont.weight: theme.bar.iconFont.weight
         iconFont.variableAxes: theme.bar.iconFont.variableAxes
         // The dot on the bar while there are notifications
-        property color badgeColor: "#ff4545"
+        property color badgeColor: theme.colors.critical
         // The popup: the theme's, unless set here
         property color popupColor: theme.popup.background
         property color popupBorderColor: theme.popup.border

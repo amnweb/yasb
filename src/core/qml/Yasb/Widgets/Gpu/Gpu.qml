@@ -31,7 +31,7 @@ Item {
         property color graphColor: theme.colors.accent
         // Square grid lines behind the graph
         property bool graphGrid: true
-        property color temperatureColor: "#ff6b35"
+        property color temperatureColor: theme.colors.warning
         // The glyph in front of the text, drawn in iconFont and the text colour; "" for none
         property string icon: "\uf211"
         property int iconSize: theme.bar.iconFont.pixelSize
