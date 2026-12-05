@@ -131,6 +131,9 @@ kernel32.GetOverlappedResult.restype = BOOL
 kernel32.CancelIoEx.argtypes = [HANDLE, POINTER(OVERLAPPED)]
 kernel32.CancelIoEx.restype = BOOL
 
+kernel32.ReadDirectoryChangesW.argtypes = [HANDLE, LPVOID, DWORD, BOOL, DWORD, LPDWORD, POINTER(OVERLAPPED), LPVOID]
+kernel32.ReadDirectoryChangesW.restype = BOOL
+
 kernel32.WriteFile.argtypes = [
     HANDLE,
     LPCVOID,
@@ -502,6 +505,16 @@ def GetOverlappedResult(hFile: int, lpOverlapped: CArgObject, bWait: bool) -> tu
 
 def CancelIoEx(hFile: int, lpOverlapped: CArgObject | None = None) -> bool:
     return bool(kernel32.CancelIoEx(hFile, lpOverlapped))
+
+
+def ReadDirectoryChangesOverlapped(
+    hDirectory: int, lpBuffer: Array[DWORD], bWatchSubtree: bool, dwNotifyFilter: int, lpOverlapped: CArgObject
+) -> bool:
+    return bool(
+        kernel32.ReadDirectoryChangesW(
+            hDirectory, lpBuffer, sizeof(lpBuffer), bWatchSubtree, dwNotifyFilter, None, lpOverlapped, None
+        )
+    )
 
 
 def WriteFile(hFile: int, data: bytes) -> bool:

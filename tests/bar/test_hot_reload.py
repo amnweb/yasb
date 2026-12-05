@@ -1,14 +1,20 @@
 import logging
+import os
+import shutil
+import sys
+import time
 from collections.abc import Callable, Iterator
+from ctypes import byref, windll
+from ctypes.wintypes import DWORD, HANDLE
 from pathlib import Path
-from types import SimpleNamespace
+from types import SimpleNamespace, TracebackType
 from typing import Any, cast
 
 import pytest
 from PyQt6 import sip
+from PyQt6.QtCore import QEventLoop, QTimer
 from PyQt6.QtGui import QColor, QGuiApplication
 from PyQt6.QtQml import QQmlEngine
-from watchdog.events import FileModifiedEvent, FileMovedEvent
 
 from core import widget_files
 from core.app import watcher
@@ -297,36 +303,67 @@ def test_a_widget_file_added_later_shows_up(make_manager: MakeManager, folder: P
 class _Signal:
     def __init__(self) -> None:
         self.calls: list[tuple[Any, ...]] = []
+        self.slots: list[Callable[..., None]] = []
+
+    def connect(self, slot: Callable[..., None]) -> None:
+        self.slots.append(slot)
 
     def emit(self, *args: Any) -> None:
         self.calls.append(args)
+        for slot in self.slots:
+            slot(*args)
 
 
-def _handler() -> tuple[FileModifiedEventHandler, _Signal, _Signal]:
+def _handler(
+    uses_file: Callable[[str], bool] = lambda _path: True, named_files: set[Path] | None = None
+) -> tuple[FileModifiedEventHandler, _Signal, _Signal]:
     qml_changed, config_modified = _Signal(), _Signal()
-    manager = SimpleNamespace(qml_changed=qml_changed, config_modified=config_modified)
+    manager = SimpleNamespace(
+        qml_changed=qml_changed,
+        config_modified=config_modified,
+        uses_file=uses_file,
+        named_files=lambda: named_files or set(),
+    )
     return FileModifiedEventHandler(cast(Any, manager)), qml_changed, config_modified
 
 
 def test_the_watcher_passes_qml_changes_on(tmp_path: Path):
     handler, qml_changed, config_modified = _handler()
-    handler.dispatch(FileModifiedEvent(str(tmp_path / "bar.qml")))
-    handler.dispatch(FileMovedEvent(str(tmp_path / "bar.qml.tmp"), str(tmp_path / "widgets" / "clock.qml")))
-    handler.dispatch(FileModifiedEvent(str(tmp_path / "yasb.log")))
+    handler.file_changed(str(tmp_path / "bar.qml"))
+    # A rename, which Windows reports as the old name and the new
+    handler.file_changed(str(tmp_path / "bar.qml.tmp"))
+    handler.file_changed(str(tmp_path / "widgets" / "clock.qml"))
+    handler.file_changed(str(tmp_path / "yasb.log"))
     assert qml_changed.calls == [(str(tmp_path / "bar.qml"),), (str(tmp_path / "widgets" / "clock.qml"),)]
     assert config_modified.calls == []
+
+
+def test_the_watcher_does_not_read_a_qml_file_no_bar_loads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    used = tmp_path / "widgets" / "Clock" / "Clock.qml"
+    backup = tmp_path / "themes" / "old.qml"
+    handler, qml_changed, _ = _handler(uses_file=lambda path: path == str(used))
+    read: list[str] = []
+
+    def file_hash(path: str) -> None:
+        read.append(path)
+
+    monkeypatch.setattr(handler, "_file_hash", file_hash)
+    handler.file_changed(str(backup))
+    handler.file_changed(str(used))
+    assert read == [str(used)]
+    assert qml_changed.calls == [(str(used),)]
 
 
 def test_the_watcher_skips_a_qml_event_without_new_content(tmp_path: Path):
     handler, qml_changed, _ = _handler()
     path = tmp_path / "clock.qml"
     path.write_text("Text {}\n")
-    handler.dispatch(FileModifiedEvent(str(path)))
-    handler.dispatch(FileModifiedEvent(str(path)))
+    handler.file_changed(str(path))
+    handler.file_changed(str(path))
     assert len(qml_changed.calls) == 1
 
     path.write_text('Text { text: "x" }\n')
-    handler.dispatch(FileModifiedEvent(str(path)))
+    handler.file_changed(str(path))
     assert len(qml_changed.calls) == 2
 
 
@@ -339,7 +376,287 @@ def test_the_watcher_reloads_only_the_real_config_file(tmp_path: Path, monkeypat
     other.write_text("bars: {}\n")
     config.write_text("bars: {}\n")
 
-    handler.dispatch(FileModifiedEvent(str(other)))
+    handler.file_changed(str(other))
     assert config_modified.calls == []
-    handler.dispatch(FileModifiedEvent(str(config)))
+    handler.file_changed(str(config))
     assert config_modified.calls == [()]
+
+
+def _wait_for(done: Callable[[], bool], timeout_ms: int = 3000) -> None:
+    loop = QEventLoop()
+    timer = QTimer()
+    timer.timeout.connect(lambda: loop.quit() if done() else None)
+    timer.start(10)
+    QTimer.singleShot(timeout_ms, loop.quit)
+    loop.exec()
+    timer.stop()
+
+
+@pytest.fixture
+def watch(qapp: QGuiApplication) -> Iterator[Callable[..., list[str]]]:
+    """Starts a FolderWatch on a folder and gives the list of paths it reports. Every watch is closed after the test."""
+    watches: list[watcher.FolderWatch] = []
+
+    def start(folder: Path, *, recursive: bool = True) -> list[str]:
+        changed: list[str] = []
+        watches.append(watcher.FolderWatch(folder, recursive=recursive, on_change=changed.append))
+        return changed
+
+    yield start
+    for folder_watch in watches:
+        folder_watch.close()
+
+
+def test_the_folder_watch_reports_files_in_subfolders_and_closes_at_once(tmp_path: Path, qapp: QGuiApplication):
+    changed: list[str] = []
+    (tmp_path / "widgets" / "Clock").mkdir(parents=True)
+    watch = watcher.FolderWatch(tmp_path, recursive=True, on_change=changed.append)
+    try:
+        clock = tmp_path / "widgets" / "Clock" / "Clock.qml"
+        clock.write_text("Text {}\n")
+        _wait_for(lambda: str(clock) in changed)
+        assert str(clock) in changed
+    finally:
+        start = time.monotonic()
+        watch.close()
+        assert time.monotonic() - start < 0.1
+
+
+def test_the_folder_watch_reports_every_file_of_a_burst_by_its_name(tmp_path: Path, watch: Callable[..., list[str]]):
+    changed = watch(tmp_path)
+    files = [tmp_path / f"Widget{i}.qml" for i in range(20)] + [tmp_path / "Čas €😀.qml"]
+    for file in files:
+        file.write_text("Text {}\n")
+    _wait_for(lambda: all(str(file) in changed for file in files))
+    assert [file for file in files if str(file) not in changed] == []
+
+
+def test_the_folder_watch_leaves_out_a_folder_written_to_by_its_files(tmp_path: Path, watch: Callable[..., list[str]]):
+    (tmp_path / "widgets" / "Clock").mkdir(parents=True)
+    changed = watch(tmp_path)
+    (tmp_path / "widgets" / "Clock" / "Clock.qml").write_text("Text {}\n")
+    # Windows reports the folder as written to once the next file in it changes
+    (tmp_path / "widgets" / "Clock" / "Clock.json").write_text("{}")
+    # It reports changes in order, so the folder's own change comes before this one
+    last = tmp_path / "Last.qml"
+    last.write_text("")
+    _wait_for(lambda: str(last) in changed)
+    assert str(tmp_path / "widgets" / "Clock" / "Clock.qml") in changed
+    assert str(tmp_path / "widgets" / "Clock") not in changed
+    assert str(tmp_path / "widgets") not in changed
+
+
+def test_the_folder_watch_reports_a_save_by_rename_and_a_delete(tmp_path: Path, watch: Callable[..., list[str]]):
+    clock, old = tmp_path / "Clock.qml", tmp_path / "Old.qml"
+    clock.write_text("Text {}\n")
+    old.write_text("Text {}\n")
+    changed = watch(tmp_path)
+    # Some editors save by writing a new file and renaming it over the old one
+    temp = tmp_path / "Clock.qml.tmp"
+    temp.write_text('Text { text: "x" }\n')
+    os.replace(temp, clock)
+    old.unlink()
+    _wait_for(lambda: str(clock) in changed and str(old) in changed)
+    assert str(clock) in changed
+    assert str(old) in changed
+
+
+def test_the_folder_watch_reports_a_folder_moved_in(tmp_path: Path, watch: Callable[..., list[str]]):
+    config = tmp_path / "config"
+    (config / "widgets").mkdir(parents=True)
+    late = tmp_path / "Late"
+    late.mkdir()
+    (late / "Late.qml").write_text("Text {}\n")
+    changed = watch(config)
+    late.rename(config / "widgets" / "Late")
+    _wait_for(lambda: str(config / "widgets" / "Late") in changed)
+    # Only the folder is reported, FileModifiedEventHandler looks through it
+    assert str(config / "widgets" / "Late") in changed
+
+
+def test_the_folder_watch_without_subfolders_leaves_them_out(tmp_path: Path, watch: Callable[..., list[str]]):
+    (tmp_path / "sub").mkdir()
+    changed = watch(tmp_path, recursive=False)
+    (tmp_path / "sub" / "Inner.qml").write_text("")
+    top = tmp_path / "Top.qml"
+    top.write_text("")
+    _wait_for(lambda: str(top) in changed)
+    assert str(top) in changed
+    assert str(tmp_path / "sub" / "Inner.qml") not in changed
+
+
+def test_the_folder_watch_names_its_folder_when_windows_cannot_list_the_changes(
+    tmp_path: Path, watch: Callable[..., list[str]], monkeypatch: pytest.MonkeyPatch
+):
+    # Room for about two changes, so 50 at once are too many to list
+    monkeypatch.setattr(watcher, "_BUFFER_SIZE", 64)
+    changed = watch(tmp_path)
+    for i in range(50):
+        (tmp_path / f"Widget{i}.qml").write_text("")
+    _wait_for(lambda: str(tmp_path) in changed)
+    assert str(tmp_path) in changed
+
+
+def test_the_folder_watch_goes_on_after_the_callback_fails(
+    tmp_path: Path, qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch
+):
+    errors: list[BaseException] = []
+    changed: list[str] = []
+
+    # YASB logs an error raised in a callback, and goes on
+    def excepthook(_type: type[BaseException], value: BaseException, _traceback: TracebackType | None) -> None:
+        errors.append(value)
+
+    def on_change(path: str) -> None:
+        changed.append(path)
+        if len(changed) == 1:
+            raise RuntimeError("broken")
+
+    monkeypatch.setattr(sys, "excepthook", excepthook)
+    folder_watch = watcher.FolderWatch(tmp_path, recursive=False, on_change=on_change)
+    try:
+        (tmp_path / "First.qml").write_text("")
+        _wait_for(lambda: bool(errors))
+        second = tmp_path / "Second.qml"
+        second.write_text("")
+        _wait_for(lambda: str(second) in changed)
+        assert [str(error) for error in errors] == ["broken"]
+        assert str(second) in changed
+    finally:
+        folder_watch.close()
+
+
+def test_the_folder_watch_stops_when_its_folder_is_deleted(
+    tmp_path: Path, qapp: QGuiApplication, caplog: pytest.LogCaptureFixture
+):
+    folder = tmp_path / "config"
+    folder.mkdir()
+    changed: list[str] = []
+    folder_watch = watcher.FolderWatch(folder, recursive=True, on_change=changed.append)
+    shutil.rmtree(folder)
+    _wait_for(lambda: "Stopped watching" in caplog.text)
+    assert "Stopped watching" in caplog.text
+    # The watch closed itself, and closing it again is fine
+    folder_watch.close()
+
+
+def test_the_folder_watch_refuses_a_missing_folder(tmp_path: Path, qapp: QGuiApplication):
+    with pytest.raises(OSError):
+        watcher.FolderWatch(tmp_path / "missing", recursive=True, on_change=print)
+
+
+def _open_handles() -> int:
+    count = DWORD()
+    # -1 is this process
+    windll.kernel32.GetProcessHandleCount(HANDLE(-1), byref(count))
+    return count.value
+
+
+def test_closed_folder_watches_leave_no_handles_open(tmp_path: Path, qapp: QGuiApplication):
+    before = _open_handles()
+    for _ in range(100):
+        watcher.FolderWatch(tmp_path, recursive=True, on_change=print).close()
+    # Each watch opens two, so a leak would show as 200
+    assert _open_handles() - before < 10
+
+
+def test_the_config_watcher_watches_named_folders_outside_without_their_subfolders(
+    tmp_path: Path, qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch
+):
+    config, outside = tmp_path / "config", tmp_path / "outside"
+    nested = outside / "nested"
+    (config / "themes").mkdir(parents=True)
+    (nested / "old").mkdir(parents=True)
+    monkeypatch.setattr(watcher, "get_config_dir", lambda: str(config))
+    monkeypatch.setattr(watcher, "get_config_path", lambda: str(config / "config.yaml"))
+    qml_changed = _Signal()
+
+    def uses_file(_path: str) -> bool:
+        return True
+
+    def qml_folders() -> set[Path]:
+        return {config / "themes", outside, nested, tmp_path / "missing"}
+
+    manager = SimpleNamespace(
+        qml_changed=qml_changed, config_modified=_Signal(), uses_file=uses_file, qml_folders=qml_folders
+    )
+    config_watcher = watcher.ConfigWatcher(cast(Any, manager))
+    try:
+        files = [config / "themes" / "Dark.qml", outside / "Bar.qml", nested / "Light.qml"]
+        # Before the others, so it would come first if it were reported
+        (nested / "old" / "Old.qml").write_text("")
+        for file in files:
+            file.write_text("")
+        _wait_for(lambda: all((str(file),) in qml_changed.calls for file in files))
+        assert sorted(qml_changed.calls) == sorted((str(file),) for file in files)
+    finally:
+        config_watcher.stop()
+
+
+def test_the_config_watcher_follows_a_config_that_names_another_outside_folder(
+    tmp_path: Path, qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch
+):
+    config, old, new = tmp_path / "config", tmp_path / "old", tmp_path / "new"
+    for folder in (config, old, new):
+        folder.mkdir()
+    monkeypatch.setattr(watcher, "get_config_dir", lambda: str(config))
+    monkeypatch.setattr(watcher, "get_config_path", lambda: str(config / "config.yaml"))
+    named = {old}
+    qml_changed, config_modified = _Signal(), _Signal()
+
+    def uses_file(_path: str) -> bool:
+        return True
+
+    def qml_folders() -> set[Path]:
+        return set(named)
+
+    manager = SimpleNamespace(
+        qml_changed=qml_changed, config_modified=config_modified, uses_file=uses_file, qml_folders=qml_folders
+    )
+    config_watcher = watcher.ConfigWatcher(cast(Any, manager))
+    try:
+        # config.yaml now points to a theme in another folder
+        named.remove(old)
+        named.add(new)
+        config_modified.emit()
+        (old / "Old.qml").write_text("")
+        (new / "New.qml").write_text("")
+        _wait_for(lambda: (str(new / "New.qml"),) in qml_changed.calls)
+        assert qml_changed.calls == [(str(new / "New.qml"),)]
+    finally:
+        config_watcher.stop()
+
+
+def test_a_new_folder_is_looked_through(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(widget_files, "USER_WIDGETS_DIR", tmp_path / "widgets")
+    handler, qml_changed, _ = _handler()
+    folder = tmp_path / "widgets" / "Late"
+    folder.mkdir(parents=True)
+    (folder / "Late.qml").write_text("Text {}\n")
+    (folder / "notes.txt").write_text("")
+    handler.file_changed(str(tmp_path / "widgets"))
+    assert qml_changed.calls == [(str(folder / "Late.qml"),)]
+
+
+def test_a_folder_is_looked_through_only_for_the_files_yasb_uses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    config, outside = tmp_path / "config", tmp_path / "outside"
+    clock = config / "widgets" / "Clock" / "Clock.qml"
+    dark, bright = config / "themes" / "Dark.qml", outside / "Bright.qml"
+    unrelated = [config / "temp" / f"Old{i}.qml" for i in range(50)] + [outside / f"Other{i}.qml" for i in range(50)]
+    for file in [clock, dark, bright, *unrelated]:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("Text {}\n")
+    monkeypatch.setattr(widget_files, "USER_WIDGETS_DIR", config / "widgets")
+    monkeypatch.setattr(watcher, "get_config_path", lambda: str(config / "config.yaml"))
+    # uses_file says yes to everything, so any file we look at gets reported
+    handler, qml_changed, config_modified = _handler(named_files={dark, bright})
+    (config / "config.yaml").write_text("bars: {}\n")
+
+    # Like too many changes at once in the config folder
+    handler.file_changed(str(config))
+    assert sorted(qml_changed.calls) == [(str(dark),), (str(clock),)]
+    assert config_modified.calls == [()]
+
+    qml_changed.calls.clear()
+    handler.file_changed(str(outside))
+    assert qml_changed.calls == [(str(bright),)]

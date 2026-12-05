@@ -10,12 +10,11 @@ from PyQt6 import sip
 from PyQt6.QtCore import QEventLoop, QSocketNotifier, Qt
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlEngine
-from watchdog.observers.api import BaseObserver
 
 from core.app.controller import exit_application
 from core.app.tray import SystemTrayManager
 from core.app.update.service import get_update_service, start_update_checker
-from core.app.watcher import create_observer
+from core.app.watcher import ConfigWatcher
 from core.app.windows.alert_dialog import close_alerts, show_alert
 from core.bar.manager import BarManager
 from core.config import ConfigError, load_config
@@ -50,7 +49,7 @@ class YASBApplication(QGuiApplication):
         self._bars: BarManager | None = None
         self._tray: SystemTrayManager | None = None
         self._setup: Setup | None = None
-        self._observer: BaseObserver | None = None
+        self._watcher: ConfigWatcher | None = None
         self.aboutToQuit.connect(self._stop_watching)
 
     def run(self) -> int:
@@ -83,8 +82,7 @@ class YASBApplication(QGuiApplication):
         try:
             self._bars = BarManager(config, self._engine)
             self._bars.initialize_bars()
-            self._observer = create_observer(self._bars)
-            self._observer.start()
+            self._watcher = ConfigWatcher(self._bars)
             self._tray = SystemTrayManager(self._bars)
             self._tray.show()
             if config.update_check:
@@ -121,9 +119,8 @@ class YASBApplication(QGuiApplication):
             self.exit(1)
 
     def _stop_watching(self) -> None:
-        if self._observer is not None:
-            self._observer.stop()
-            self._observer.join()
+        if self._watcher is not None:
+            self._watcher.stop()
 
 
 @contextlib.contextmanager

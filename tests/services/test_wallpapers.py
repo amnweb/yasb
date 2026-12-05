@@ -1,5 +1,7 @@
 # pyright: reportPrivateUsage=false
 
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -137,6 +139,50 @@ def test_the_library_lists_wallpapers_and_finds_the_one_set(desktop: FakeDesktop
     assert screen is not None
     assert library.currentIndex(screen.name()) == 1
     assert library.currentIndex("elsewhere") == -1
+
+
+def test_destroying_the_library_does_not_wait_for_thumbnail_pruning(tmp_path: Path):
+    # A subprocess keeps an accidental wait in Qt's destructor from hanging the suite.
+    script = """
+import sys
+from threading import Event
+
+from PyQt6 import sip
+from PyQt6.QtGui import QGuiApplication
+
+from core.services.wallpapers import thumbnails
+from core.services.wallpapers.library import WallpaperLibrary
+
+app = QGuiApplication([])
+pruning = Event()
+release = Event()
+finished = Event()
+
+def prune():
+    pruning.set()
+    release.wait()
+    finished.set()
+
+thumbnails.prune = prune
+library = WallpaperLibrary()
+library.setProperty("folders", [sys.argv[1]])
+library.refresh()
+try:
+    assert pruning.wait(5), "the scan did not start pruning"
+    sip.delete(library)
+finally:
+    release.set()
+assert finished.wait(5), "pruning did not finish"
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)],
+        cwd=Path(__file__).resolve().parents[2] / "src",
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_setting_a_wallpaper_plays_the_transition_first(desktop: FakeDesktop, folder: Path):
