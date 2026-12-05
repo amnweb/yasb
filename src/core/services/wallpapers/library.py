@@ -9,6 +9,17 @@ from core.services.wallpapers.images import FolderScanner
 from core.services.wallpapers.manager import WallpaperManager
 from core.utils.qml import qml_property
 
+_scan_pool: QThreadPool | None = None
+
+
+def _scan_jobs() -> QThreadPool:
+    global _scan_pool
+    if _scan_pool is None:
+        # A widget can close before its scan finishes. Destroying a pool it owns would wait on the GUI thread.
+        _scan_pool = QThreadPool()
+        _scan_pool.setMaxThreadCount(1)
+    return _scan_pool
+
 
 class WallpaperLibrary(QObject):
     """The wallpapers in the folders QML gives, and setting one of them."""
@@ -30,8 +41,6 @@ class WallpaperLibrary(QObject):
         self._current: dict[str, int] = {}
         self._scans = 0
         self._pick_random = False
-        self._pool = QThreadPool(self)
-        self._pool.setMaxThreadCount(1)
 
     def _get_folders(self) -> list[str]:
         return self._folders
@@ -76,7 +85,7 @@ class WallpaperLibrary(QObject):
         self._scans += 1
         if self._scans == 1:
             self.scanningChanged.emit()
-        self._pool.start(scanner)
+        _scan_jobs().start(scanner)
 
     def _on_scanned(self, files: list[str], current: dict[str, int]) -> None:
         self._scans -= 1
