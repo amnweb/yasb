@@ -10,6 +10,7 @@ from pathlib import Path
 from PyQt6 import sip
 from PyQt6.QtCore import QWinEventNotifier
 
+from core import widget_files
 from core.bar.manager import BarManager
 from core.bar.revisions import path_key
 from core.config import get_config_dir, get_config_path
@@ -62,14 +63,24 @@ class FileModifiedEventHandler:
             return None
 
     def file_changed(self, path: str) -> None:
-        """A file or folder was written, created, deleted or renamed. A folder is looked through, as Windows names a
-        folder moved in without the files in it."""
+        """A file or folder changed."""
         if os.path.isdir(path):
-            for file in Path(path).rglob("*"):
-                if file.is_file():
-                    self._changed(str(file))
+            self._look_through(Path(path))
         else:
             self._changed(path)
+
+    def _look_through(self, folder: Path) -> None:
+        """Windows gives just the folder when one is moved in or too much changed at once. Only YASB's own files in it
+        are checked."""
+        widgets = widget_files.USER_WIDGETS_DIR
+        files = [Path(get_config_path()), *self.bar_manager.named_files()]
+        if widgets.is_relative_to(folder):
+            files += widgets.rglob("*.qml")
+        elif folder.is_relative_to(widgets):
+            files += folder.rglob("*.qml")
+        for file in files:
+            if file.is_relative_to(folder) and file.is_file():
+                self._changed(str(file))
 
     def _changed(self, path: str) -> None:
         key = path_key(path)
@@ -174,13 +185,31 @@ class ConfigWatcher:
     outside it."""
 
     def __init__(self, bar_manager: BarManager):
+        self._bar_manager = bar_manager
         self._handler = FileModifiedEventHandler(bar_manager)
         self._watches: list[FolderWatch] = []
-        config_dir = Path(get_config_dir())
-        self._watch(config_dir, recursive=True)
-        for folder in sorted(bar_manager.qml_folders()):
-            if folder.is_dir() and not folder.is_relative_to(config_dir):
-                self._watch(folder, recursive=False)
+        self._config_dir = Path(get_config_dir())
+        self._watch(self._config_dir, recursive=True)
+        self._outside_folders: list[Path] | None = None
+        self._watch_outside()
+        # Runs after the bar manager's slot, so the bars already have the new config
+        bar_manager.config_modified.connect(self._watch_outside)
+
+    def _watch_outside(self) -> None:
+        """Watches the folders of layouts and themes outside the config folder. Checked again on every config change."""
+        folders = sorted(
+            folder
+            for folder in self._bar_manager.qml_folders()
+            if folder.is_dir() and not folder.is_relative_to(self._config_dir)
+        )
+        if folders == self._outside_folders:
+            return
+        self._outside_folders = folders
+        for watch in [watch for watch in self._watches if watch.folder != self._config_dir]:
+            watch.close()
+            self._watches.remove(watch)
+        for folder in folders:
+            self._watch(folder, recursive=False)
         logging.info("Watching for changes: %s", ", ".join(str(watch.folder) for watch in self._watches))
 
     def _watch(self, folder: Path, *, recursive: bool) -> None:

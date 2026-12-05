@@ -303,16 +303,27 @@ def test_a_widget_file_added_later_shows_up(make_manager: MakeManager, folder: P
 class _Signal:
     def __init__(self) -> None:
         self.calls: list[tuple[Any, ...]] = []
+        self.slots: list[Callable[..., None]] = []
+
+    def connect(self, slot: Callable[..., None]) -> None:
+        self.slots.append(slot)
 
     def emit(self, *args: Any) -> None:
         self.calls.append(args)
+        for slot in self.slots:
+            slot(*args)
 
 
 def _handler(
-    uses_file: Callable[[str], bool] = lambda _path: True,
+    uses_file: Callable[[str], bool] = lambda _path: True, named_files: set[Path] | None = None
 ) -> tuple[FileModifiedEventHandler, _Signal, _Signal]:
     qml_changed, config_modified = _Signal(), _Signal()
-    manager = SimpleNamespace(qml_changed=qml_changed, config_modified=config_modified, uses_file=uses_file)
+    manager = SimpleNamespace(
+        qml_changed=qml_changed,
+        config_modified=config_modified,
+        uses_file=uses_file,
+        named_files=lambda: named_files or set(),
+    )
     return FileModifiedEventHandler(cast(Any, manager)), qml_changed, config_modified
 
 
@@ -582,7 +593,42 @@ def test_the_config_watcher_watches_named_folders_outside_without_their_subfolde
         config_watcher.stop()
 
 
-def test_a_new_folder_is_looked_through(tmp_path: Path):
+def test_the_config_watcher_follows_a_config_that_names_another_outside_folder(
+    tmp_path: Path, qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch
+):
+    config, old, new = tmp_path / "config", tmp_path / "old", tmp_path / "new"
+    for folder in (config, old, new):
+        folder.mkdir()
+    monkeypatch.setattr(watcher, "get_config_dir", lambda: str(config))
+    monkeypatch.setattr(watcher, "get_config_path", lambda: str(config / "config.yaml"))
+    named = {old}
+    qml_changed, config_modified = _Signal(), _Signal()
+
+    def uses_file(_path: str) -> bool:
+        return True
+
+    def qml_folders() -> set[Path]:
+        return set(named)
+
+    manager = SimpleNamespace(
+        qml_changed=qml_changed, config_modified=config_modified, uses_file=uses_file, qml_folders=qml_folders
+    )
+    config_watcher = watcher.ConfigWatcher(cast(Any, manager))
+    try:
+        # config.yaml now points to a theme in another folder
+        named.remove(old)
+        named.add(new)
+        config_modified.emit()
+        (old / "Old.qml").write_text("")
+        (new / "New.qml").write_text("")
+        _wait_for(lambda: (str(new / "New.qml"),) in qml_changed.calls)
+        assert qml_changed.calls == [(str(new / "New.qml"),)]
+    finally:
+        config_watcher.stop()
+
+
+def test_a_new_folder_is_looked_through(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(widget_files, "USER_WIDGETS_DIR", tmp_path / "widgets")
     handler, qml_changed, _ = _handler()
     folder = tmp_path / "widgets" / "Late"
     folder.mkdir(parents=True)
@@ -590,3 +636,27 @@ def test_a_new_folder_is_looked_through(tmp_path: Path):
     (folder / "notes.txt").write_text("")
     handler.file_changed(str(tmp_path / "widgets"))
     assert qml_changed.calls == [(str(folder / "Late.qml"),)]
+
+
+def test_a_folder_is_looked_through_only_for_the_files_yasb_uses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    config, outside = tmp_path / "config", tmp_path / "outside"
+    clock = config / "widgets" / "Clock" / "Clock.qml"
+    dark, bright = config / "themes" / "Dark.qml", outside / "Bright.qml"
+    unrelated = [config / "temp" / f"Old{i}.qml" for i in range(50)] + [outside / f"Other{i}.qml" for i in range(50)]
+    for file in [clock, dark, bright, *unrelated]:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("Text {}\n")
+    monkeypatch.setattr(widget_files, "USER_WIDGETS_DIR", config / "widgets")
+    monkeypatch.setattr(watcher, "get_config_path", lambda: str(config / "config.yaml"))
+    # uses_file says yes to everything, so any file we look at gets reported
+    handler, qml_changed, config_modified = _handler(named_files={dark, bright})
+    (config / "config.yaml").write_text("bars: {}\n")
+
+    # Like too many changes at once in the config folder
+    handler.file_changed(str(config))
+    assert sorted(qml_changed.calls) == [(str(dark),), (str(clock),)]
+    assert config_modified.calls == [()]
+
+    qml_changed.calls.clear()
+    handler.file_changed(str(outside))
+    assert qml_changed.calls == [(str(bright),)]

@@ -125,7 +125,7 @@ class BarManager(QObject):
         self._changed_qml.add(path)
         self._qml_timer.start()
 
-    def _named_files(self) -> set[Path]:
+    def named_files(self) -> set[Path]:
         """The layouts and themes config.yaml names, where they are or would be."""
         files = {bar.bar_file for bar in self.bars if bar.bar_file != BAR_QML}
         for bar in self.bars:
@@ -139,7 +139,7 @@ class BarManager(QObject):
         Any other QML file in the config folder is left alone."""
         key = path_key(path)
         return key.startswith(path_key(widget_files.USER_WIDGETS_DIR) + os.sep) or key in {
-            path_key(file) for file in self._named_files()
+            path_key(file) for file in self.named_files()
         }
 
     def _compile_errors(self, url: QUrl) -> list[str]:
@@ -194,7 +194,7 @@ class BarManager(QObject):
             )
 
     def qml_folders(self) -> set[Path]:
-        return {file.parent for file in self._named_files()}
+        return {file.parent for file in self.named_files()}
 
     def _find_screen(self, name: str) -> QScreen | None:
         primary = QGuiApplication.primaryScreen()
