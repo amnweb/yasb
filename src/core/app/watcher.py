@@ -3,6 +3,7 @@ import logging
 import os
 import struct
 from collections.abc import Callable
+from contextlib import suppress
 from ctypes import byref, string_at
 from ctypes.wintypes import DWORD
 from pathlib import Path
@@ -170,26 +171,36 @@ class FolderWatch:
 
 
 class ConfigWatcher:
-    """Watches the config folder with its subfolders, and the folder of each layout and theme config.yaml names
-    outside it."""
+    """Watches the config tree and the folders of external layouts and themes in the current config."""
 
     def __init__(self, bar_manager: BarManager):
+        self._bar_manager = bar_manager
         self._handler = FileModifiedEventHandler(bar_manager)
-        self._watches: list[FolderWatch] = []
-        config_dir = Path(get_config_dir())
-        self._watch(config_dir, recursive=True)
-        for folder in sorted(bar_manager.qml_folders()):
-            if folder.is_dir() and not folder.is_relative_to(config_dir):
-                self._watch(folder, recursive=False)
-        logging.info("Watching for changes: %s", ", ".join(str(watch.folder) for watch in self._watches))
+        self._config_dir = Path(get_config_dir())
+        self._watches: dict[Path, FolderWatch] = {}
+        self._sync_watches()
+        bar_manager.config_reloaded.connect(self._sync_watches)
 
-    def _watch(self, folder: Path, *, recursive: bool) -> None:
-        try:
-            self._watches.append(FolderWatch(folder, recursive=recursive, on_change=self._handler.file_changed))
-        except OSError as e:
-            logging.warning("Could not watch %s for changes: %s", folder, e)
+    def _sync_watches(self) -> None:
+        desired = {self._config_dir} | {
+            folder
+            for folder in self._bar_manager.qml_folders()
+            if folder.is_dir() and not folder.is_relative_to(self._config_dir)
+        }
+        for folder in self._watches.keys() - desired:
+            self._watches.pop(folder).close()
+        for folder in sorted(desired - self._watches.keys()):
+            try:
+                self._watches[folder] = FolderWatch(
+                    folder, recursive=folder == self._config_dir, on_change=self._handler.file_changed
+                )
+            except OSError as e:
+                logging.warning("Could not watch %s for changes: %s", folder, e)
+        logging.info("Watching for changes: %s", ", ".join(str(folder) for folder in sorted(self._watches)))
 
     def stop(self) -> None:
-        for watch in self._watches:
+        with suppress(TypeError):
+            self._bar_manager.config_reloaded.disconnect(self._sync_watches)
+        for watch in self._watches.values():
             watch.close()
         self._watches.clear()
