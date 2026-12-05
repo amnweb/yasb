@@ -71,7 +71,7 @@ Item {
         property color indicatorColor: theme.colors.accent
         property color attentionColor: theme.colors.critical
         // The badge with the number of windows on a grouped button
-        property color countColor: theme.dark ? "#3A3A3A" : "#E0E0E0"
+        property color countColor: theme.colors.border
         property color countTextColor: Qt.alpha(theme.colors.text, 0.85)
         property font countFont
         countFont.pixelSize: 9

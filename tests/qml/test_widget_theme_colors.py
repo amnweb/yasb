@@ -1,3 +1,4 @@
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -25,6 +26,7 @@ COLORS = [
     ("Obs", "liveColor", "colors.critical"),
     ("Obs", "pausedColor", "colors.warning"),
     ("Obs", "strongTextColor", "colors.textOnAccent"),
+    ("Taskbar", "countColor", "colors.border"),
 ]
 
 
@@ -40,10 +42,12 @@ def engine(qapp: QGuiApplication) -> Iterator[QQmlEngine]:
 def _unbound_copy(widget: str, folder: Path) -> Path:
     """A copy of a widget's file whose Settings can be made here. The real file binds its inline components to
     itself, and making the whole widget instead would start the services behind it."""
-    source = (BUILTIN_WIDGETS_DIR / widget / f"{widget}.qml").read_text(encoding="utf-8")
+    # The whole folder, for a widget whose file uses others beside it
+    shutil.copytree(BUILTIN_WIDGETS_DIR / widget, folder, dirs_exist_ok=True)
+    path = folder / f"{widget}.qml"
+    source = path.read_text(encoding="utf-8")
     pragma = "pragma ComponentBehavior: Bound"
     assert pragma in source
-    path = folder / f"{widget}.qml"
     path.write_text(source.replace(pragma, ""), encoding="utf-8")
     return path
 
