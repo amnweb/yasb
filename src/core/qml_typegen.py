@@ -19,8 +19,9 @@ from core.addons.window import Addons
 from core.app.windows.setup import Setup
 from core.cloud.ui.cloud import Cloud
 from core.qml_types import QML_SINGLETONS, QML_TYPES, QML_UNCREATABLE_TYPES, QML_URI, QML_VERSION
+from settings import QML_TYPES_PATH
 
-DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[2] / "qmltypes"
+DEFAULT_OUTPUT_DIR = Path(QML_TYPES_PATH)
 DEPENDENCIES = ("QtQml 2.0", "QtQuick 2.0")
 # With Addons and Cloud, which their own programs register, and Setup, which registers itself when the setup opens
 UNCREATABLE_TYPES: tuple[type[QObject], ...] = (*QML_UNCREATABLE_TYPES, Addons, Cloud, Setup)
@@ -220,8 +221,12 @@ def render_qmltypes(
     types: Iterable[type[QObject]] = QML_TYPES,
     uncreatable: Iterable[type[QObject]] = UNCREATABLE_TYPES,
     singletons: Iterable[type[QObject]] = QML_SINGLETONS,
+    *,
+    source_files: bool = True,
 ) -> str:
-    """Return a deterministic plugins.qmltypes document for the exported types."""
+    """Return a deterministic plugins.qmltypes document for the exported types.
+
+    With source_files=False there are no file: lines. The build uses that, it has no .py files to point to."""
     creatable = set(types)
     single = set(singletons)
     exported = creatable | set(uncreatable) | single
@@ -251,8 +256,7 @@ def render_qmltypes(
         meta = cls.staticMetaObject
         writer.begin("Component")
         writer.field("name", name)
-        source_file = _source_file(cls)
-        if source_file is not None:
+        if source_files and (source_file := _source_file(cls)) is not None:
             writer.field("file", source_file)
         writer.field("accessSemantics", "reference")
         parent = meta.superClass()
@@ -290,11 +294,13 @@ def module_files(
     types: Iterable[type[QObject]] = QML_TYPES,
     uncreatable: Iterable[type[QObject]] = UNCREATABLE_TYPES,
     singletons: Iterable[type[QObject]] = QML_SINGLETONS,
+    *,
+    source_files: bool = True,
 ) -> dict[Path, str]:
     directory = output_dir.joinpath(*QML_URI.split("."))
     qmldir = [f"module {QML_URI}", "typeinfo plugins.qmltypes", *(f"depends {dep}" for dep in DEPENDENCIES)]
     return {
-        directory / "plugins.qmltypes": render_qmltypes(types, uncreatable, singletons),
+        directory / "plugins.qmltypes": render_qmltypes(types, uncreatable, singletons, source_files=source_files),
         directory / "qmldir": "\n".join(qmldir) + "\n",
     }
 

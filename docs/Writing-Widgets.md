@@ -412,6 +412,22 @@ YASB doesn't load a singleton again when you save it. Restart YASB after you cha
 YASB's own widgets are in `core\qml\Yasb\Widgets` in YASB's folder, or in
 [YASB's repository](https://github.com/amnweb/yasb/tree/main/src/core/qml/Yasb/Widgets). Each one is a full example.
 
+## Set up your code editor
+
+Editors with QML support, such as VS Code, use `qmlls`, Qt's QML language server, to complete code and show errors as
+you type. In VS Code, install the [Qt Qml](https://marketplace.visualstudio.com/items?itemName=TheQtCompany.qt-qml)
+extension, it downloads `qmlls` for you.
+
+`qmlls` reads where Qt's and YASB's QML types are from `.qmlls.ini` in your config folder, and `qmllint` from
+`.qmllint.ini`. Without them every import shows as an error. The setup creates both. If they're missing, or you moved
+YASB or your config folder, run:
+
+```powershell
+yasbc write-qml-ini
+```
+
+It overwrites both files.
+
 ## Share your widget
 
 To let others install your widget with `yasbc addons install`, add a `manifest.json` and publish it as an addon.

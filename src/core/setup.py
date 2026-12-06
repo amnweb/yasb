@@ -13,6 +13,7 @@ from yaml import YAMLError
 
 from core.bar.window import USER_LAYOUTS_DIR
 from core.config import ConfigError, get_config_path
+from core.qml_ini import write_qml_ini
 from core.theme_files import USER_THEMES_DIR
 from core.utils.validation_errors import format_pydantic_errors_to_yaml
 from core.validation.bar import AutoHide, WidgetName
@@ -147,6 +148,7 @@ def write_setup(config: dict[str, Any], choices: SetupChoices) -> None:
     finally:
         temporary.unlink(missing_ok=True)
     logging.info("Created the config %s", path)
+    write_qml_ini(path.parent)
 
 
 def icon_font_installed() -> bool:

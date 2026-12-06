@@ -30,6 +30,7 @@ Commands:
   cloud                Back up and restore your config with YASB Cloud
   addons               Search, install, update and list widgets, themes, layouts and configs
   config-dir           Open config directory in file explorer
+  write-qml-ini        Write .qmlls.ini and .qmllint.ini to the config directory
   help                 Print this message or the help of the given command
 
 Options:
@@ -451,6 +452,17 @@ Options:
 Open config directory in file explorer
 
 Usage: yasbc config-dir [OPTIONS]
+
+Options:
+  -h, --help  Print help
+```
+
+## yasbc write-qml-ini
+
+```text
+Write .qmlls.ini and .qmllint.ini to the config directory
+
+Usage: yasbc write-qml-ini [OPTIONS]
 
 Options:
   -h, --help  Print help

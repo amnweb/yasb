@@ -29,6 +29,7 @@ lazy from core.app.update.service import ROLLING_CHANNELS, ReleaseInfo, get_upda
 lazy from core.cli.addons import CLIAddonsHandler
 lazy from core.cli.pipe import CLI_SERVER_PIPE_NAME, LOG_SERVER_PIPE_NAME, read_message, write_message
 lazy from core.cloud.cli import run as run_cloud
+lazy from core.qml_ini import write_qml_ini
 lazy from core.utils.process import is_process_running
 lazy from core.utils.system import app_data_path, get_architecture
 lazy from core.utils.win32.autostart import (
@@ -153,6 +154,7 @@ YASBC = Command(
             ),
         ),
         Command("config-dir", "Open config directory in file explorer"),
+        Command("write-qml-ini", "Write .qmlls.ini and .qmllint.ini to the config directory"),
     ),
 )
 
@@ -450,6 +452,15 @@ class CLIHandler:
                 subprocess.Popen(["explorer", DEFAULT_CONFIG_DIRECTORY])
             except Exception as e:
                 print(f"Failed to open config directory: {e}")
+            sys.exit(0)
+
+        elif args.command == "write-qml-ini":
+            try:
+                write_qml_ini(Path(DEFAULT_CONFIG_DIRECTORY))
+            except OSError as e:
+                print(f"Failed to write .qmlls.ini and .qmllint.ini: {e}")
+                sys.exit(1)
+            print(f"Wrote .qmlls.ini and .qmllint.ini to {DEFAULT_CONFIG_DIRECTORY}")
             sys.exit(0)
 
         elif args.config:

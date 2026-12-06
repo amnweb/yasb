@@ -29,7 +29,7 @@ top folder keeps only `conftest.py` and this file.
 | `bar/` | The bar window: building it with each config option, its place on the screen, auto-hide, animations and the context menu, plus the island bar's islands, rail, border and edge curves in every combination. Registering it as a Windows app bar is faked. |
 | `app/` | The application in `core/app`: the tray icon, the updater and the alert dialog. |
 | `utils/` | Helpers in `core/utils`, such as the `Environment` singleton and `run_in_worker`. |
-| `qml/` | Finding the widget files a bar uses (`core/widget_files.py`) and the QML type files made from the Python types (`core/qml_typegen.py`). |
+| `qml/` | Finding the widget files a bar uses (`core/widget_files.py`), the qmltypes generated for the Python types (`core/qml_typegen.py`), and writing `.qmlls.ini` and `.qmllint.ini` (`core/qml_ini.py`). |
 | `win32/` | Our ctypes code against the real Windows SDK, plus window helpers tested on real windows. |
 | `cloud/` | YASB Cloud: API errors, encryption, backups, restores, settings. None of them contact the real server. |
 | `smoke/` | Every module imports, every config schema builds, and no dependency is in `BLOCKED_PACKAGES` in `test_dependencies.py` (pywin32, for one). |

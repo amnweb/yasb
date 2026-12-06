@@ -5,6 +5,7 @@ from pathlib import Path
 import winrt
 from cx_Freeze import Executable, build_exe, setup  # pyright: ignore[reportUnknownVariableType, reportMissingTypeStubs]
 
+from core.qml_typegen import module_files
 from core.utils.system import detect_architecture
 from settings import APP_ID, BUILD_VERSION, MSI_UPGRADE_CODE, RELEASE_CHANNEL, TOAST_ACTIVATOR_CLSID
 
@@ -38,7 +39,6 @@ UNUSED_QT_FILES = [
     # Translations, which only a QTranslator reads, and files only Qt's tools read
     "translations",
     "plugins/qmllint",
-    "qml/**/*.qmltypes",
     "qml/**/designer",
     # Modules outside Qt Quick
     "qml/QtQuick3D",
@@ -78,6 +78,10 @@ class BuildExe(build_exe):
                     shutil.rmtree(path)
                 elif path.exists():
                     path.unlink()
+        # Generate core/qmltypes for the QML types we register in Python
+        for path, text in module_files(Path(self.build_exe, "core", "qmltypes"), source_files=False).items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
 
 
 build_options = {
