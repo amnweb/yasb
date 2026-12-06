@@ -35,6 +35,7 @@ class AudioOutput(QObject):
         self._volume = 0
         self._muted = False
         self._apps: list[dict[str, Any]] = []
+        self._ignored_apps: list[str] = []
         self._app_volumes: list[ISimpleAudioVolume] = []
         self._read_volume()
         IconService.instance().icons_changed.connect(self._on_icons_changed)
@@ -127,12 +128,25 @@ class AudioOutput(QObject):
     def setDevice(self, device_id: str) -> None:
         self._service.set_default_device(device_id)
 
+    @pyqtSlot("QVariantList")
+    def setIgnoredApps(self, apps: list[str]) -> None:
+        self._ignored_apps = [
+            name.strip().lower()
+            for name in apps
+            if isinstance(name, str) and name.strip()
+        ]
+
     @pyqtSlot()
     def refreshApps(self) -> None:
-        sessions = self._service.get_active_audio_sessions(get_app_name_from_pid, _app_label)
+        sessions = self._service.get_active_audio_sessions(
+            get_app_name_from_pid,
+            _app_label,
+            ignored_apps=self._ignored_apps,
+        )
         self._app_volumes = [session["volume_interface"] for session in sessions]
         self._apps = [self._app(key, session) for key, session in enumerate(sessions)]
         self.appsChanged.emit()
+
 
     def _app(self, key: int, session: AudioSessionInfo) -> dict[str, Any]:
         try:
