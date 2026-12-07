@@ -130,11 +130,7 @@ class AudioOutput(QObject):
 
     @pyqtSlot("QVariantList")
     def setIgnoredApps(self, apps: list[str]) -> None:
-        self._ignored_apps = [
-            name.strip().lower()
-            for name in apps
-            if isinstance(name, str) and name.strip()
-        ]
+        self._ignored_apps = [name.strip().lower() for name in apps if name.strip()]
 
     @pyqtSlot()
     def refreshApps(self) -> None:
@@ -146,7 +142,6 @@ class AudioOutput(QObject):
         self._app_volumes = [session["volume_interface"] for session in sessions]
         self._apps = [self._app(key, session) for key, session in enumerate(sessions)]
         self.appsChanged.emit()
-
 
     def _app(self, key: int, session: AudioSessionInfo) -> dict[str, Any]:
         try:

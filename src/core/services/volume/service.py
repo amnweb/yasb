@@ -342,13 +342,9 @@ class AudioOutputService(QObject):
         """Get running apps with audio, excluding system processes."""
         sessions: list[AudioSessionInfo] = []
         seen: dict[tuple[int, str], bool] = {}
-        ignored_processes = {
-            name.strip().lower()
-            for name in (ignored_apps or [])
-            if name.strip()
-        }
+        ignored_processes = {name.strip().lower() for name in (ignored_apps or []) if name.strip()}
         ignored_processes.update(name.lower() for name in BLACKLISTED_PROCESSES)
-        
+
         try:
             if not self.get_speakers():
                 return sessions
