@@ -598,6 +598,7 @@ Item {
                 ColumnLayout {
                     objectName: "upToDate"
                     Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 28
                     Layout.bottomMargin: 28
                     visible: !popup.showSkipped && popup.shownSources.length === 0
