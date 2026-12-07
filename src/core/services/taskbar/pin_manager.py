@@ -137,7 +137,7 @@ class PinManager:
     @staticmethod
     def get_pinned_apps_file() -> Path:
         """Get the path to the pinned apps JSON file."""
-        return app_data_path("taskbar_pinned.json")
+        return app_data_path("services/taskbar/pins.json")
 
     def load_pinned_apps(self) -> None:
         """Load pinned apps from disk using global cache to avoid redundant file reads."""

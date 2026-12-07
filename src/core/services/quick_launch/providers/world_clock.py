@@ -16,7 +16,7 @@ from core.services.quick_launch.base_provider import (
 from core.services.quick_launch.providers.resources.icons import ICON_CLOCK
 from core.utils.system import app_data_path
 
-_PINNED_FILE = str(app_data_path("quick_launch_world_clock_pins.json"))
+_PINNED_FILE = str(app_data_path("services/quick_launch/world_clock_pins.json"))
 
 # City name IANA timezone
 _CITIES: dict[str, str] = {

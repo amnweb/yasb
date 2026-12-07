@@ -15,8 +15,8 @@ _OAUTH_APPS = {
 }
 
 _TOKEN_FILES = {
-    "notifications": app_data_path("github_token"),
-    "copilot": app_data_path("github_copilot_token"),
+    "notifications": app_data_path("services/github/token"),
+    "copilot": app_data_path("services/github/copilot_token"),
 }
 
 

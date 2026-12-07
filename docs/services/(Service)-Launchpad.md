@@ -5,8 +5,8 @@
 Apps from Start's All apps list (without documents, web links, consoles and uninstallers) in your own order, with
 groups and hidden apps. Functions to start an app, run it as administrator, open its folder and uninstall it.
 
-The order is shared by every launchpad and saved in `%LOCALAPPDATA%\YASB\launchpad.json`. The first time, apps are
-sorted A to Z. Newly installed apps are added at the end, uninstalled apps are removed.
+The order is shared by every launchpad and saved in `%LOCALAPPDATA%\YASB\services\launchpad\layout.json`. The
+first time, apps are sorted A to Z. Newly installed apps are added at the end, uninstalled apps are removed.
 
 Two types:
 

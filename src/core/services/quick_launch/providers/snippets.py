@@ -22,7 +22,7 @@ from core.utils.win32.bindings.user32 import SendInput
 from core.utils.win32.constants import INPUT_KEYBOARD, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, VK_RETURN
 from core.utils.win32.structs import INPUT
 
-_SNIPPETS_FILE = str(app_data_path("quick_launch_snippets.json"))
+_SNIPPETS_FILE = str(app_data_path("services/quick_launch/snippets.json"))
 
 # Template variable pattern: {{name}} or {{name:format}}
 _VAR_PATTERN = re.compile(r"\{\{(\w+)(?::([^}]+))?\}\}")

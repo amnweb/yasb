@@ -6,7 +6,7 @@ GitHub notifications (issues, pull requests, discussions, releases and checks), 
 with functions to mark them read and to sign in.
 
 Uses `token` if set. Otherwise uses the token from YASB's browser sign-in (`signIn()`), saved in
-`%LOCALAPPDATA%\YASB\github_token` and shared by all GitHubNotifications objects without a `token`.
+`%LOCALAPPDATA%\YASB\services\github\token` and shared by all GitHubNotifications objects without a `token`.
 
 ## GitHubNotifications
 

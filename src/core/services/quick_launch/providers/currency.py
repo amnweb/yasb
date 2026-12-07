@@ -17,7 +17,7 @@ _ECB_NS = {
     "gesmes": "http://www.gesmes.org/xml/2002-08-01",
     "ecb": "http://www.ecb.int/vocabulary/2002-08-01/eurofxref",
 }
-_CACHE_FILE = str(app_data_path("currency_rates.json"))
+_CACHE_FILE = str(app_data_path("services/quick_launch/currency_rates.json"))
 _CACHE_MAX_AGE = 12 * 3600  # 12 hours
 
 # Common currencies shown when only source currency is typed

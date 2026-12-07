@@ -7,7 +7,7 @@ The weather now, by hour and by day, for a place you choose, from Open-Meteo, wi
 enough days. All WeatherForecast objects with the same `locationId`, `units`, `forecastDays` and `updateInterval` share
 one fetch.
 
-The place and its last forecast are saved by location id in `%LOCALAPPDATA%\YASB\weather.json`.
+The place and its last forecast are saved by location id in `%LOCALAPPDATA%\YASB\services\weather\locations.json`.
 
 ## Choosing a place
 

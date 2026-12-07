@@ -23,7 +23,7 @@ from core.utils.shell_utils import shell_open
 from core.utils.system import app_data_path
 
 _HNRSS_BASE = "https://hnrss.org"
-_CACHE_FILE = str(app_data_path("hacker_news_cache.json"))
+_CACHE_FILE = str(app_data_path("services/quick_launch/hacker_news.json"))
 
 _TOPICS: dict[str, dict[str, str]] = {
     "frontpage": {

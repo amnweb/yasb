@@ -10,14 +10,16 @@ from core.utils.win32.registry_keys import WINDOWS_NT_CURRENT_VERSION_KEY
 
 def app_data_path(filename: str | None = None) -> Path:
     """
-    Get the YASB local data folder (creating it if it doesn't exist),
-    or a file path inside it if filename is provided.
+    Get the YASB local data folder, or a file path inside it if filename is provided, such as
+    "services/taskbar/pins.json". Creates the folder the path is in.
     """
     folder = Path(os.environ["LOCALAPPDATA"]) / "YASB"
-    folder.mkdir(parents=True, exist_ok=True)
-    if filename is not None:
-        return folder / filename
-    return folder
+    if filename is None:
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+    path = folder / filename
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def get_build_and_ubr() -> tuple[int, int]:
