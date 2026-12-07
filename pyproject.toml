@@ -16,7 +16,7 @@ dependencies = [
     "pyqt6==6.12.0",
     "pydantic==2.14.4",
     "certifi==2026.11.20",
-    "humanize==4.16.0",
+    "humanize==4.17.0",
     "pyyaml==6.0.3",
     "pycaw==20260927",
     "pillow==13.0.0",
