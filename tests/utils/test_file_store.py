@@ -8,7 +8,9 @@ from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
 
 from core.qml_types import register_qml_types
+from core.utils import file_store
 from core.utils.file_store import FileStore
+from core.utils.system import app_data_path
 from settings import DEFAULT_CONFIG_DIRECTORY, QML_IMPORT_PATH
 
 
@@ -88,3 +90,92 @@ def test_qml_writes_and_reads_json_by_the_singleton(qapp: QGuiApplication, tmp_p
     assert item.property("count") == 2
     assert json.loads((tmp_path / "data.json").read_text(encoding="utf-8")) == {"items": ["a", "b"]}
     assert os.path.isfile(tmp_path / "data.json")
+
+
+@pytest.fixture
+def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(file_store, "CONFIG_FOLDER", tmp_path)
+    monkeypatch.setattr(
+        file_store, "ADDON_FOLDERS", tuple(tmp_path / name for name in ("widgets", "themes", "layouts"))
+    )
+    return tmp_path
+
+
+@pytest.fixture(scope="module")
+def engine(qapp: QGuiApplication) -> QQmlEngine:
+    register_qml_types()
+    engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
+    return engine
+
+
+def _addon_file(engine: QQmlEngine, file: Path) -> QObject:
+    """Writes a QML file that declares a DataFolder, and creates it."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(
+        "import QtQml\nimport Yasb.Common\nQtObject {\n    property DataFolder folder: DataFolder {}\n}\n",
+        encoding="utf-8",
+    )
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(file)))
+    item = component.create()
+    assert isinstance(item, QObject), [error.toString() for error in component.errors()]
+    return item
+
+
+def _data_path(item: QObject, name: str = "state.json") -> str:
+    return FileStore().dataPath(item.property("folder"), name)
+
+
+def test_each_addon_gets_a_data_folder_named_after_its_folder(engine: QQmlEngine, config: Path):
+    data = app_data_path() / "data"
+    one = _addon_file(engine, config / "widgets" / "amnweb.one" / "One.qml")
+    part = _addon_file(engine, config / "widgets" / "amnweb.one" / "parts" / "Part.qml")
+    two = _addon_file(engine, config / "widgets" / "amnweb.two" / "Two.qml")
+    theme = _addon_file(engine, config / "themes" / "amnweb.dark" / "Dark.qml")
+    assert _data_path(one) == str(data / "amnweb.one" / "state.json")
+    assert _data_path(one, "cache/icons.json") == str(data / "amnweb.one" / "cache" / "icons.json")
+    assert _data_path(part) == str(data / "amnweb.one" / "state.json")
+    assert _data_path(two) == str(data / "amnweb.two" / "state.json")
+    assert _data_path(theme) == str(data / "amnweb.dark" / "state.json")
+
+
+@pytest.mark.parametrize("name", ["", "  ", r"..\other\state.json", "cache/../../state.json", r"C:\state.json"])
+def test_a_name_that_leaves_the_data_folder_gives_no_path(engine: QQmlEngine, config: Path, name: str):
+    one = _addon_file(engine, config / "widgets" / "amnweb.one" / "One.qml")
+    assert _data_path(one, name) == ""
+
+
+def test_a_data_folder_outside_an_addon_folder_gives_no_path(engine: QQmlEngine, config: Path):
+    outside = _addon_file(engine, config / "other" / "amnweb.one" / "One.qml")
+    loose_theme = _addon_file(engine, config / "themes" / "Theme.qml")
+    assert _data_path(outside) == ""
+    assert _data_path(loose_theme) == ""
+
+
+def test_your_own_widget_gets_a_data_folder_named_after_its_folder(engine: QQmlEngine, config: Path):
+    clicks = _addon_file(engine, config / "widgets" / "Clicks" / "Clicks.qml")
+    assert _data_path(clicks) == str(app_data_path() / "data" / "Clicks" / "state.json")
+
+
+def test_an_installed_config_keeps_its_data_under_its_id_and_an_addon_in_it_its_own(engine: QQmlEngine, config: Path):
+    (config / "manifest.json").write_text('{"id": "someone.frame"}', encoding="utf-8")
+    data = app_data_path() / "data"
+    notes = _addon_file(engine, config / "widgets" / "FrameNotes" / "FrameNotes.qml")
+    mine = _addon_file(engine, config / "widgets" / "MyClock" / "MyClock.qml")
+    layout = _addon_file(engine, config / "layouts" / "frame.qml")
+    addon = _addon_file(engine, config / "widgets" / "amnweb.todo" / "Todo.qml")
+    assert _data_path(notes) == str(data / "someone.frame" / "FrameNotes" / "state.json")
+    assert _data_path(mine) == str(data / "someone.frame" / "MyClock" / "state.json")
+    assert _data_path(layout) == str(data / "someone.frame" / "state.json")
+    assert _data_path(addon) == str(data / "amnweb.todo" / "state.json")
+
+
+@pytest.mark.parametrize("manifest", ["{oops", "[]", '{"title": "Frame"}', '{"id": "Frame"}', r'{"id": "..\\other"}'])
+def test_a_config_manifest_without_an_addon_id_counts_as_your_own_config(
+    engine: QQmlEngine, config: Path, manifest: str
+):
+    (config / "manifest.json").write_text(manifest, encoding="utf-8")
+    notes = _addon_file(engine, config / "widgets" / "FrameNotes" / "FrameNotes.qml")
+    loose_layout = _addon_file(engine, config / "layouts" / "frame.qml")
+    assert _data_path(notes) == str(app_data_path() / "data" / "FrameNotes" / "state.json")
+    assert _data_path(loose_layout) == ""

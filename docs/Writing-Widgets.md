@@ -345,21 +345,27 @@ file: `Image { source: Qt.resolvedUrl("icon.svg") }`, or `Notifier.playSound(Qt.
 
 ## Keep data in a file
 
-[FileStore](./(Type)-FileStore) reads and writes text files, so a widget can keep its own data. This one keeps an
-object as JSON, read once when the widget loads and written when the data changes:
+[FileStore](./(Type)-FileStore) reads and writes text files, so a widget can keep its own data. A
+[DataFolder](./(Type)-DataFolder), from `import Yasb.Common`, gives the widget a folder of its own for them, in
+`%LOCALAPPDATA%\YASB\data` and named after the widget's folder. This one keeps an object as JSON, read once when the
+widget loads and written when the data changes:
 
 ```qml
-readonly property string file: "%LOCALAPPDATA%\\YASB\\mywidget.json"
-property var data: JSON.parse(FileStore.read(file) || "{}")
+readonly property string file: dataFolder.file("data.json")
+property var saved: JSON.parse(FileStore.read(file) || "{}")
 
 function save() {
-    FileStore.write(file, JSON.stringify(data, null, 2))
+    FileStore.write(file, JSON.stringify(saved, null, 2))
+}
+
+DataFolder {
+    id: dataFolder
 }
 ```
 
-Keep the file in `%LOCALAPPDATA%\YASB` or your config folder, not in the widget's folder: an addon's folder is replaced
-when the addon updates. When a widget is on several bars, each bar has its own copy of it, so let one of them write, or
-keep the data in a [singleton](#one-copy-for-every-bar) that every copy shares.
+Don't keep the file in the widget's folder: an addon's folder is replaced when the addon updates, and its data folder
+isn't. When a widget is on several bars, each bar has its own copy of it, so let one of them write, or keep the data in
+a [singleton](#one-copy-for-every-bar) that every copy shares.
 
 ## One copy for every bar
 
@@ -401,7 +407,8 @@ YASB doesn't load a singleton again when you save it. Restart YASB after you cha
 - **Utilities**, from `import Yasb`: [Process](./(Service)-Process) runs a program, [Hotkey](./(Type)-Hotkey) registers
   a global shortcut, [Notifier](./(Type)-Notifier) shows toasts and plays sounds,
   [Environment](./(Type)-Environment) reads environment variables, and [FileStore](./(Type)-FileStore) reads and
-  writes files.
+  writes files. [DataFolder](./(Type)-DataFolder), from `import Yasb.Common`, gives a widget a folder for the files it
+  keeps.
 - **Popups**, from `import Yasb.Common`: [BackdropPopup](./(Type)-BackdropPopup), a popup with a blurred background,
   [PopupWindow](./(Type)-PopupWindow) for complex popups that draw their own shape and motion, and
   [LoadingLine](./(Type)-LoadingLine), a loading indicator for popups.
