@@ -1,3 +1,4 @@
+import _winapi
 import json
 import os
 from pathlib import Path
@@ -150,6 +151,15 @@ def test_a_data_folder_outside_an_addon_folder_gives_no_path(engine: QQmlEngine,
     loose_theme = _addon_file(engine, config / "themes" / "Theme.qml")
     assert _data_path(outside) == ""
     assert _data_path(loose_theme) == ""
+
+
+def test_a_config_behind_a_junction_still_gives_data_folders(engine: QQmlEngine, config: Path):
+    real = config / "repo" / "widgets"
+    real.mkdir(parents=True)
+    _winapi.CreateJunction(str(real), str(config / "widgets"))
+    # YASB loads files by their real path, behind the junction
+    tasks = _addon_file(engine, real / "avodahrwx.tasks" / "TasksState.qml")
+    assert _data_path(tasks) == str(app_data_path() / "data" / "avodahrwx.tasks" / "state.json")
 
 
 def test_your_own_widget_gets_a_data_folder_named_after_its_folder(engine: QQmlEngine, config: Path):

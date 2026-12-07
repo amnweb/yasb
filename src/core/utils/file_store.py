@@ -29,7 +29,8 @@ def _config_id() -> str | None:
 
 def _data_folder(file: Path) -> Path | None:
     """The data folder of a QML file, relative to %LOCALAPPDATA%\\YASB\\data; None outside the config folder."""
-    folder = next((folder for folder in ADDON_FOLDERS if file.is_relative_to(folder)), None)
+    file = file.resolve()
+    folder = next((real for folder in ADDON_FOLDERS if file.is_relative_to(real := folder.resolve())), None)
     if folder is None:
         return None
     parts = file.relative_to(folder).parts
