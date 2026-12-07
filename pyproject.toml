@@ -22,7 +22,7 @@ dependencies = [
     "pillow==13.0.0",
     "comtypes==1.5.0",
     "python-dotenv==1.2.4",
-    "tzdata==2026.5",
+    "tzdata==2026.6",
     "winrt.windows.foundation==4!10.0.28000.2957",
     "winrt.windows.foundation.collections==4!10.0.28000.2957",
     "winrt.windows.data.xml.dom==4!10.0.28000.2957",
