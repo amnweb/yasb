@@ -23,7 +23,7 @@ from core.utils.markdown import fit_images
 from core.utils.win32.bindings.ole32 import create_com_object
 from core.utils.win32.bindings.shell32 import INotificationActivationCallback
 from core.utils.win32.constants import CLSCTX_LOCAL_SERVER
-from settings import QML_IMPORT_PATH, TOAST_ACTIVATOR_CLSID
+from settings import QML_IMPORT_PATH
 from tests.support.qt import wait
 
 
@@ -178,12 +178,15 @@ def test_the_windows_load(qapp: QGuiApplication, name: str):
 
 def test_a_click_on_the_update_toast_reaches_its_action(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(toast, "_actions", {})
+    # A running YASB takes clicks for TOAST_ACTIVATOR_CLSID too, and Windows may hand this one to it
+    clsid = GUID.create_new()
+    monkeypatch.setattr("core.app.windows.toast._Activator._reg_clsid_", clsid)
     clicks: list[str] = []
     toast.on_toast(UPDATE_TOAST_ACTION, lambda: clicks.append(UPDATE_TOAST_ACTION))
     toast.register_activator()
     try:
         # As the notification center and the notification widget find and call it
-        activator = create_com_object(GUID(TOAST_ACTIVATOR_CLSID), INotificationActivationCallback, CLSCTX_LOCAL_SERVER)
+        activator = create_com_object(clsid, INotificationActivationCallback, CLSCTX_LOCAL_SERVER)
         assert activator is not None
         activator.Activate("YASB", UPDATE_TOAST_ACTION, None, 0)
         activator.Activate("YASB", "unknown", None, 0)
