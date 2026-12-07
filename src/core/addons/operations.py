@@ -306,6 +306,10 @@ def title(folder: Path, data: dict[str, Any] | None) -> str:
 
 def newer(folder: Path, data: dict[str, Any]) -> int | str:
     """The version an update would bring, or why there is none."""
+    # An update unpacks the addon into the folder as published, which would undo a copy's renamed QML file
+    addon_id = str(data.get("id"))
+    if folder != Path(DEFAULT_CONFIG_DIRECTORY) and folder.name.casefold() != addon_id.casefold():
+        return f"a copy of {addon_id}, skipped"
     current = data.get("version")
     if "source" in data:
         manifest = repository_manifest(str(data["source"]))

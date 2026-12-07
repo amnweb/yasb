@@ -333,6 +333,26 @@ def test_install_takes_the_newest_version_and_update_lists_before_it_changes_any
     assert note.read_text(encoding="utf-8") == "// v4\n"
 
 
+def test_update_skips_a_copy_of_an_addon(
+    user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
+):
+    _publish(repository, "someone.note", "widget", 1)
+    handler = CLIAddonsHandler()
+    assert handler.install("someone.note") == 0
+    copy = user_widgets / "someone.note2"
+    copy.mkdir()
+    for file in (user_widgets / "someone.note").iterdir():
+        (copy / file.name).write_bytes(file.read_bytes())
+    (copy / "Note.qml").rename(copy / "Note2.qml")
+    _publish(repository, "someone.note", "widget", 1, 2)
+    capsys.readouterr()
+    assert handler.update("someone.note2") == 0
+    assert capsys.readouterr().out == "someone.note2: a copy of someone.note, skipped\n"
+    assert handler.update(everything=True) == 0
+    assert (copy / "Note2.qml").read_text(encoding="utf-8") == "// v1\n"
+    assert (user_widgets / "someone.note" / "Note.qml").read_text(encoding="utf-8") == "// v2\n"
+
+
 def test_the_addons_come_from_yasbs_copy_when_github_cant_be_reached(
     user_widgets: Path, repository: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
 ):

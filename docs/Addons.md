@@ -152,4 +152,12 @@ The repository holds the addon's QML file, named after the part of the id after 
 `config.yaml` for a config, and any other files it needs, such as icons, more QML files or a `qmldir`. Files and
 folders whose names start with a dot are left out, and an addon can't hold `.exe` or `.dll` files. Others then install it with your repository's link.
 
+A config can bring addons along, such as `widgets/yourname.clock`. One may keep its own `manifest.json`, but its `id`
+must be the name of its folder, exactly. Otherwise YASB takes it for a copy and doesn't update it, and yasb-addons
+rejects the config.
+
+Files your addon writes, such as its settings or a cache, must go in its [DataFolder](./(Type)-DataFolder): not in the
+addon's folder, which an update replaces, and not in a path of your own in `%LOCALAPPDATA%\YASB`, which another addon
+can use too. yasb-addons requires it.
+
 To list it in the Addons window, it has to be in [amnweb/yasb-addons](https://github.com/amnweb/yasb-addons).
