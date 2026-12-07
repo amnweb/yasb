@@ -83,8 +83,8 @@ Windows has taken this image as the wallpaper.
 ## WallpaperThumbnail
 
 The image scaled to cover `size` and cropped around its centre. It's made off the GUI thread and cached in
-`%LOCALAPPDATA%\YASB\wallpaper_thumbnails`. After each `refresh()`, thumbnails older than 30 days are deleted, then the
-oldest ones beyond 100 MB.
+`%LOCALAPPDATA%\YASB\services\wallpapers\thumbnails`. After each `refresh()`, thumbnails older than 30 days are
+deleted, then the oldest ones beyond 100 MB.
 
 ### Properties
 

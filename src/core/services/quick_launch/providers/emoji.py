@@ -24,7 +24,7 @@ _DATA_FILE = (
     else os.path.join(os.path.dirname(__file__), "resources", "emoji.json")
 )
 
-_PINNED_FILE = str(app_data_path("quick_launch_emoji_pins.json"))
+_PINNED_FILE = str(app_data_path("services/quick_launch/emoji_pins.json"))
 
 
 def _load_emoji_data() -> list[dict[str, Any]]:

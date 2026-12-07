@@ -57,7 +57,7 @@ def _entry_row(entry: dict[str, Any]) -> dict[str, Any]:
         "description": entry["description"],
         "version": latest["version"],
         "released": latest["released"],
-        "versions": sorted((version["version"] for version in entry["versions"]), reverse=True),
+        "versions": sorted((version["version"] for version in operations.enabled_versions(entry)), reverse=True),
         "cover": f"{assets}/{entry['cover']}" if entry.get("cover") else "",
         "previews": [f"{assets}/{preview}" for preview in entry.get("previews", [])],
         "authorUrl": f"{operations.GITHUB}{entry['author']}",
@@ -76,6 +76,10 @@ def _installed_row(addon_id: str, kind: str, folder: Path) -> dict[str, Any]:
         except _FAILED as e:
             newer = f"could not check for an update: {e}"
         update, note = (newer, "") if isinstance(newer, int) else (0, newer)
+    problem = (manifest_problem(addon_id) or "") if kind == "widget" else ""
+    # Shown as a warning, as a problem is
+    if operations.DISABLED in note:
+        problem, note = note, "disabled"
     version = data.get("version") if data else None
     return {
         "id": addon_id,
@@ -86,7 +90,7 @@ def _installed_row(addon_id: str, kind: str, folder: Path) -> dict[str, Any]:
         "external": bool(data and "source" in data),
         "update": update,
         "note": note,
-        "problem": (manifest_problem(addon_id) or "") if kind == "widget" else "",
+        "problem": problem,
         "folder": str(folder),
     }
 
@@ -196,7 +200,12 @@ class Addons(QObject):
         def work() -> Callable[[], None]:
             try:
                 rows = sorted(
-                    (_entry_row(entry) for entry in operations.addons_index().values()), key=lambda row: row["id"]
+                    (
+                        _entry_row(entry)
+                        for entry in operations.addons_index().values()
+                        if operations.enabled_versions(entry)
+                    ),
+                    key=lambda row: row["id"],
                 )
                 rows.sort(key=lambda row: row["released"], reverse=True)
                 error = ""

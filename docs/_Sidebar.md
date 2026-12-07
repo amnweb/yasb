@@ -59,6 +59,7 @@
     - [BackdropPopup](./(Type)-BackdropPopup)
     - [Bar](./(Type)-Bar)
     - [BarBase](./(Type)-BarBase)
+    - [DataFolder](./(Type)-DataFolder)
     - [Environment](./(Type)-Environment)
     - [FileStore](./(Type)-FileStore)
     - [Hotkey](./(Type)-Hotkey)

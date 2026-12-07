@@ -57,7 +57,9 @@ def tray(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch, tmp_path: Path)
         return fake
 
     def app_data_path(filename: str) -> Path:
-        return tmp_path / filename
+        path = tmp_path / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
 
     def screen_id(screen_name: str) -> str:
         return "SCREEN"
@@ -86,6 +88,13 @@ def exes(icons: IconList) -> list[str]:
     return [icon["tip"] for icon in icons.icons]
 
 
+def _state_file(tmp_path: Path) -> Path:
+    """The saved state of the screen the fake tray is on."""
+    path = tmp_path / "services" / "systray" / "SCREEN.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def test_icon_list_changes_rows_in_place():
     icons = IconList()
     icons.update([{"iconId": i, "tip": str(i), "source": ""} for i in (1, 2, 3)])
@@ -99,7 +108,7 @@ def test_icon_list_changes_rows_in_place():
 
 
 def test_new_icons_go_where_the_saved_state_has_them(tray: FakeTray, tmp_path: Path):
-    (tmp_path / "systray_state_SCREEN.json").write_text(
+    _state_file(tmp_path).write_text(
         json.dumps({r"C:\b.exe": {"is_pinned": True, "index": 0}, r"C:\a.exe": {"is_pinned": False, "index": 1}})
     )
     model = started()
@@ -162,7 +171,7 @@ def test_moving_and_pinning_icons_saves_their_order(tray: FakeTray, tmp_path: Pa
     assert exes(model._pinned_icons) == ["b", "c"]
     assert exes(model._unpinned_icons) == ["a"]
 
-    state = json.loads((tmp_path / "systray_state_SCREEN.json").read_text())
+    state = json.loads(_state_file(tmp_path).read_text())
     assert state[r"C:\b.exe"] == {"is_pinned": True, "index": 0}
     assert state[r"C:\c.exe"] == {"is_pinned": True, "index": 1}
     assert state[r"C:\a.exe"] == {"is_pinned": False, "index": 0}
@@ -298,7 +307,7 @@ def test_pinned_icons_do_not_hold_the_popup(tray: FakeTray, monkeypatch: pytest.
 
 
 def test_the_widget_shows_pinned_icons_on_the_bar(tray: FakeTray, tmp_path: Path):
-    (tmp_path / "systray_state_SCREEN.json").write_text(json.dumps({r"C:\a.exe": {"is_pinned": True, "index": 0}}))
+    _state_file(tmp_path).write_text(json.dumps({r"C:\a.exe": {"is_pinned": True, "index": 0}}))
     tray.add(1, "a")
     tray.add(2, "b")
     register_qml_types()
