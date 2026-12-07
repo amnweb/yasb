@@ -353,6 +353,79 @@ def test_update_skips_a_copy_of_an_addon(
     assert (user_widgets / "someone.note" / "Note.qml").read_text(encoding="utf-8") == "// v2\n"
 
 
+def _disable(repository: dict[str, bytes], reason: str, version: int | None = None, everything: bool = False) -> None:
+    """Disables the addon published, one of its versions, or every addon, as yasb-addons' /addons command does."""
+    url = f"{ADDONS_RAW}/index.json"
+    index = json.loads(repository[url])
+    if everything:
+        index["disabled"] = reason
+    elif version is None:
+        index["addons"][0]["disabled"] = reason
+    else:
+        next(found for found in index["addons"][0]["versions"] if found["version"] == version)["disabled"] = reason
+    repository[url] = json.dumps(index).encode()
+    operations.addons_index.cache_clear()
+
+
+def test_a_disabled_version_isnt_installed_and_is_kept_until_a_newer_one(
+    user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
+):
+    _publish(repository, "someone.note", "widget", 1, 2)
+    handler = CLIAddonsHandler()
+    assert handler.install("someone.note") == 0
+    _disable(repository, "Loses notes", version=2)
+    capsys.readouterr()
+    assert handler.install("someone.note", version=2, force=True) == 1
+    assert capsys.readouterr().out == f"Could not install someone.note: v2 is {operations.DISABLED}: Loses notes\n"
+    assert handler.search("someone") == 0
+    assert capsys.readouterr().out.splitlines()[2].split()[3] == "1"
+    # An update never goes back to v1, it says why v2 is disabled
+    assert handler.update(everything=True) == 0
+    assert capsys.readouterr().out == f"someone.note: v2 is {operations.DISABLED}: Loses notes\n"
+    assert (user_widgets / "someone.note" / "Note.qml").read_text(encoding="utf-8") == "// v2\n"
+    _publish(repository, "someone.note", "widget", 1, 2, 3)
+    _disable(repository, "Loses notes", version=2)
+    assert handler.update("someone.note") == 0
+    assert capsys.readouterr().out == "someone.note: updated to v3\n"
+
+
+def test_a_disabled_addon_cant_be_found_or_installed_and_update_says_why(
+    user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
+):
+    _publish(repository, "someone.note", "widget", 1)
+    handler = CLIAddonsHandler()
+    assert handler.install("someone.note") == 0
+    _publish(repository, "someone.note", "widget", 1, 2)
+    _disable(repository, "Breaks the bar")
+    capsys.readouterr()
+    assert handler.install("someone.note", force=True) == 1
+    assert capsys.readouterr().out == f"Could not install someone.note: {operations.DISABLED}: Breaks the bar\n"
+    assert handler.search("someone") == 0
+    assert capsys.readouterr().out == "No widgets or addons match 'someone'.\n"
+    assert handler.update(everything=True) == 0
+    assert capsys.readouterr().out == f"someone.note: {operations.DISABLED}: Breaks the bar\n"
+    assert (user_widgets / "someone.note" / "Note.qml").read_text(encoding="utf-8") == "// v1\n"
+
+
+def test_with_every_addon_disabled_nothing_is_found_installed_or_updated(
+    user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
+):
+    _publish(repository, "someone.note", "widget", 1)
+    handler = CLIAddonsHandler()
+    assert handler.install("someone.note") == 0
+    _publish(repository, "someone.note", "widget", 1, 2)
+    _disable(repository, "Back soon", everything=True)
+    capsys.readouterr()
+    reason = f"every addon is {operations.DISABLED} for now: Back soon"
+    assert handler.install("someone.clock") == 1
+    assert capsys.readouterr().out == f"Could not install someone.clock: {reason}\n"
+    assert handler.search("someone") == 1
+    assert capsys.readouterr().out == f"Could not search {operations.ADDONS_REPOSITORY}: {reason}\n"
+    assert handler.update(everything=True) == 1
+    assert capsys.readouterr().out == f"someone.note: could not check for an update: {reason}\n"
+    assert (user_widgets / "someone.note" / "Note.qml").read_text(encoding="utf-8") == "// v1\n"
+
+
 def test_the_addons_come_from_yasbs_copy_when_github_cant_be_reached(
     user_widgets: Path, repository: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
 ):

@@ -13,7 +13,7 @@ from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterUncreatableType
 
 from core.addons import operations
-from core.addons.window import Addons, _readme
+from core.addons.window import Addons, _installed_row, _readme
 from core.qml_types import register_qml_types
 from settings import QML_IMPORT_PATH
 from tests.support.qt import wait
@@ -54,6 +54,20 @@ def test_a_readme_in_another_shape_loses_nothing():
     # A different description stays, and so does what follows it
     about, _ = _readme(TEMPLATE.replace("The weather for your city", "Other words"), "The weather for your city")
     assert about.startswith("Other words") and "yasbc addons install" in about
+
+
+@pytest.mark.parametrize(
+    "why", [f"{operations.DISABLED}: Breaks the bar", f"v2 is {operations.DISABLED}: Breaks the bar"]
+)
+def test_a_disabled_addon_or_version_shows_why_as_a_warning(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, why: str):
+    (tmp_path / "manifest.json").write_text(json.dumps({"id": "john.dark", "version": 2}), encoding="utf-8")
+
+    def newer(_folder: Path, _data: dict[str, Any]) -> str:
+        return why
+
+    monkeypatch.setattr(operations, "newer", newer)
+    row = _installed_row("john.dark", "theme", tmp_path)
+    assert (row["update"], row["note"], row["problem"]) == (0, "disabled", why)
 
 
 def test_a_config_installs_alone(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):

@@ -121,6 +121,8 @@ class CLIAddonsHandler:
         failed = None
         try:
             for entry in operations.addons_index().values():
+                if not operations.enabled_versions(entry):
+                    continue
                 if not matches(entry["id"], entry["title"], entry["description"], entry["author"], entry["type"]):
                     continue
                 version = operations.release(entry)["version"]
@@ -208,7 +210,7 @@ class CLIAddonsHandler:
                 print(f"No widget, theme, layout or config named '{name}' in {DEFAULT_CONFIG_DIRECTORY}")
                 return 1
         found: list[tuple[str, str, Path, dict[str, Any], int]] = []
-        failed = False
+        failed = disabled = False
         for addon_id, kind, folder in installed:
             data = operations.read_manifest(folder)
             if data is None:
@@ -223,10 +225,12 @@ class CLIAddonsHandler:
                 continue
             if isinstance(newer, int):
                 found.append((addon_id, kind, folder, data, newer))
-            elif name is not None:
+            # A skip is said only for the addon asked for; a disabled addon or version always, so its user knows why
+            elif name is not None or operations.DISABLED in newer:
                 print(f"{addon_id}: {newer}")
+                disabled = disabled or operations.DISABLED in newer
         if name is None and not found:
-            if not failed:
+            if not failed and not disabled:
                 print("Everything is up to date.")
         elif name is None and not everything:
             rows = [

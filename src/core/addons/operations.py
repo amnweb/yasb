@@ -33,6 +33,7 @@ from settings import (
 )
 
 ADDONS_REPOSITORY = YASB_ADDONS.rstrip("/").rpartition("/")[2]
+DISABLED = f"disabled in {ADDONS_REPOSITORY}"
 ADDONS_RAW = YASB_ADDONS.rstrip("/").replace("https://github.com/", "https://raw.githubusercontent.com/", 1) + "/main"
 GITHUB = "https://github.com/"
 # Where index.json came from, GitHub or YASB's copy, which the Addons window shows the addons' images from
@@ -93,10 +94,14 @@ def download(url: str) -> bytes:
 
 @cache
 def addons_index() -> dict[str, dict[str, Any]]:
-    """The addons repository's addons by id in lower case."""
+    """The addons repository's addons by id in lower case, raises ValueError while its maintainers have disabled every
+    addon."""
     global index_source
     index_source, data = _addons_file("index.json")
-    return {entry["id"].casefold(): entry for entry in json.loads(data)["addons"]}
+    index = json.loads(data)
+    if reason := index.get("disabled"):
+        raise ValueError(f"every addon is {DISABLED} for now: {reason}")
+    return {entry["id"].casefold(): entry for entry in index["addons"]}
 
 
 def addons_file(path: str) -> bytes:
@@ -114,15 +119,28 @@ def _addons_file(path: str) -> tuple[str, bytes]:
         return YASB_ADDONS_MIRROR, download(f"{YASB_ADDONS_MIRROR}/{path}")
 
 
+def enabled_versions(entry: dict[str, Any]) -> list[dict[str, Any]]:
+    """The addon's versions its maintainers haven't disabled; none when they disabled the addon."""
+    return [] if entry.get("disabled") else [version for version in entry["versions"] if not version.get("disabled")]
+
+
 def release(entry: dict[str, Any], number: int | None = None) -> dict[str, Any]:
-    """The addon's version of that number, or its newest; raises ValueError when there is none."""
+    """The addon's version of that number, or its newest; raises ValueError when there is none, or when it or the
+    addon is disabled."""
+    if reason := entry.get("disabled"):
+        raise ValueError(f"{DISABLED}: {reason}")
     if number is not None:
         found = next((version for version in entry["versions"] if version["version"] == number), None)
         if found is None:
-            numbers = ", ".join(str(version["version"]) for version in entry["versions"])
+            numbers = ", ".join(str(version["version"]) for version in enabled_versions(entry))
             raise ValueError(f"no v{number}, versions: {numbers}")
+        if reason := found.get("disabled"):
+            raise ValueError(f"v{number} is {DISABLED}: {reason}")
         return found
-    return max(entry["versions"], key=lambda version: version["version"])
+    versions = enabled_versions(entry)
+    if not versions:
+        raise ValueError(f"every version is {DISABLED}")
+    return max(versions, key=lambda version: version["version"])
 
 
 def install_release(entry: dict[str, Any], chosen: dict[str, Any], folder: Path) -> None:
@@ -320,8 +338,14 @@ def newer(folder: Path, data: dict[str, Any]) -> int | str:
         entry = addons_index().get(str(data["id"]).casefold())
         if entry is None:
             return f"not in {ADDONS_REPOSITORY}, skipped"
+        if reason := entry.get("disabled"):
+            return f"{DISABLED}: {reason}"
         version = release(entry)["version"]
-        return "up to date" if isinstance(current, int) and current >= version else version
+        if isinstance(current, int) and current >= version:
+            # A disabled version is kept until a newer one comes, as an update never goes back
+            reason = next((found.get("disabled") for found in entry["versions"] if found["version"] == current), None)
+            return f"v{current} is {DISABLED}: {reason}" if reason else "up to date"
+        return version
     entry = builtin_manifest(folder.name)
     if entry is None:
         return "not a YASB widget, skipped"

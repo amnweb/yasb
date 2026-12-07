@@ -111,6 +111,13 @@ nothing can update them.
 
 An update replaces the addon's folder, so files saved in it since it was installed are lost.
 
+### Disabled addons
+
+When an addon, or one version of it, breaks something, the maintainers of yasb-addons can disable it. YASB then doesn't
+offer or install it. What you have installed stays: `yasbc addons update` and the Addons window say why it is disabled.
+An update never goes back to an older version: to leave a disabled version, install an older one yourself, or wait for
+a newer one.
+
 ## From a GitHub link
 
 An addon that isn't in yasb-addons can be installed from its GitHub repository:
