@@ -27,6 +27,8 @@ Item {
         property int popupWidth: 364
         // The popup grows with its notifications up to this height
         property int popupHeight: 544
+        // Maximum visible lines in each notification body. Set to 0 for the full text.
+        property int bodyMaxLines: 4
         // The bell on the bar, drawn in iconFont and the text colour, and the one while Do Not Disturb is on
         property string icon: "\uea8f"
         property string doNotDisturbIcon: "\ue7ed"
@@ -280,6 +282,7 @@ Item {
 
     BackdropPopup {
         id: popup
+        objectName: "popup"
         property real reveal: 0
         readonly property real listHeight: notifications.groups.length > 0
             ? Math.min(column.implicitHeight, notifications.settings.popupHeight - header.implicitHeight - footer.implicitHeight - 28) : 120
@@ -551,6 +554,7 @@ Item {
                                                             }
                                                         }
                                                         Text {
+                                                            objectName: "notificationBody"
                                                             Layout.fillWidth: true
                                                             visible: text !== ""
                                                             text: card.modelData.body
@@ -558,8 +562,10 @@ Item {
                                                             color: notifications.settings.popupSecondaryTextColor
                                                             font: notifications.settings.popupSmallFont
                                                             wrapMode: Text.Wrap
-                                                            maximumLineCount: 4
-                                                            elide: Text.ElideRight
+                                                            maximumLineCount: notifications.settings.bodyMaxLines > 0
+                                                                ? notifications.settings.bodyMaxLines : undefined
+                                                            elide: notifications.settings.bodyMaxLines > 0
+                                                                ? Text.ElideRight : Text.ElideNone
                                                         }
                                                         Text {
                                                             Layout.fillWidth: true
