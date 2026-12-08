@@ -24,6 +24,7 @@ from core.utils.win32.bindings.advapi32 import (
     get_token_group_sids,
     get_token_user_sid,
 )
+from core.utils.win32.bindings.crypt32 import CryptProtectData, CryptUnprotectData
 from core.utils.win32.bindings.kernel32 import (
     CloseHandle,
     CreateFile,
@@ -277,6 +278,16 @@ def test_version_strings_of_a_file_without_version_info(tmp_path: Path):
     plain.write_text("no version info")
 
     assert get_version_strings(str(plain), ("FileDescription",)) == {}
+
+
+def test_protected_data_reads_back_only_with_its_own_label():
+    secret = os.urandom(32)
+
+    sealed = CryptProtectData(secret, b"yasb.test.one")
+    assert secret not in sealed
+    assert CryptUnprotectData(sealed, b"yasb.test.one") == secret
+    with pytest.raises(OSError):
+        CryptUnprotectData(sealed, b"yasb.test.two")
 
 
 def test_monitors_describe_themselves():

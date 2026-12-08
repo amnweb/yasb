@@ -30,6 +30,9 @@ class GitHubDataManager:
     _reason_filters: list[str] | None = None
     _show_comment_count: bool = False
     _fetch_running: bool = False
+    _request: int = 0
+    _error: str = ""
+    _rejected: bool = False
 
     @classmethod
     def initialize(
@@ -40,30 +43,40 @@ class GitHubDataManager:
         update_interval: int = 300,
         reason_filters: list[str] | None = None,
         show_comment_count: bool = False,
-    ) -> None:
+    ) -> bool:
         """
-        Initialize the manager with settings and start the timer.
+        Apply the settings and start the timer. Fetches at once when the timer wasn't running or a setting changes
+        what GitHub returns, and returns whether it did.
         """
-        if cls._timer is not None:
-            return
-
-        cls._token = token
-        cls._only_unread = only_unread
-        cls._max_notification = max_notification
+        filters = [reason.lower() for reason in reason_filters if reason] if reason_filters else None
+        fetch_settings = (only_unread, max_notification, filters, show_comment_count)
+        unchanged = token == cls._token and fetch_settings == (
+            cls._only_unread,
+            cls._max_notification,
+            cls._reason_filters,
+            cls._show_comment_count,
+        )
         cls._timer_interval = update_interval * 1000
-        cls._show_comment_count = show_comment_count
-        if reason_filters:
-            cls._reason_filters = [reason.lower() for reason in reason_filters if reason]
-        else:
-            cls._reason_filters = None
+        if cls._timer is not None and unchanged:
+            if cls._timer.interval() != cls._timer_interval:
+                cls._timer.setInterval(cls._timer_interval)
+            return False
 
-        # Create and start timer
-        cls._timer = QTimer()
+        if token != cls._token:
+            with cls._lock:
+                cls._token = token
+                cls._shared_data = []
+                cls._error, cls._rejected, cls._fetch_running = "", False, False
+                cls._request += 1
+        cls._only_unread, cls._max_notification, cls._reason_filters, cls._show_comment_count = fetch_settings
+        if cls._timer is None:
+            cls._timer = QTimer()
+            cls._timer.timeout.connect(cls._on_timer)
         cls._timer.setInterval(cls._timer_interval)
-        cls._timer.timeout.connect(cls._on_timer)
         cls._timer.start()
 
         cls._on_timer()
+        return bool(token)
 
     @classmethod
     def stop(cls) -> None:
@@ -108,16 +121,37 @@ class GitHubDataManager:
 
     @classmethod
     def unregister_callback(cls, callback: NotificationsCallback) -> None:
-        """Unregister a callback."""
+        """Unregister a callback. The timer stops with the last one, until the next initialize."""
         with cls._lock:
             if callback in cls._callbacks:
                 cls._callbacks.remove(callback)
+            last = not cls._callbacks
+        if last:
+            cls.stop()
 
     @classmethod
     def get_data(cls) -> list[dict[str, Any]]:
         """Get the current shared notification data."""
         with cls._lock:
             return cls._shared_data.copy()
+
+    @classmethod
+    def get_state(cls) -> tuple[bool, str, bool]:
+        """Whether a fetch is running, the error of the last one, and whether GitHub rejected the token."""
+        with cls._lock:
+            return cls._fetch_running, cls._error, cls._rejected
+
+    @classmethod
+    def _notify(cls) -> None:
+        """Call every callback with the current data, on the thread that changed it."""
+        with cls._lock:
+            data = cls._shared_data.copy()
+            callbacks = cls._callbacks.copy()
+        for callback in callbacks:
+            try:
+                callback(data)
+            except Exception as e:
+                logging.error("GitHubDataManager error calling callback: %s", e)
 
     @classmethod
     def fetch_notifications(
@@ -130,41 +164,44 @@ class GitHubDataManager:
     ) -> None:
         """
         Fetch notifications from GitHub API in a background thread.
-        After fetching, calls all registered callbacks with the new data.
+        Calls all registered callbacks when it starts, and when it ends with the new data. A failed fetch keeps the
+        data and sets the error; the answer to a fetch that a newer one replaced is dropped.
         """
 
         with cls._lock:
-            if cls._fetch_running:
-                return
+            cls._request += 1
+            request = cls._request
             cls._fetch_running = True
+        cls._notify()
 
         def _fetch():
+            data: list[dict[str, Any]] | None = None
+            error, rejected = "", False
             try:
-                notifications = cls._get_github_notifications(
+                data = cls._get_all_notifications(
                     token,
                     only_unread,
                     max_notification,
                     reason_filters,
                     show_comment_count,
                 )
-                with cls._lock:
-                    cls._shared_data = notifications
-
-                # Notify all callbacks
-                with cls._lock:
-                    callbacks = cls._callbacks.copy()
-
-                for callback in callbacks:
-                    try:
-                        callback(notifications)
-                    except Exception as e:
-                        logging.error("GitHubDataManager error calling callback: %s", e)
-
-            except Exception as e:
-                logging.error("GitHubDataManager error fetching notifications: %s", e)
-            finally:
-                with cls._lock:
-                    cls._fetch_running = False
+            except urllib.error.HTTPError as e:
+                error, rejected = f"GitHub returned HTTP {e.code}.", e.code == 401
+            except TimeoutError:
+                error = "GitHub took too long to respond."
+            except OSError:
+                # URLError, connection resets and SSL errors
+                error = "Could not connect to GitHub."
+            except Exception:
+                error = "Could not fetch GitHub notifications."
+                logging.exception(error)
+            with cls._lock:
+                if request != cls._request:
+                    return
+                if data is not None or rejected:
+                    cls._shared_data = data or []
+                cls._error, cls._rejected, cls._fetch_running = error, rejected, False
+            cls._notify()
 
         threading.Thread(target=_fetch, daemon=True).start()
 
@@ -264,36 +301,14 @@ class GitHubDataManager:
         threading.Thread(target=_sync, daemon=True).start()
 
     @classmethod
-    def _get_github_notifications(
-        cls,
-        token: str,
-        only_unread: bool,
-        max_notification: int,
-        reason_filters: list[str] | None = None,
-        show_comment_count: bool = False,
-    ) -> list[dict[str, Any]]:
-        """Fetch notifications from GitHub API. Returns [] on any error."""
-        try:
-            return cls._get_all_notifications(token, only_unread, max_notification, reason_filters, show_comment_count)
-        except urllib.error.HTTPError as e:
-            logging.error("GitHubDataManager HTTP error occurred: %s - %s", e.code, e.reason)
-            return []
-        except OSError as e:
-            logging.error("GitHubDataManager network error fetching notifications: %s", e)
-            return []
-        except Exception as e:
-            logging.error("GitHubDataManager an unexpected error occurred: %s", e)
-            return []
-
-    @classmethod
     def fetch_all_notifications(
         cls, token: str, max_notification: int = 100, show_comment_count: bool = False
     ) -> list[dict[str, Any]]:
         """Fetch all notifications (read + unread) for a given token.
 
         This is the public entry point for on-demand fetching by the quick launch
-        provider and any other consumer.  Unlike ``_get_github_notifications`` this
-        method lets exceptions propagate so callers can show proper error messages.
+        provider and any other consumer. It lets exceptions propagate so callers can
+        show proper error messages.
         """
         return cls._get_all_notifications(
             token, only_unread=False, max_notification=max_notification, show_comment_count=show_comment_count

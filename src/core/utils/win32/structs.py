@@ -64,6 +64,13 @@ class MARGINS(ct.Structure):
     ]
 
 
+class DATA_BLOB(ct.Structure):
+    _fields_ = [
+        ("cbData", DWORD),
+        ("pbData", POINTER(ct.c_char)),
+    ]
+
+
 class SYSTEM_INFO(ct.Structure):
     """Windows SYSTEM_INFO structure for processor information."""
 

@@ -18,7 +18,6 @@ import tempfile
 from pathlib import Path
 
 from core.cloud.encryption.cng import GcmKey
-from core.cloud.encryption.dpapi import protect, unprotect
 from core.cloud.encryption.stream import (
     TAG_LEN,
     SnapshotInfo,
@@ -347,22 +346,3 @@ def test_keys_are_unique_and_correctly_sized():
     keys = {new_key() for _ in range(2000)}
     assert len(keys) == 2000, "secrets.token_bytes(32) produced a duplicate"
     assert all(len(key) == 32 for key in keys)
-
-
-# --- DPAPI -------------------------------------------------------------------------------
-
-
-def test_dpapi_round_trip_and_domain_separation():
-    entropy = b"yasb.cloud.vault.v1"
-    secret = new_key()
-
-    sealed = protect(secret, entropy)
-    assert sealed != secret
-    assert secret not in sealed
-    assert unprotect(sealed, entropy) == secret
-
-    try:
-        unprotect(sealed, b"yasb.cloud.session.v1")
-        raise AssertionError("a blob was unsealed with the wrong entropy")
-    except CryptoError:
-        pass

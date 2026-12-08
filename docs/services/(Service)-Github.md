@@ -3,10 +3,13 @@
 `import Yasb`
 
 GitHub notifications (issues, pull requests, discussions, releases and checks), fetched every `updateInterval`,
-with functions to mark them read and to sign in.
+with functions to mark them read and to sign in. All GitHubNotifications objects share one fetch, so the widget shows
+the same notifications on every bar, and one read on one bar is read on all of them. `onlyUnread` and
+`reasonFilters` stay each object's own.
 
 Uses `token` if set. Otherwise uses the token from YASB's browser sign-in (`signIn()`), saved in
-`%LOCALAPPDATA%\YASB\services\github\token` and shared by all GitHubNotifications objects without a `token`.
+`%LOCALAPPDATA%\YASB\services\github\token`, encrypted so only your Windows account can read it, and shared by all
+GitHubNotifications objects without a `token`.
 
 ## GitHubNotifications
 

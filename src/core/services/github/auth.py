@@ -8,49 +8,41 @@ from collections.abc import Callable
 from typing import Any
 
 from core.utils.system import app_data_path
+from core.utils.win32.bindings.crypt32 import CryptProtectData, CryptUnprotectData
 
-_OAUTH_APPS = {
-    "notifications": {"client_id": "Ov23li0KAXuxNzbEl9Jy", "scope": "notifications"},
-    "copilot": {"client_id": "Iv23lixvCWMEuoUakkey", "scope": ""},
-}
-
-_TOKEN_FILES = {
-    "notifications": app_data_path("services/github/token"),
-    "copilot": app_data_path("services/github/copilot_token"),
-}
+_CLIENT_ID = "Ov23li0KAXuxNzbEl9Jy"
+_SCOPE = "notifications"
+_TOKEN_FILE = app_data_path("services/github/token")
+# DPAPI label of the token
+_TOKEN_ENTROPY = b"yasb.github.notifications.v1"
 
 
-def get_saved_token(name: str = "notifications") -> str:
+def get_saved_token() -> str:
     """Read a saved OAuth token from disk. Returns empty string if not found."""
     try:
-        path = _TOKEN_FILES[name]
-        if path.exists():
-            return path.read_text(encoding="utf-8").strip()
+        if _TOKEN_FILE.exists():
+            return CryptUnprotectData(_TOKEN_FILE.read_bytes(), _TOKEN_ENTROPY).decode("utf-8").strip()
     except Exception as e:
         logging.error("GitHubAuth: Failed to read saved token: %s", e)
     return ""
 
 
-def save_token(token: str, name: str = "notifications") -> None:
-    """Persist an OAuth token to disk."""
+def save_token(token: str) -> None:
+    """Persist an OAuth token to disk, encrypted with DPAPI so only this Windows user can read it."""
     try:
-        _TOKEN_FILES[name].write_text(token, encoding="utf-8")
+        _TOKEN_FILE.write_bytes(CryptProtectData(token.encode("utf-8"), _TOKEN_ENTROPY))
         logging.info("GitHubAuth token saved successfully.")
     except Exception as e:
         logging.error("GitHubAuth failed to save token: %s", e)
 
 
-def request_device_code(name: str = "notifications") -> dict[str, Any]:
+def request_device_code() -> dict[str, Any]:
     """
     Request a device code from GitHub OAuth Device Flow.
     Returns dict with: device_code, user_code, verification_uri, expires_in, interval.
     Raises on network/API error.
     """
-    app = _OAUTH_APPS[name]
-    params = {"client_id": app["client_id"]}
-    if app["scope"]:
-        params["scope"] = app["scope"]
-    data = urllib.parse.urlencode(params).encode("utf-8")
+    data = urllib.parse.urlencode({"client_id": _CLIENT_ID, "scope": _SCOPE}).encode("utf-8")
     req = urllib.request.Request(
         "https://github.com/login/device/code",
         data=data,
@@ -77,7 +69,6 @@ def poll_for_token(
     on_error: Callable[[str], None],
     stop_flag: Callable[[], bool],
     save_fn: Callable[[str], None] | None = None,
-    name: str = "notifications",
 ) -> None:
     """
     Poll GitHub for an access token after the user has authorized the device.
@@ -88,9 +79,8 @@ def poll_for_token(
     - stop_flag() should return True to cancel polling early.
     """
     poll_interval = max(interval, 5)
-    cid = _OAUTH_APPS[name]["client_id"]
     post_data_base = {
-        "client_id": cid,
+        "client_id": _CLIENT_ID,
         "device_code": device_code,
         "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
     }
