@@ -1,6 +1,7 @@
 # pyright: reportPrivateUsage=false
 
 import ctypes
+import gc
 import threading
 from collections.abc import Callable, Iterator
 from types import SimpleNamespace
@@ -594,6 +595,32 @@ def test_the_wlan_handle_is_only_used_off_the_ui_thread(client: FakeWlan, wifi: 
     assert client.scans == 1 and client.forgotten == ["Home"] and client.closes >= 1
     assert len(client.threads) == 1
     assert threading.main_thread() not in client.threads
+
+
+def test_watching_stops_when_the_garbage_collector_runs_before_qml_deletes_it(client: FakeWlan, radio: FakeRadio):
+    register_qml_types()
+    engine = QQmlEngine()
+    component = QQmlComponent(engine)
+    component.setData(b"import QtQuick\nimport Yasb\n\nItem {\n    WifiNetworks {}\n}\n", QUrl("wifi.qml"))
+    item = component.create()
+    assert item is not None, [error.toString() for error in component.errors()]
+    wifi = item.findChild(WifiNetworks)
+    assert wifi is not None
+    # With Wi-Fi off, watching again only watches the radio, and nothing on the worker refers to the widget any more
+    radio.state, client.scan_result = RadioState.OFF, ScanStatus.ADAPTER_OFF
+    for watching in (True, False, True):
+        wifi.setProperty("watching", watching)
+        wait(50)
+    assert len(radio.handlers) == 1 and client.closes == 1
+    # Only it holds its real WLAN client, so the fake's reference to it goes too
+    del wifi
+    client.notify = None
+    # QML lets go of it here and deletes it on the next pass of the event loop
+    sip.delete(item)
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    wait(50)
+    assert radio.handlers == [] and client.closes == 2
 
 
 @pytest.fixture

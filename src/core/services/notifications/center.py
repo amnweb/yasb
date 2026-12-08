@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     )
 
 _listener: WindowsNotificationEventListener | None = None
+# Kept alive until destroyed, so unsubscribe always runs
+_centers: set[NotificationCenter] = set()
 
 
 def _start_listener() -> WindowsNotificationEventListener:
@@ -72,9 +74,11 @@ class NotificationCenter(QObject):
         for event, signal, slot in subscriptions:
             signal.connect(slot)
             self._events.register_event(event, signal)
-        events = self._events
+        events, centers = self._events, _centers
+        centers.add(self)
 
         def unsubscribe(*_: object) -> None:
+            centers.discard(self)
             for event, signal, _slot in subscriptions:
                 events.unregister_event(event, signal)
 

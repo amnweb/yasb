@@ -50,6 +50,8 @@ LIST_CHANGES = {
     WlanNotificationAcm.DISCONNECTED,
     WlanNotificationAcm.PROFILE_CHANGE,
 }
+# Kept alive until destroyed, so watching always stops
+_instances: set[WifiNetworks] = set()
 
 
 def network_row(network: WifiNetwork) -> dict[str, Any]:
@@ -231,9 +233,10 @@ class WifiNetworks(QObject):
         self._error_timer.setInterval(ERROR_SHOWN_MS)
         self._error_timer.timeout.connect(self._clear_error)
 
-        client, worker, radio_watch = self._wlan, self._worker, self._radio_watch
+        client, worker, radio_watch, instances = self._wlan, self._worker, self._radio_watch, _instances
+        instances.add(self)
         # The radio watch and the WLAN handle exist only once the worker has run.
-        self.destroyed.connect(lambda: worker.stop(radio_watch.stop, client.close))
+        self.destroyed.connect(lambda: (instances.discard(self), worker.stop(radio_watch.stop, client.close)))
 
     def _get_watching(self) -> bool:
         return self._watching

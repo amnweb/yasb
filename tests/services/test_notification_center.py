@@ -1,12 +1,13 @@
 # pyright: reportPrivateUsage=false
 
+import gc
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QUrl, pyqtBoundSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, QUrl, pyqtBoundSignal
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
 from PyQt6.QtQuick import QQuickItem, QQuickWindow
@@ -161,6 +162,21 @@ def test_a_deleted_widget_stops_listening(events: Events):
     center = NotificationCenter()
     assert all(len(signals) == 1 for signals in events.signals.values())
     sip.delete(center)
+    assert all(signals == [] for signals in events.signals.values())
+
+
+def test_the_widget_stops_listening_when_the_garbage_collector_runs_before_qml_deletes_it(events: Events):
+    register_qml_types()
+    engine = QQmlEngine()
+    component = QQmlComponent(engine)
+    component.setData(b"import QtQuick\nimport Yasb\n\nItem {\n    NotificationCenter {}\n}\n", QUrl("center.qml"))
+    item = component.create()
+    assert item is not None, [error.toString() for error in component.errors()]
+    assert all(len(signals) == 1 for signals in events.signals.values())
+    # QML lets go of it here and deletes it on the next pass of the event loop
+    sip.delete(item)
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
     assert all(signals == [] for signals in events.signals.values())
 
 
