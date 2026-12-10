@@ -114,7 +114,7 @@ Item {
                         Layout.leftMargin: 2
                         Layout.rightMargin: 2
                         sourceSize: Qt.size(16, 16)
-                        source: Qt.resolvedUrl(row.shareUrl !== "" ? "icons/link.svg" : "icons/shield.svg")
+                        source: Qt.resolvedUrl(row.shareUrl !== "" ? "icons/share.svg" : "icons/shield.svg")
                         color: row.shareUrl !== "" ? system.accent : Qt.alpha(palette.windowText, 0.7)
 
                         HoverHandler {

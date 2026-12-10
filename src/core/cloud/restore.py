@@ -1,8 +1,8 @@
 """Apply a snapshot archive back to the configuration directory.
 
 Every archive entry is validated before anything is written, the current config is zipped
-first so a failed restore can be put back, and the new content is staged beside the target
-and swapped in with a single rename.
+first, and the new content is staged beside the target and swapped in file by file. A failed
+swap moves the old files back.
 """
 
 import logging
@@ -10,12 +10,15 @@ import os
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import time
 import zipfile
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from core.cloud.constants import BAR_COMMAND_TIMEOUT_S, BAR_PROCESS_NAME, BAR_STOP_TIMEOUT_S, SAFETY_KEEP
 from core.cloud.errors import Cancelled, RestoreError, UnsafePathError
@@ -33,6 +36,7 @@ RESERVED_NAMES: frozenset[str] = frozenset(
 
 _DRIVE = re.compile(r"^[A-Za-z]:")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+_ERROR_SHARING_VIOLATION = 32
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,18 +151,18 @@ def restore_archive(
     safety_dir: Path | None = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> RestoreResult:
-    """Replace `root` with the contents of `archive_path`.
+    """Replace the files in `root` with the contents of `archive_path`.
 
     Files added since the backup are gone, so the result is one state rather than a mix. On
-    failure the previous configuration is restored from the safety archive.
+    failure the previous files are put back.
 
-    `should_stop` is checked only while staging: the swap is an rmtree and a rename with
-    nothing to unwind in between.
+    `should_stop` is checked only while staging, so a swap always runs to its end.
     """
     if not archive_path.is_file():
         raise RestoreError(f"Snapshot archive not found: {archive_path}")
 
     root.mkdir(parents=True, exist_ok=True)
+    root = root.resolve()  # a link's files can only be moved beside its target
     staging = root.parent / f".{root.name}.restore-{secrets.token_hex(4)}"
     safety: Path | None = None
     restored: list[str] = []
@@ -168,6 +172,8 @@ def restore_archive(
             if archive.testzip() is not None:
                 raise RestoreError("Snapshot archive is corrupt")
             members = _validated_members(archive)
+
+            _check_not_in_use(root, {Path(folder) for _, relative in members for folder in relative.parents})
 
             if safety_dir is not None:
                 safety = create_safety_archive(root, safety_dir, should_stop=should_stop)
@@ -182,27 +188,23 @@ def restore_archive(
                     shutil.copyfileobj(source, sink)
                 restored.append(relative.as_posix())
 
-        # Staging is a sibling, so this is a rename rather than a copy.
         logger.debug("restore: replacing %s (safety copy at %s)", root, safety)
-        shutil.rmtree(root, ignore_errors=True)
-        os.replace(staging, root)
+        _replace_files(root, staging, safety)
 
     except Cancelled:
         # Nothing to undo: cancelling is only possible before the swap touches `root`.
         raise
     except BaseException as exc:
-        logger.error("restore failed, rolling back: %s", exc)
-        if not _rollback(root, safety):
-            logger.error("rollback failed; previous configuration is at %s", safety)
-            raise RestoreError(
-                "The restore failed and your previous configuration could not be put back. "
-                f"A copy of it is saved at {safety}."
-            ) from exc
+        logger.error("restore failed: %s", exc)
         if isinstance(exc, RestoreError | UnsafePathError):
             raise
         if isinstance(exc, zipfile.BadZipFile):
             raise RestoreError(f"Snapshot archive is not a valid ZIP: {exc}") from exc
         if isinstance(exc, OSError):
+            if exc.winerror == _ERROR_SHARING_VIOLATION:
+                raise RestoreError(
+                    f"{exc.filename} is in use, so nothing was changed. Close the program that has it open and try again."
+                ) from exc
             raise RestoreError(f"Restore failed: {exc.strerror or exc}") from exc
         raise
     finally:
@@ -239,21 +241,85 @@ def extract_archive(
     return tuple(written)
 
 
-def _rollback(root: Path, safety: Path | None) -> bool:
-    """Put the previous configuration back.
+def _walk(root: Path) -> tuple[list[Path], list[Path]]:
+    """The files and folders under `root`, parents first. A link counts as a file."""
+    files: list[Path] = []
+    folders = [root]
+    for folder in folders:  # grows as it finds more
+        for entry in os.scandir(folder):
+            path = Path(entry.path)
+            if path == root / ".git":
+                continue
+            if entry.is_dir(follow_symlinks=False) and not entry.is_junction():
+                folders.append(path)
+            else:
+                files.append(path)
+    return files, folders[1:]
 
-    False only when there was a copy and it could not be restored, which is the one outcome
-    the caller has to tell the user about.
+
+def _check_not_in_use(root: Path, kept: set[Path]) -> None:
+    """Raise OSError if a file, or a folder that is not in `kept`, is in use.
+
+    Renaming something to its own name changes nothing, and fails if it is in use.
     """
-    if safety is None or not safety.is_file():
-        return True
+    files, folders = _walk(root)
+    for file in files:
+        file.rename(file)
+    for folder in reversed(folders):
+        if folder.relative_to(root) in kept:
+            continue
+        try:
+            folder.rename(folder)
+        except OSError as exc:
+            # Any other error is about what is open inside it, which was checked already.
+            if exc.winerror == _ERROR_SHARING_VIOLATION:
+                raise
+
+
+def _replace_files(root: Path, staging: Path, safety: Path | None) -> None:
+    """Swap the files in `root` for those in `staging`, or put them back and raise.
+
+    Only files are moved: Windows refuses to move a folder that is in use.
+    """
+    old = staging.with_name(f"{staging.name}-old")
+    files, folders = _walk(root)
+    moves = [(path, old / path.relative_to(root)) for path in files]
+    moves += [(path, root / path.relative_to(staging)) for path in _walk(staging)[0]]
+    moved: list[tuple[Path, Path]] = []
     try:
-        root.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(safety) as archive:
-            archive.extractall(root)
-        return True
-    except Exception:
-        return False
+        for path, destination in moves:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            path.rename(destination)
+            moved.append((path, destination))
+    except BaseException as exc:
+        try:
+            for path, destination in reversed(moved):
+                destination.rename(path)
+        except OSError:
+            logger.error("rollback failed; previous configuration is at %s", safety)
+            raise RestoreError(
+                "The restore failed and your previous configuration could not be put back. "
+                f"A copy of it is saved at {safety}."
+            ) from exc
+        _remove_empty_folders(root, keep=folders)
+        shutil.rmtree(old, onexc=_delete_read_only)
+        raise
+    _remove_empty_folders(root, keep=[])
+    shutil.rmtree(old, onexc=_delete_read_only)
+
+
+def _remove_empty_folders(root: Path, keep: list[Path]) -> None:
+    for folder in reversed(_walk(root)[1]):
+        if folder not in keep:
+            with suppress(OSError):  # not empty
+                folder.rmdir()
+
+
+def _delete_read_only(delete: Callable[..., Any], path: str, _error: BaseException) -> None:
+    """Try again to delete what rmtree could not, and leave it if that fails too."""
+    with suppress(OSError):
+        os.chmod(path, stat.S_IWRITE)
+        delete(path)
 
 
 class BarController:
