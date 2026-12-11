@@ -190,7 +190,7 @@ Item {
                         onClicked: {
                             const data = row.modelData
                             if (data.type === "config")
-                                page.host.actRequested(row.entry ?? { id: data.id, title: data.title, type: "config" }, 0)
+                                page.host.actRequested(row.entry ?? { id: data.id, title: data.title, type: "config" })
                             else
                                 page.host.addons.update(data.id)
                         }

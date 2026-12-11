@@ -9,6 +9,7 @@ Window {
     id: window
 
     required property Addons addons
+    property string startSection: "all"
 
     // Set when Windows draws Mica behind the window
     property bool mica: false
@@ -171,9 +172,10 @@ Window {
     }
 
     // The rail's sections in order, and whether the selection last moved down it
-    readonly property list<string> railOrder: ["all", "widget", "theme", "layout", "config", "help", "installed"]
+    readonly property list<string> railOrder: ["all", "widget", "theme", "layout", "config", "help", "installed",
+        "settings"]
     property bool selectionDown: true
-    property string lastSection: "all"
+    property string lastSection: startSection
 
     Connections {
         target: browsing
@@ -188,11 +190,12 @@ Window {
         id: browsing
 
         addons: window.addons
+        section: window.startSection
         query: search.text
         onLinkRequested: linkDialog.start()
-        onActRequested: (addon, version) => {
-            const run = () => browsing.action(addon) === "update" && version === 0 ? window.addons.update(addon.id)
-                : window.addons.install(addon.id, version)
+        onActRequested: addon => {
+            const run = () => browsing.action(addon) === "update" ? window.addons.update(addon.id)
+                : window.addons.install(addon.id)
             if (addon.type === "config")
                 configDialog.ask(addon.title, run)
             else
@@ -257,6 +260,12 @@ Window {
                 text: qsTr("Installed")
                 badge: window.addons.installed.filter(row => row.update > 0).length
             }
+
+            RailItem {
+                name: "settings"
+                glyph: "\uE713"
+                text: qsTr("Settings")
+            }
         }
 
         Rectangle {
@@ -266,7 +275,76 @@ Window {
             color: browsing.dark ? Qt.alpha("#3a3a3a", 0.3) : Qt.alpha("#ffffff", 0.5)
             border.color: browsing.cardStroke
 
+            // Average colour of the cover
+            Canvas {
+                id: sampler
+
+                readonly property url cover: browsing.shown ? browsing.shown.cover : ""
+                property url loaded
+                property color tone: "transparent"
+
+                width: 16
+                height: 16
+                opacity: 0
+                onCoverChanged: {
+                    if (loaded.toString() !== "")
+                        unloadImage(loaded)
+                    loaded = cover
+                    tone = "transparent"
+                    if (cover.toString() !== "")
+                        loadImage(cover)
+                }
+                onImageLoaded: requestPaint()
+                onPaint: {
+                    if (!isImageLoaded(cover))
+                        return
+                    const context = getContext("2d")
+                    context.clearRect(0, 0, 16, 16)
+                    context.drawImage(cover, 0, 0, 16, 16)
+                    const pixels = context.getImageData(0, 0, 16, 16).data
+                    const sum = [0, 0, 0]
+                    for (let index = 0; index < pixels.length; index += 4) {
+                        sum[0] += pixels[index]
+                        sum[1] += pixels[index + 1]
+                        sum[2] += pixels[index + 2]
+                    }
+                    tone = Qt.rgba(sum[0] / 65280, sum[1] / 65280, sum[2] / 65280, 1)
+                }
+            }
+
+            // Cover colour behind the header
+            Rectangle {
+                id: glow
+
+                readonly property color tint: Qt.hsla(Math.max(0, sampler.tone.hslHue),
+                    Math.min(0.6, sampler.tone.hslSaturation), browsing.dark ? 0.32 : 0.82, 1)
+                readonly property real full: content.y + pages.y + detail.headerBottom + 20
+                // Cut from the top as the page scrolls
+                readonly property real cut: Math.min(detail.scrolled, full)
+
+                x: 1
+                y: 1
+                width: parent.width - 2
+                height: full - cut
+                topLeftRadius: 7
+                visible: browsing.shown !== null && sampler.tone.a > 0
+                opacity: pages.opacity
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0
+                        color: Qt.alpha(glow.tint, 0.5 * (1 - glow.cut / glow.full))
+                    }
+
+                    GradientStop {
+                        position: 1
+                        color: Qt.alpha(glow.tint, 0)
+                    }
+                }
+            }
+
             ColumnLayout {
+                id: content
+
                 anchors.fill: parent
                 anchors.topMargin: 16
                 spacing: 4
@@ -282,7 +360,7 @@ Window {
                         readonly property bool open: browsing.shown !== null
 
                         anchors.left: parent.left
-                        anchors.leftMargin: 16
+                        anchors.leftMargin: 32
                         anchors.verticalCenter: parent.verticalCenter
                         implicitWidth: 32
                         implicitHeight: 32
@@ -327,6 +405,64 @@ Window {
                     }
                 }
 
+                // Install statistics notice
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 24
+                    Layout.rightMargin: 24
+                    Layout.topMargin: 12
+                    Layout.bottomMargin: 4
+                    implicitHeight: noticeRow.implicitHeight + 16
+                    visible: window.addons.showNotice
+                    radius: 4
+                    color: browsing.cardFill
+                    border.color: browsing.cardStroke
+
+                    RowLayout {
+                        id: noticeRow
+
+                        anchors.fill: parent
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 12
+                        anchors.topMargin: 8
+                        anchors.bottomMargin: 8
+                        spacing: 12
+
+                        // Info icon
+                        Item {
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: 16
+                            implicitHeight: 16
+
+                            Glyph {
+                                anchors.centerIn: parent
+                                text: "\uF136"
+                                color: system.accent
+                            }
+
+                            Glyph {
+                                anchors.centerIn: parent
+                                text: "\uF13F"
+                                color: browsing.dark ? "#000000" : "#ffffff"
+                            }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("<b>Install statistics</b>&nbsp;&nbsp;YASB Addons sends anonymous statistics when "
+                                + "you install or update an addon, so we can see which addons people use. You can turn "
+                                + "this off at any time in Settings.")
+                            textFormat: Text.StyledText
+                            wrapMode: Text.Wrap
+                        }
+
+                        Button {
+                            text: qsTr("OK")
+                            onClicked: window.addons.closeNotice()
+                        }
+                    }
+                }
+
                 StackLayout {
                     id: pages
 
@@ -339,7 +475,7 @@ Window {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     currentIndex: browsing.shown ? 2 : browsing.searching ? 0 : browsing.section === "installed" ? 1
-                        : browsing.section === "help" ? 3 : 0
+                        : browsing.section === "help" ? 3 : browsing.section === "settings" ? 4 : 0
                     transform: [
                         Translate {
                             id: shift
@@ -418,11 +554,17 @@ Window {
                     }
 
                     DetailPage {
+                        id: detail
+
                         host: browsing
                         addon: browsing.shown
                     }
 
                     HelpPage {
+                        host: browsing
+                    }
+
+                    SettingsPage {
                         host: browsing
                     }
                 }

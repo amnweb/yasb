@@ -5,6 +5,7 @@ import re
 import threading
 import zipfile
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -13,30 +14,26 @@ from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication
 
 from core.addons import operations
+from core.addons import settings as addon_settings
 from core.utils.markdown import strip_images_and_html
 from core.utils.qml import qml_property
 from core.utils.shell_utils import shell_open
 from core.widget_files import manifest_problem
-from settings import DEFAULT_CONFIG_FILENAME, WEBSITE_DOCS_URL, YASB_ADDONS
+from settings import DEFAULT_CONFIG_FILENAME, WEBSITE_DOCS_URL, WEBSITE_URL, YASB_ADDONS
 
 _FAILED = (OSError, ValueError, KeyError, zipfile.BadZipFile)
-# yasb-addons writes the change log after this, under a Changes heading
-_CHANGES = "<!-- changes -->"
 
 
-def _readme(text: str, description: str) -> tuple[str, str]:
-    """The README's own text and its change log. The title, description and install command the page shows already
-    are left out, each only where the README has it as yasb-addons writes it; anything else stays."""
-    head, _, changes = text.replace("\r\n", "\n").partition(_CHANGES)
-    blocks = head.strip().split("\n\n")
+def _readme(text: str, description: str) -> str:
+    """The README without the title, description and install command the page already shows."""
+    blocks = text.replace("\r\n", "\n").strip().split("\n\n")
     if blocks and blocks[0].startswith("# ") and "\n" not in blocks[0]:
         blocks.pop(0)
     if blocks and blocks[0].strip() == description.strip():
         blocks.pop(0)
     if blocks and blocks[0].startswith("```") and "yasbc addons install" in blocks[0]:
         blocks.pop(0)
-    changes = changes.strip().removeprefix("## Changes")
-    return strip_images_and_html("\n\n".join(blocks)), strip_images_and_html(changes)
+    return strip_images_and_html("\n\n".join(blocks))
 
 
 def _folder(entry: dict[str, Any]) -> str:
@@ -56,8 +53,8 @@ def _entry_row(entry: dict[str, Any]) -> dict[str, Any]:
         "title": entry["title"],
         "description": entry["description"],
         "version": latest["version"],
+        "first": entry["versions"][0]["version"],
         "released": latest["released"],
-        "versions": sorted((version["version"] for version in operations.enabled_versions(entry)), reverse=True),
         "cover": f"{assets}/{entry['cover']}" if entry.get("cover") else "",
         "previews": [f"{assets}/{preview}" for preview in entry.get("previews", [])],
         "authorUrl": f"{operations.GITHUB}{entry['author']}",
@@ -105,9 +102,11 @@ class Addons(QObject):
     stateChanged = pyqtSignal()
     listsChanged = pyqtSignal()
     busyChanged = pyqtSignal()
+    settingsChanged = pyqtSignal()
+    popularChanged = pyqtSignal()
     # title, message
     messageRequested = pyqtSignal(str, str)
-    # id, the README's text and its change log, both "" when it can't be read
+    # id, the README's text and what's new, "" when it can't be read
     readmeLoaded = pyqtSignal(str, str, str)
     # A GitHub link's manifest, or only error
     linkChecked = pyqtSignal("QVariantMap")
@@ -122,6 +121,8 @@ class Addons(QObject):
         self._installed: list[dict[str, Any]] = []
         self._busy: list[str] = []
         self._config_busy = False
+        self._settings = addon_settings.load()
+        self._popular: dict[str, int] = {}
         self._writes: set[threading.Thread] = set()
         # Counts checkLink calls, as only the last one's answer is sent
         self._checks = 0
@@ -169,6 +170,11 @@ class Addons(QObject):
     def installed(self) -> list[dict[str, Any]]:
         return self._installed
 
+    # Each addon's installs of the last 30 days, by id
+    @qml_property("QVariantMap", notify=popularChanged)
+    def popular(self) -> dict[str, int]:
+        return self._popular
+
     # The ids of the addons being installed or updated
     @qml_property("QVariantList", notify=busyChanged)
     def busy(self) -> list[str]:
@@ -190,6 +196,42 @@ class Addons(QObject):
     @qml_property(str, constant=True)
     def docsUrl(self) -> str:
         return WEBSITE_DOCS_URL
+
+    @qml_property(str, constant=True)
+    def privacyUrl(self) -> str:
+        return f"{WEBSITE_URL}/privacy"
+
+    @qml_property(bool, notify=settingsChanged)
+    def countInstalls(self) -> bool:
+        return self._settings.count_installs
+
+    @qml_property(bool, notify=settingsChanged)
+    def checkUpdates(self) -> bool:
+        return self._settings.check_updates
+
+    @qml_property(bool, notify=settingsChanged)
+    def showNotice(self) -> bool:
+        return self._settings.count_installs and not self._settings.notice_seen
+
+    @pyqtSlot()
+    def closeNotice(self) -> None:
+        self._save_settings(replace(self._settings, notice_seen=True))
+
+    @pyqtSlot(bool)
+    def setCountInstalls(self, on: bool) -> None:
+        # Changing it counts as seeing the notice
+        self._save_settings(replace(self._settings, count_installs=on, notice_seen=True))
+
+    @pyqtSlot(bool)
+    def setCheckUpdates(self, on: bool) -> None:
+        self._save_settings(replace(self._settings, check_updates=on))
+
+    def _save_settings(self, settings: addon_settings.Settings) -> None:
+        if addon_settings.save(settings):
+            self._settings = settings
+        else:
+            logging.warning("Could not save %s", addon_settings.SETTINGS_FILE)
+        self.settingsChanged.emit()
 
     @pyqtSlot()
     def refresh(self) -> None:
@@ -216,6 +258,20 @@ class Addons(QObject):
             return partial(self._loaded, rows, installed, error)
 
         self._run(work, lambda error: self._loaded([], self._installed, error))
+
+        def popular() -> Callable[[], None]:
+            try:
+                found = operations.popularity()
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+                logging.info("Could not read how popular the addons are: %s", e)
+                found = {}
+            return partial(self._popular_loaded, found)
+
+        self._run(popular, lambda _error: None)
+
+    def _popular_loaded(self, popular: dict[str, int]) -> None:
+        self._popular = popular
+        self.popularChanged.emit()
 
     def _loaded(self, rows: list[dict[str, Any]], installed: list[dict[str, Any]], error: str) -> None:
         self._addons, self._installed = rows, installed
@@ -260,13 +316,13 @@ class Addons(QObject):
         if message:
             self.messageRequested.emit(failed or "Done", message[:1].upper() + message[1:])
 
-    @pyqtSlot(str, int)
-    def install(self, addon_id: str, version: int) -> None:
-        """Installs version, or the newest for 0."""
+    @pyqtSlot(str)
+    def install(self, addon_id: str) -> None:
+        """Installs the newest version."""
 
         def work() -> str:
             entry = operations.addons_index()[addon_id.casefold()]
-            chosen = operations.release(entry, version or None)
+            chosen = operations.release(entry)
             return _install(
                 entry["id"], entry["type"], partial(operations.install_release, entry, chosen), entry["title"]
             )
@@ -349,7 +405,15 @@ class Addons(QObject):
             except _FAILED as e:
                 logging.warning("Could not read the README of %s: %s", addon_id, e)
                 text = ""
-            return partial(self.readmeLoaded.emit, addon_id, *_readme(text, row["description"]))
+            changes = ""
+            # Only updates have notes
+            if row["version"] > row["first"]:
+                try:
+                    path = f"{_folder(row)}/{row['version']}/changes.txt"
+                    changes = operations.addons_file(path).decode("utf-8").strip()
+                except _FAILED as e:
+                    logging.warning("Could not read what changed in %s: %s", addon_id, e)
+            return partial(self.readmeLoaded.emit, addon_id, _readme(text, row["description"]), changes)
 
         self._run(work, lambda _error: self.readmeLoaded.emit(addon_id, "", ""))
 

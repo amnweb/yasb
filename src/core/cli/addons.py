@@ -2,16 +2,18 @@ import sys
 import textwrap
 import zipfile
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from core import widget_files
 from core.addons import operations
+from core.addons import settings as addon_settings
 from core.addons.operations import ADDONS_REPOSITORY
 from core.addons.settings_copy import settings_copy
 from core.widget_files import MANIFEST, builtin_manifests, manifest_problem
-from settings import DEFAULT_CONFIG_DIRECTORY, DEFAULT_CONFIG_FILENAME
+from settings import DEFAULT_CONFIG_DIRECTORY, DEFAULT_CONFIG_FILENAME, YASB_ADDONS
 
 
 def builtin_widgets() -> list[str]:
@@ -35,6 +37,17 @@ def _external_warning(repository: str, manifest: dict[str, Any]) -> str:
         Addons run code with your user rights: they can read, change and delete your files.
         Review the code yourself and install it only if you trust the author.{reset}
     """)
+
+
+def _statistics_notice() -> None:
+    """Says once that install statistics are sent."""
+    settings = addon_settings.load()
+    if settings.count_installs and not settings.notice_seen:
+        print(
+            "Install statistics: YASB sends anonymous statistics when you install or update an addon, so we can see "
+            "which addons people use. You can turn this off at any time in YASB Addons > Settings.\n"
+        )
+        addon_settings.save(replace(settings, notice_seen=True))
 
 
 def _row(addon_id: str, kind: str, folder: Path) -> tuple[str, str, str, str, str, str]:
@@ -105,19 +118,19 @@ class CLIAddonsHandler:
             print(f"Installed {widget} settings to {target / f'{widget}.qml'}")
         return 0
 
-    def search(self, text: str | None = None) -> int:
+    def search(self, text: str) -> int:
         """Lists YASB's widgets and the addons whose name, id, description, author or type has text."""
-        query = (text or "").casefold()
+        query = text.casefold()
 
         def matches(*fields: object) -> bool:
             return any(query in str(field).casefold() for field in fields)
 
         builtins = [
-            (entry["title"], entry["id"], "widget", str(entry["version"]), "YASB", entry["description"])
+            (entry["title"], entry["id"], "widget", str(entry["version"]), "YASB")
             for entry in builtin_manifests().values()
             if matches(entry["id"], entry["title"], entry["description"], "widget", "YASB")
         ]
-        addons: list[tuple[str, str, str, str, str, str]] = []
+        addons: list[tuple[str, str, str, str, str]] = []
         failed = None
         try:
             for entry in operations.addons_index().values():
@@ -126,21 +139,80 @@ class CLIAddonsHandler:
                 if not matches(entry["id"], entry["title"], entry["description"], entry["author"], entry["type"]):
                     continue
                 version = operations.release(entry)["version"]
-                addons.append(
-                    (entry["title"], entry["id"], entry["type"], str(version), ADDONS_REPOSITORY, entry["description"])
-                )
+                addons.append((entry["title"], entry["id"], entry["type"], str(version), ADDONS_REPOSITORY))
         except (OSError, ValueError) as e:
             failed = e
         rows = sorted(builtins, key=lambda row: row[0].casefold()) + sorted(addons, key=lambda row: row[0].casefold())
         if rows:
-            rows = [(*row[:-1], textwrap.shorten(row[-1], 60, placeholder="...")) for row in rows]
-            _print_table(("Name", "Id", "Type", "Version", "Source", "Description"), rows)
-            print(f"\n{len(rows)} found. Run 'yasbc addons install <id>' to install one.")
+            _print_table(("Name", "Id", "Type", "Version", "Source"), rows)
+            print(
+                f"\n{len(rows)} found. Run 'yasbc addons show <id>' for more about one, "
+                "or 'yasbc addons install <id>' to install it."
+            )
         elif failed is None:
-            print(f"No widgets or addons match '{text}'." if text else "No widgets or addons found.")
+            print(f"No widgets or addons match '{text}'.")
         if failed is not None:
             print(f"Could not search {ADDONS_REPOSITORY}: {failed}")
             return 1
+        return 0
+
+    def show(self, name: str, versions: bool = False) -> int:
+        """Prints a widget or addon, or only its versions."""
+        is_addon = "." in name
+        if is_addon:
+            try:
+                entry = operations.addons_index().get(name.casefold())
+            except (OSError, ValueError) as e:
+                print(f"Could not read {ADDONS_REPOSITORY}: {e}")
+                return 1
+            if entry is None:
+                print(f"{ADDONS_REPOSITORY} has no addon '{name}'. Run 'yasbc addons search <text>' to look for one.")
+                return 1
+            releases = sorted(operations.enabled_versions(entry), key=lambda version: version["version"], reverse=True)
+        else:
+            widget = _named(name, builtin_widgets())
+            if widget is None:
+                print(f"YASB has no widget '{name}'. Run 'yasbc addons search {name}' to look for an addon.")
+                return 1
+            entry = builtin_manifests()[widget]
+            releases = [entry]
+        bold, cyan, reset = ("\033[1m", "\033[96m", "\033[0m") if sys.stdout.isatty() else ("", "", "")
+        print(f"Found {cyan}{entry['title']} [{entry['id']}]{reset}")
+        if versions:
+            _print_table(("Version",), [(str(release["version"]),) for release in releases])
+            return 0
+        newest = releases[0] if releases else {}
+        copy = next(
+            (found for addon_id, _, found in operations.installed() if addon_id.casefold() == entry["id"].casefold()),
+            None,
+        )
+        login, _, folder = entry["id"].partition(".")
+        notes = ""
+        # Only updates have notes
+        if is_addon and newest and newest["version"] > entry["versions"][0]["version"]:
+            path = f"{entry['type']}s/{login}/{folder}/{newest['version']}/changes.txt"
+            try:
+                notes = operations.addons_file(path).decode("utf-8").strip()
+            except OSError, ValueError:
+                pass
+        details = [
+            ("Version", newest.get("version")),
+            ("Author", entry.get("author", "YASB")),
+            ("Type", entry.get("type", "widget")),
+            ("Description", entry["description"]),
+            ("Homepage", entry.get("homepage")),
+            ("Source Url", f"{YASB_ADDONS}/tree/main/{entry['type']}s/{login}/{folder}" if is_addon else None),
+            ("Released", newest.get("released")),
+            ("Installed", (operations.read_manifest(copy) or {}).get("version", "Yes") if copy else None),
+            ("Disabled", entry.get("disabled")),
+        ]
+        for label, value in details:
+            if value is not None:
+                print(f"{bold}{label}:{reset} {value}")
+        if notes:
+            print(f"{bold}Release Notes:{reset}\n{textwrap.indent(notes, '  ')}")
+        if url := newest.get("releaseNotesUrl"):
+            print(f"{bold}Release Notes Url:{reset} {url}")
         return 0
 
     def _install_addon(self, addon_id: str, version: int | None, force: bool) -> int:
@@ -154,6 +226,7 @@ class CLIAddonsHandler:
             return 1
         title = f"{entry['title']} v{release['version']}"
         unpack = partial(operations.install_release, entry, release)
+        _statistics_notice()
         return self._install_files(entry["id"], entry["type"], title, unpack, force)
 
     def _install_from_github(self, link: str, force: bool) -> int:
@@ -248,6 +321,8 @@ class CLIAddonsHandler:
             print(f"\n{len(found)} update{'s' if len(found) > 1 else ''} available.")
             print("Run 'yasbc addons update <id>' for one, or 'yasbc addons update --all' for all.")
         else:
+            if found:
+                _statistics_notice()
             for addon_id, kind, folder, data, version in found:
                 if kind == "config":
                     if not everything:

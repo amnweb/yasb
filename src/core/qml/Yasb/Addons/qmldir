@@ -11,5 +11,7 @@ Glyph 1.0 Glyph.qml
 HelpPage 1.0 HelpPage.qml
 ImageViewer 1.0 ImageViewer.qml
 InstalledPage 1.0 InstalledPage.qml
+LinkButton 1.0 LinkButton.qml
 PromoCard 1.0 PromoCard.qml
 RoundedImage 1.0 RoundedImage.qml
+SettingsPage 1.0 SettingsPage.qml

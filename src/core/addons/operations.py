@@ -8,9 +8,11 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import zipfile
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import datetime
 from functools import cache
 from pathlib import Path
@@ -20,8 +22,10 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from core import widget_files
+from core.addons import settings as addon_settings
 from core.addons.settings_copy import has_settings, refresh_copy
 from core.utils.process import is_process_running
+from core.utils.system import app_data_path
 from core.widget_files import MANIFEST, builtin_manifest, builtin_manifests, file_name, folder_manifest
 from settings import (
     BUILD_VERSION,
@@ -36,6 +40,10 @@ ADDONS_REPOSITORY = YASB_ADDONS.rstrip("/").rpartition("/")[2]
 DISABLED = f"disabled in {ADDONS_REPOSITORY}"
 ADDONS_RAW = YASB_ADDONS.rstrip("/").replace("https://github.com/", "https://raw.githubusercontent.com/", 1) + "/main"
 GITHUB = "https://github.com/"
+INSTALLS_URL = f"{YASB_ADDONS_MIRROR}/installs"
+SUMMARY_URL = f"{YASB_ADDONS_MIRROR}/summary.json"
+SUMMARY_FILE = "addons/summary.json"
+SUMMARY_EVERY = 12 * 60 * 60
 # Where index.json came from, GitHub or YASB's copy, which the Addons window shows the addons' images from
 index_source = ADDONS_RAW
 
@@ -92,6 +100,53 @@ def download(url: str) -> bytes:
         return response.read()
 
 
+def post(url: str, body: bytes) -> None:
+    headers = {"Content-Type": "application/json", "User-Agent": f"YASB-Addons/{BUILD_VERSION}"}
+    with urlopen(Request(url, body, headers, method="POST"), timeout=5):
+        pass
+
+
+def report_install(addon_id: str, version: int, kind: str) -> None:
+    if not addon_settings.load().count_installs:
+        return
+    body = json.dumps({"id": addon_id, "version": version, "kind": kind}).encode()
+
+    def send() -> None:
+        try:
+            post(INSTALLS_URL, body)
+        except OSError as e:
+            logging.info("Could not count the %s of %s: %s", kind, addon_id, e)
+
+    threading.Thread(target=send, name="AddonsInstallCount").start()
+
+
+def _popular(data: bytes) -> dict[str, int]:
+    return {addon_id: int(counts["last_30_days"]) for addon_id, counts in json.loads(data)["addons"].items()}
+
+
+def popularity() -> dict[str, int]:
+    """Each addon's installs of the last 30 days, by id."""
+    saved = app_data_path(SUMMARY_FILE)
+    try:
+        fresh = time.time() - saved.stat().st_mtime < SUMMARY_EVERY
+    except OSError:
+        fresh = False
+    if fresh:
+        return _popular(saved.read_bytes())
+    try:
+        data = download(SUMMARY_URL)
+        found = _popular(data)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        logging.info("Could not read %s (%s), using the copy kept of it", SUMMARY_URL, e)
+        return _popular(saved.read_bytes())
+    # Write then rename, so the file is never half written
+    staging = saved.with_name(f"{saved.name}.partial")
+    with suppress(OSError):
+        staging.write_bytes(data)
+        staging.replace(saved)
+    return found
+
+
 @cache
 def addons_index() -> dict[str, dict[str, Any]]:
     """The addons repository's addons by id in lower case, raises ValueError while its maintainers have disabled every
@@ -144,14 +199,23 @@ def release(entry: dict[str, Any], number: int | None = None) -> dict[str, Any]:
 
 
 def install_release(entry: dict[str, Any], chosen: dict[str, Any], folder: Path) -> None:
-    """Downloads the version's ZIP file, checks it against index.json and unpacks it as the folder."""
+    """Downloads the version's ZIP file, checks it against index.json, unpacks it and counts the install."""
     login, _, name = entry["id"].partition(".")
     data = addons_file(f"{entry['type']}s/{login}/{name}/{chosen['version']}/{name}.zip")
     if hashlib.sha256(data).hexdigest() != chosen["sha256"]:
         raise ValueError(f"the download of v{chosen['version']} does not match its sha256 in index.json")
+    # The id installed before, to tell an update from an install
+    was = (
+        _config_id(Path(DEFAULT_CONFIG_DIRECTORY))
+        if entry["type"] == "config"
+        else (read_manifest(folder) or {}).get("id")
+    )
     shutil.rmtree(folder, ignore_errors=True)
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         archive.extractall(folder)
+    report_install(
+        entry["id"], chosen["version"], "update" if str(was).casefold() == entry["id"].casefold() else "install"
+    )
 
 
 def repository_manifest(repository: str) -> dict[str, Any]:

@@ -3,9 +3,12 @@ import io
 import json
 import os
 import re
+import sys
+import threading
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 from urllib.error import URLError
 
 import pytest
@@ -16,13 +19,14 @@ from PyQt6.QtQml import QQmlComponent, QQmlEngine, QQmlError
 
 from core import widget_files
 from core.addons import operations
+from core.addons import settings as addon_settings
 from core.addons.operations import ADDONS_RAW
 from core.addons.settings_copy import settings_copy
 from core.bar.revisions import Revisions
 from core.cli.addons import CLIAddonsHandler, builtin_widgets
 from core.qml_types import register_qml_types
 from core.theme_files import config_qml_file, load_theme
-from settings import QML_IMPORT_PATH, YASB_ADDONS_MIRROR
+from settings import QML_IMPORT_PATH, YASB_ADDONS, YASB_ADDONS_MIRROR
 
 WIDGET = """pragma ComponentBehavior: Bound
 
@@ -78,8 +82,37 @@ def user_widgets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
+@pytest.fixture(autouse=True)
+def notice_seen(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path_factory.mktemp("local")))
+    assert addon_settings.save(addon_settings.Settings(notice_seen=True))
+
+
 @pytest.fixture
-def repository(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, bytes]]:
+def counted(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
+    sent: list[tuple[str, dict[str, Any]]] = []
+
+    def post(url: str, body: bytes) -> None:
+        sent.append((url, json.loads(body)))
+
+    monkeypatch.setattr(operations, "post", post)
+    return sent
+
+
+def _counted(counted: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    for thread in threading.enumerate():
+        if thread.name == "AddonsInstallCount":
+            thread.join()
+    assert all(url == operations.INSTALLS_URL for url, _ in counted)
+    found = [body for _, body in counted]
+    counted.clear()
+    return found
+
+
+@pytest.fixture
+def repository(
+    monkeypatch: pytest.MonkeyPatch, counted: list[tuple[str, dict[str, Any]]]
+) -> Iterator[dict[str, bytes]]:
     """The addons repository's files by URL."""
     files: dict[str, bytes] = {}
     monkeypatch.setattr(operations, "download", files.__getitem__)
@@ -99,7 +132,9 @@ def _publish(repository: dict[str, bytes], addon_id: str, kind: str, *versions: 
             archive.writestr("manifest.json", json.dumps({"id": addon_id, "version": version}))
         data = buffer.getvalue()
         repository[f"{ADDONS_RAW}/{kind}s/{login}/{name}/{version}/{name}.zip"] = data
-        entries.append({"version": version, "sha256": hashlib.sha256(data).hexdigest()})
+        entries.append(
+            {"version": version, "released": f"2026-01-{version:02d}", "sha256": hashlib.sha256(data).hexdigest()}
+        )
     entry = {"id": addon_id, "type": kind, "author": login, "title": name, "description": f"A {kind}"}
     index = {"addons": [{**entry, "versions": entries}]}
     repository[f"{ADDONS_RAW}/index.json"] = json.dumps(index).encode()
@@ -333,6 +368,65 @@ def test_install_takes_the_newest_version_and_update_lists_before_it_changes_any
     assert note.read_text(encoding="utf-8") == "// v4\n"
 
 
+def test_an_install_counts_as_one_and_replacing_it_as_an_update(
+    user_widgets: Path, repository: dict[str, bytes], counted: list[tuple[str, dict[str, Any]]]
+):
+    _publish(repository, "someone.note", "widget", 1, 2)
+    handler = CLIAddonsHandler()
+    assert handler.install("someone.note", version=1) == 0
+    assert _counted(counted) == [{"id": "someone.note", "version": 1, "kind": "install"}]
+    assert handler.update("someone.note") == 0
+    assert _counted(counted) == [{"id": "someone.note", "version": 2, "kind": "update"}]
+    assert handler.install("someone.note", version=1, force=True) == 0
+    assert _counted(counted) == [{"id": "someone.note", "version": 1, "kind": "update"}]
+    repository[f"{ADDONS_RAW}/widgets/someone/note/2/note.zip"] = b"changed"
+    assert handler.update("someone.note") == 1
+    assert _counted(counted) == []
+
+
+def test_nothing_is_counted_once_install_counts_are_off(
+    user_widgets: Path,
+    repository: dict[str, bytes],
+    counted: list[tuple[str, dict[str, Any]]],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "data"))
+    assert addon_settings.save(addon_settings.Settings(count_installs=False))
+    _publish(repository, "someone.note", "widget", 1)
+    assert CLIAddonsHandler().install("someone.note") == 0
+    assert _counted(counted) == []
+
+
+def test_the_statistics_notice_is_printed_once_before_the_first_install(
+    user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
+):
+    assert addon_settings.save(addon_settings.Settings())
+    _publish(repository, "someone.note", "widget", 1, 2)
+    assert CLIAddonsHandler().install("someone.note", version=1) == 0
+    assert capsys.readouterr().out.startswith("Install statistics: YASB sends anonymous statistics")
+    assert addon_settings.load().notice_seen
+    assert CLIAddonsHandler().update("someone.note") == 0
+    assert "Install statistics" not in capsys.readouterr().out
+
+
+def test_a_config_counts_as_an_update_once_it_is_the_config(
+    tmp_path: Path,
+    repository: dict[str, bytes],
+    counted: list[tuple[str, dict[str, Any]]],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(operations, "DEFAULT_CONFIG_DIRECTORY", str(tmp_path / "yasb"))
+    monkeypatch.setattr(operations, "is_process_running", set[str]().__contains__)
+    monkeypatch.setattr("builtins.input", "y{:.0}".format)
+    _publish(repository, "someone.frame", "config", 1, 2)
+    handler = CLIAddonsHandler()
+    assert handler.install("someone.frame", version=1) == 0
+    assert _counted(counted) == [{"id": "someone.frame", "version": 1, "kind": "install"}]
+    assert handler.update("someone.frame") == 0
+    assert _counted(counted) == [{"id": "someone.frame", "version": 2, "kind": "update"}]
+
+
 def test_update_skips_a_copy_of_an_addon(
     user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
 ):
@@ -454,11 +548,86 @@ def test_search_lists_yasbs_widgets_and_the_addons(repository: dict[str, bytes],
         "widget",
         "2",
         operations.ADDONS_REPOSITORY,
-        "A",
-        "widget",
     ]
     assert handler.search("time and date") == 0
-    assert capsys.readouterr().out.splitlines()[2].split()[:5] == ["Clock", "Clock", "widget", "1", "YASB"]
+    assert capsys.readouterr().out.splitlines()[2].split() == ["Clock", "Clock", "widget", "1", "YASB"]
+
+
+def test_show_prints_an_addon_its_newest_release_notes_and_the_versions_you_can_install(
+    user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
+):
+    _publish(repository, "someone.note", "widget", 1, 2)
+    repository[f"{ADDONS_RAW}/widgets/someone/note/2/changes.txt"] = b"Keeps notes.\n\nFaster.\n"
+    index = json.loads(repository[f"{ADDONS_RAW}/index.json"])
+    index["addons"][0]["homepage"] = "https://example.com/note"
+    index["addons"][0]["versions"][1]["releaseNotesUrl"] = "https://example.com/note/v2"
+    repository[f"{ADDONS_RAW}/index.json"] = json.dumps(index).encode()
+    handler = CLIAddonsHandler()
+    assert handler.show("Someone.Note") == 0
+    assert capsys.readouterr().out == (
+        "Found note [someone.note]\n"
+        "Version: 2\n"
+        "Author: someone\n"
+        "Type: widget\n"
+        "Description: A widget\n"
+        "Homepage: https://example.com/note\n"
+        f"Source Url: {YASB_ADDONS}/tree/main/widgets/someone/note\n"
+        "Released: 2026-01-02\n"
+        "Release Notes:\n"
+        "  Keeps notes.\n"
+        "\n"
+        "  Faster.\n"
+        "Release Notes Url: https://example.com/note/v2\n"
+    )
+    assert handler.show("someone.note", versions=True) == 0
+    assert capsys.readouterr().out == "Found note [someone.note]\nVersion\n-------\n2\n1\n"
+    assert handler.install("someone.note", version=1) == 0
+    capsys.readouterr()
+    assert handler.show("someone.note") == 0
+    assert capsys.readouterr().out.endswith(
+        "Installed: 1\nRelease Notes:\n  Keeps notes.\n\n  Faster.\nRelease Notes Url: https://example.com/note/v2\n"
+    )
+    _disable(repository, "Loses notes", version=2)
+    assert handler.show("someone.note", versions=True) == 0
+    assert capsys.readouterr().out == "Found note [someone.note]\nVersion\n-------\n1\n"
+    _disable(repository, "Gone")
+    assert handler.show("someone.note") == 0
+    out = capsys.readouterr().out
+    assert out.endswith("Installed: 1\nDisabled: Gone\n")
+    assert "Version" not in out
+
+
+def test_show_prints_yasbs_widget_and_says_when_nothing_has_that_name(
+    user_widgets: Path,
+    repository: dict[str, bytes],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+):
+    clock = widget_files.builtin_manifests()["Clock"]
+    handler = CLIAddonsHandler()
+    assert handler.show("clock") == 0
+    assert capsys.readouterr().out == (
+        f"Found Clock [Clock]\nVersion: {clock['version']}\nAuthor: YASB\nType: widget\n"
+        f"Description: {clock['description']}\nReleased: {clock['released']}\n"
+    )
+    assert handler.show("clock", versions=True) == 0
+    assert capsys.readouterr().out == f"Found Clock [Clock]\nVersion\n-------\n{clock['version']}\n"
+    assert handler.install("clock") == 0
+    capsys.readouterr()
+    assert handler.show("Clock") == 0
+    assert capsys.readouterr().out.endswith(f"Installed: {clock['version']}\n")
+    assert handler.show("nope") == 1
+    assert (
+        capsys.readouterr().out == "YASB has no widget 'nope'. Run 'yasbc addons search nope' to look for an addon.\n"
+    )
+    _publish(repository, "someone.note", "widget", 1)
+    assert handler.show("someone.nope") == 1
+    assert capsys.readouterr().out == (
+        f"{operations.ADDONS_REPOSITORY} has no addon 'someone.nope'. Run 'yasbc addons search <text>' to look for one.\n"
+    )
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    assert handler.show("clock") == 0
+    assert capsys.readouterr().out.startswith("Found \033[96mClock [Clock]\033[0m\n\033[1mVersion:\033[0m ")
 
 
 def test_a_theme_gets_its_own_folder_and_a_download_that_does_not_match_changes_nothing(

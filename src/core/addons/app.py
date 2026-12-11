@@ -21,7 +21,7 @@ from settings import APP_ICON, QML_IMPORT_PATH
 
 
 def main() -> int:
-    init_logger(path=str(app_data_path("addons.log")), app="YASB Addons")
+    init_logger(path=str(app_data_path("addons/addons.log")), app="YASB Addons")
     set_defaults()
     app = QGuiApplication([*sys.argv, "-style", "FluentWinUI3"])
     app.setApplicationName("YASB Addons")
@@ -36,7 +36,8 @@ def main() -> int:
     component = QQmlComponent(
         engine, QUrl.fromLocalFile(os.path.join(QML_IMPORT_PATH, "Yasb", "Addons", "AddonsWindow.qml"))
     )
-    window = component.createWithInitialProperties({"addons": addons})
+    section = "installed" if "--installed" in sys.argv else "all"
+    window = component.createWithInitialProperties({"addons": addons, "startSection": section})
     if not isinstance(window, QWindow):
         logging.error("Could not open the Addons window: %s", [error.toString() for error in component.errors()])
         return 1

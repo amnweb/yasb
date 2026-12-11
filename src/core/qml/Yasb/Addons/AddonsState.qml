@@ -30,7 +30,7 @@ QtObject {
     // Fast at first, then slowing to a stop
     readonly property list<real> decelerate: [0, 0, 0, 1, 1, 1]
 
-    signal actRequested(var addon, int version)
+    signal actRequested(var addon)
     signal linkRequested
 
     function installedRow(id: string): var {

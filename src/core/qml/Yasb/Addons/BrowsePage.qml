@@ -18,7 +18,13 @@ Item {
             ? [addon.title, addon.id, addon.description, addon.author, addon.type]
                 .some(field => field.toLowerCase().includes(words))
             : host.section === "all" || addon.type === host.section)
-        return !home && sort.currentIndex === 1 ? found.sort((a, b) => a.title.localeCompare(b.title)) : found
+        if (home || sort.currentIndex === 0)
+            return found
+        // Most installs first, then newest
+        const popular = host.addons.popular
+        return sort.currentIndex === 1
+            ? found.sort((a, b) => (popular[b.id] ?? 0) - (popular[a.id] ?? 0) || b.released.localeCompare(a.released))
+            : found.sort((a, b) => a.title.localeCompare(b.title))
     }
 
     readonly property bool home: host.section === "all" && !host.searching
@@ -86,7 +92,7 @@ Item {
                 id: sort
 
                 Layout.alignment: Qt.AlignVCenter
-                model: [qsTr("Newest"), qsTr("Name")]
+                model: [qsTr("Newest"), qsTr("Popular"), qsTr("Name")]
             }
         }
 

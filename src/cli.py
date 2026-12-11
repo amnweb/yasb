@@ -126,9 +126,13 @@ YASBC = Command(
                 Command(
                     "search",
                     "Search YASB's widgets and the addons repository",
-                    arguments=(
-                        Argument("text", "Look for this in the name, id, description, author or type", optional=True),
-                    ),
+                    arguments=(Argument("text", "Look for this in the name, id, description, author or type"),),
+                ),
+                Command(
+                    "show",
+                    "Show everything about one of YASB's widgets or an addon",
+                    arguments=(Argument("id", "The addon, such as amnweb.clock, or YASB's widget, such as clock"),),
+                    options=(Option(("--versions",), "Show only the versions you can install"),),
                 ),
                 Command(
                     "install",
@@ -292,6 +296,8 @@ class CLIHandler:
             addons = CLIAddonsHandler()
             if args.addons_command == "search":
                 sys.exit(addons.search(args.text))
+            if args.addons_command == "show":
+                sys.exit(addons.show(args.id, versions=args.versions))
             if args.addons_command == "install":
                 sys.exit(addons.install(args.id, version=args.version, full=args.full, force=args.force))
             if args.addons_command == "update":

@@ -15,17 +15,14 @@ Item {
     readonly property bool ready: !!addon
     readonly property var row: ready ? host.installedRow(addon.id) : null
     readonly property bool busy: ready && host.addons.busy.includes(addon.id)
-    // The installed version, or 0
-    readonly property int installed: row !== null ? row.version : 0
-    readonly property int latest: ready ? addon.version : 0
-    // The installed version when the addon has it, or the latest
-    readonly property int preset: ready && addon.versions.includes(installed) ? installed : latest
-    // The version the menu picked, which the button installs
-    property int chosen: preset
+    // install, update or installed
+    readonly property string offer: ready ? host.action(addon) : "install"
     readonly property list<string> gallery: ready ? (addon.cover ? [addon.cover] : []).concat(addon.previews) : []
     property string about
     property string changes
     property bool readmeLoading: false
+    readonly property real scrolled: flick.contentY
+    readonly property real headerBottom: layout.y + header.y + header.height
 
     readonly property string usage: {
         if (!ready)
@@ -35,14 +32,7 @@ Item {
         return qsTr("Set a bar's %1 to %2 in %3").arg(addon.type).arg(addon.id).arg(host.addons.configFile)
     }
 
-    // A pick replaces the binding, so another addon or an install goes back to the preset
-    function pickPreset() {
-        chosen = Qt.binding(() => page.preset)
-    }
-
-    onInstalledChanged: pickPreset()
     onAddonChanged: {
-        pickPreset()
         about = ""
         changes = ""
         if (addon) {
@@ -61,33 +51,6 @@ Item {
             page.about = about
             page.changes = changes
             page.readmeLoading = false
-        }
-    }
-
-    // A link that opens the browser
-    component LinkButton: Button {
-        id: link
-
-        flat: true
-        leftPadding: 8
-        rightPadding: 8
-        palette.buttonText: system.accent
-
-        contentItem: RowLayout {
-            spacing: 6
-
-            Label {
-                Layout.alignment: Qt.AlignVCenter
-                text: link.text
-                color: system.accent
-            }
-
-            Glyph {
-                Layout.alignment: Qt.AlignVCenter
-                text: "\uE8A7"
-                font.pixelSize: 12
-                color: system.accent
-            }
         }
     }
 
@@ -125,10 +88,6 @@ Item {
         }
     }
 
-    SystemPalette {
-        id: system
-    }
-
     ImageViewer {
         id: viewer
 
@@ -139,7 +98,7 @@ Item {
         id: flick
 
         anchors.fill: parent
-        contentHeight: layout.implicitHeight + 40
+        contentHeight: layout.implicitHeight + 72
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
@@ -147,20 +106,23 @@ Item {
         ColumnLayout {
             id: layout
 
-            x: 24
-            y: 16
-            width: flick.width - 48
+            x: 40
+            y: 48
+            width: flick.width - 80
             spacing: 12
             visible: page.ready
 
             RowLayout {
+                id: header
+
                 Layout.fillWidth: true
+                Layout.bottomMargin: 28
                 spacing: 24
 
                 RoundedImage {
                     Layout.alignment: Qt.AlignTop
-                    Layout.preferredWidth: 200
-                    Layout.preferredHeight: 200
+                    Layout.preferredWidth: info.implicitHeight
+                    Layout.preferredHeight: info.implicitHeight
                     radius: 8
                     source: page.ready ? page.addon.cover : ""
                     fill: page.host.subtleFill
@@ -170,6 +132,8 @@ Item {
                 }
 
                 ColumnLayout {
+                    id: info
+
                     Layout.alignment: Qt.AlignTop
                     Layout.fillWidth: true
                     spacing: 0
@@ -217,33 +181,15 @@ Item {
                         spacing: 8
 
                         Button {
-                            readonly property bool current: page.installed > 0 && page.chosen === page.installed
-
                             Layout.preferredWidth: Math.max(136, implicitWidth)
                             text: page.busy ? qsTr("Working...")
-                                : current ? qsTr("Installed")
-                                : page.installed > 0 && page.chosen > page.installed ? qsTr("Update")
+                                : page.offer === "installed" ? qsTr("Installed")
+                                : page.offer === "update" ? qsTr("Update")
                                 : qsTr("Install")
-                            highlighted: !current
-                            enabled: page.ready && !page.busy && !current && page.host.canStart(page.addon.type)
-                            // 0 is the latest, which updates an installed addon the usual way
-                            onClicked: page.host.actRequested(page.addon, page.chosen === page.latest ? 0 : page.chosen)
-                        }
-
-                        // Only picks the version the button installs
-                        ComboBox {
-                            id: versions
-
-                            visible: page.ready && page.addon.versions.length > 1
-                            enabled: !page.busy
-                            implicitContentWidthPolicy: ComboBox.WidestText
-                            model: page.ready ? page.addon.versions.map(version => qsTr("v%1").arg(version)) : []
-                            currentIndex: page.ready ? page.addon.versions.indexOf(page.chosen) : -1
-                            onActivated: index => {
-                                page.chosen = page.addon.versions[index]
-                                // A pick sets currentIndex itself, which drops the binding
-                                currentIndex = Qt.binding(() => page.ready ? page.addon.versions.indexOf(page.chosen) : -1)
-                            }
+                            highlighted: page.offer !== "installed"
+                            enabled: page.ready && !page.busy && page.offer !== "installed"
+                                && page.host.canStart(page.addon.type)
+                            onClicked: page.host.actRequested(page.addon)
                         }
 
                         Button {
@@ -334,11 +280,13 @@ Item {
 
             Card {
                 visible: page.changes !== ""
-                heading: qsTr("Changes")
+                heading: qsTr("What's new in this version")
 
-                MarkdownView {
+                Label {
                     Layout.fillWidth: true
-                    markdown: page.changes
+                    text: page.changes
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
                 }
             }
         }

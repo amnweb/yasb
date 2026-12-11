@@ -8,6 +8,7 @@ from functools import cache, partial
 from PyQt6.QtCore import QCoreApplication, QObject, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QPainter
 
+from core.app.addon_updates import ADDONS_TOAST_ACTION
 from core.app.controller import exit_application, reload_application
 from core.app.update.installer import show_update
 from core.app.update.service import (
@@ -117,6 +118,13 @@ def _app_icon(badge: bool = False) -> int:
     return int(icon) if icon is not None else 0
 
 
+def _open_installed_addons() -> None:
+    if os.path.exists(ADDONS_EXE_PATH):
+        shell_open(ADDONS_EXE_PATH, parameters="--installed")
+    else:
+        logging.warning("YASB Addons is not at %s", ADDONS_EXE_PATH)
+
+
 class SystemTrayManager(QObject):
     """YASB's icon in the notification area, with a native menu, made directly with Shell_NotifyIcon."""
 
@@ -151,6 +159,7 @@ class SystemTrayManager(QObject):
         # Click's COM call returns before the dialog opens
         self._toast_clicked.connect(self._open_update_from_toast, Qt.ConnectionType.QueuedConnection)
         on_toast(UPDATE_TOAST_ACTION, self._toast_clicked.emit)
+        on_toast(ADDONS_TOAST_ACTION, _open_installed_addons)
         register_activator()
         app = QCoreApplication.instance()
         if app is not None:

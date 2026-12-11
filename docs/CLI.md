@@ -380,6 +380,7 @@ Usage: yasbc addons [OPTIONS] [COMMAND]
 
 Commands:
   search   Search YASB's widgets and the addons repository
+  show     Show everything about one of YASB's widgets or an addon
   install  Install an addon, or YASB's own widget to change its settings
   update   List updates for your copies of YASB's widgets and your addons, or update them
   list     List your addons and copies of YASB's widgets
@@ -394,13 +395,28 @@ Options:
 ```text
 Search YASB's widgets and the addons repository
 
-Usage: yasbc addons search [OPTIONS] [TEXT]
+Usage: yasbc addons search [OPTIONS] <TEXT>
 
 Arguments:
-  [TEXT]  Look for this in the name, id, description, author or type
+  <TEXT>  Look for this in the name, id, description, author or type
 
 Options:
   -h, --help  Print help
+```
+
+## yasbc addons show
+
+```text
+Show everything about one of YASB's widgets or an addon
+
+Usage: yasbc addons show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  The addon, such as amnweb.clock, or YASB's widget, such as clock
+
+Options:
+      --versions  Show only the versions you can install
+  -h, --help      Print help
 ```
 
 ## yasbc addons install
