@@ -181,34 +181,56 @@ Item {
                 }
             }
 
-            populate: Transition {
-                id: arrival
+            delegate: Item {
+                id: cell
 
-                enabled: page.arriving
+                required property var modelData
+                required property int index
+                property real rise
+                // Just created; cleared on the next event loop pass
+                property bool born: true
 
+                width: grid.cellWidth
+                height: grid.cellHeight
+                Component.onCompleted: {
+                    if (page.arriving)
+                        arrive()
+                    Qt.callLater(() => cell.born = false)
+                }
+
+                function arrive() {
+                    opacity = 0
+                    rise = 16
+                    arrival.restart()
+                }
+
+                Connections {
+                    target: page
+
+                    function onArrivingChanged() {
+                        if (page.arriving && cell.born)
+                            cell.arrive()
+                    }
+                }
+
+                // Staggered by index
                 SequentialAnimation {
-                    PropertyAction {
-                        property: "opacity"
-                        value: 0
-                    }
-
-                    PropertyAction {
-                        property: "rise"
-                        value: 16
-                    }
+                    id: arrival
 
                     PauseAnimation {
-                        duration: 80 + Math.min(arrival.ViewTransition.index, 11) * 30
+                        duration: 80 + Math.min(cell.index, 11) * 30
                     }
 
                     ParallelAnimation {
                         NumberAnimation {
+                            target: cell
                             property: "opacity"
                             to: 1
                             duration: 250
                         }
 
                         NumberAnimation {
+                            target: cell
                             property: "rise"
                             to: 0
                             duration: 250
@@ -217,16 +239,6 @@ Item {
                         }
                     }
                 }
-            }
-
-            delegate: Item {
-                id: cell
-
-                required property var modelData
-                property real rise
-
-                width: grid.cellWidth
-                height: grid.cellHeight
 
                 AddonCard {
                     anchors.fill: parent
