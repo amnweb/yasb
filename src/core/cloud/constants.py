@@ -30,6 +30,7 @@ EXPIRED_CODE_APP = "This sign-in request expired. Start again when you are ready
 EXPIRED_CODE_CLI = "That code expired. Run `yasbc cloud auth` again when you are ready."
 BUSY_MESSAGE = "Something else is still running. Wait for it to finish and try again."
 EMPTY_BACKUPS = "No cloud backup snapshots found."
+NO_BACKUP_MATCHES = "No backup matches."
 BACKUPS_UNAVAILABLE = "Your backups are not available on this plan."
 
 UNLIMITED = -1

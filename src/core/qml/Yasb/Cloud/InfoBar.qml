@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// A message inside a card, informational or warning
 Rectangle {
     id: bar
 
@@ -12,10 +11,12 @@ Rectangle {
 
     readonly property bool dark: Application.styleHints.colorScheme === Qt.Dark
     readonly property bool warning: severity === "warning"
+    readonly property bool critical: severity === "critical"
 
     implicitHeight: content.implicitHeight + 24
     radius: 4
-    color: warning ? (dark ? "#433519" : "#fff4ce") : (dark ? Qt.alpha("#ffffff", 0.03) : Qt.alpha("#f6f6f6", 0.5))
+    color: critical ? (dark ? "#442726" : "#fde7e9") : warning ? (dark ? "#433519" : "#fff4ce")
+        : (dark ? Qt.alpha("#ffffff", 0.03) : Qt.alpha("#f6f6f6", 0.5))
     border.color: Qt.alpha("#000000", dark ? 0.1 : 0.06)
 
     SystemPalette {
@@ -38,29 +39,45 @@ Rectangle {
             Layout.preferredWidth: 16
             Layout.preferredHeight: 16
             radius: 8
-            color: bar.warning ? (bar.dark ? "#fce100" : "#9d5d00") : system.accent
+            color: bar.critical ? (bar.dark ? "#ff99a4" : "#c42b1c") : bar.warning ? (bar.dark ? "#fce100" : "#9d5d00")
+                : system.accent
 
             Label {
                 anchors.centerIn: parent
-                text: bar.warning ? "!" : "i"
+                text: bar.critical ? "\uF13D" : bar.warning ? "!" : "i"
                 color: bar.dark ? "#000000" : "#ffffff"
-                font.pixelSize: 11
+                font.family: bar.critical ? "Segoe Fluent Icons" : titleLabel.font.family
+                font.pixelSize: bar.critical ? 16 : 11
                 font.weight: Font.Bold
             }
         }
 
-        Label {
-            id: messageLabel
+        Flow {
+            id: titleAndMessage
 
             Layout.fillWidth: true
-            text: `<b>${bar.title}</b>&nbsp;&nbsp;${bar.message}`
-            textFormat: Text.StyledText
-            wrapMode: Text.Wrap
 
-            FontMetrics {
-                id: lineMetrics
+            Label {
+                id: titleLabel
 
-                font: messageLabel.font
+                width: Math.min(implicitWidth, titleAndMessage.width)
+                rightPadding: 12
+                text: bar.title
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+
+                FontMetrics {
+                    id: lineMetrics
+
+                    font: titleLabel.font
+                }
+            }
+
+            Label {
+                width: Math.min(implicitWidth, titleAndMessage.width)
+                visible: text !== ""
+                text: bar.message
+                wrapMode: Text.Wrap
             }
         }
     }

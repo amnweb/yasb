@@ -19,13 +19,14 @@ from core.cloud.constants import (
     EMPTY_BACKUPS,
     MAX_EXCLUDE_RULES,
     MIN_SPINNER_MS,
+    NO_BACKUP_MATCHES,
     NOTE_MAX_LENGTH,
     PRIVACY_URL,
     TERMS_URL,
 )
 from core.cloud.errors import SnapshotError
 from core.cloud.logs import set_level
-from core.cloud.models import Access, Account, Snapshot, format_size, parse_timestamp
+from core.cloud.models import Access, Account, Snapshot, Subscription, format_size, parse_timestamp
 from core.cloud.operations import Operations
 from core.cloud.schedule import create as create_task
 from core.cloud.schedule import remove as remove_task
@@ -44,7 +45,7 @@ from settings import APP_ICON, DEFAULT_CONFIG_DIRECTORY, WEBSITE_DOCS_URL
 logger = logging.getLogger(__name__)
 
 STORAGE_WARN_RATIO = 0.8
-"""Fraction of the storage limit that turns the footer amber."""
+"""Fraction of the storage limit that shows the storage warning."""
 
 
 def _reason(access: Access) -> str:
@@ -71,29 +72,50 @@ def _read_deadline(access: Access) -> str:
     return f"Backups deleted {moment.astimezone():%d %b}" if moment else ""
 
 
-def _footer_state(account: Account) -> str:
+def _storage_nearly_full(account: Account) -> bool:
     limits, usage = account.limits, account.usage
+    return limits.max_storage_bytes > 0 and usage.bytes >= limits.max_storage_bytes * STORAGE_WARN_RATIO
+
+
+def _account_state(account: Account) -> str:
     if not account.access.can_write:
         return "critical"
-    if limits.max_storage_bytes > 0 and usage.bytes >= limits.max_storage_bytes * STORAGE_WARN_RATIO:
+    if _storage_nearly_full(account):
         return "caution"
     if account.subscription is not None and not account.subscription.is_active:
         return "caution"
     return "normal"
 
 
-def _footer_details(account: Account) -> str:
+def _period_text(subscription: Subscription | None) -> str:
+    period_end = parse_timestamp(subscription.current_period_end) if subscription else None
+    if subscription is None or period_end is None:
+        return ""
+    cancelled = subscription.cancel_at_period_end or subscription.status == "cancelled"
+    return f"{'Ends' if cancelled else 'Active until'} {period_end.astimezone():%d %b %Y}"
+
+
+def _plan_text(account: Account) -> str:
     subscription = account.subscription
+    if reason := _reason(account.access):
+        parts = [reason, _read_deadline(account.access)]
+    else:
+        parts = [subscription.plan_id.title() if subscription else "No subscription", _period_text(subscription)]
+    return " · ".join(part for part in parts if part)
+
+
+def _storage_text(account: Account) -> str:
     limits, usage = account.limits, account.usage
-    reason = _reason(account.access)
-    if not reason:
-        reason = subscription.plan_id.title() if subscription else "No subscription"
-    parts = [reason]
-    if deadline := _read_deadline(account.access):
-        parts.append(deadline)
-    if account.access.can_write and limits.max_storage_bytes > 0:
-        parts.append(f"{format_size(usage.bytes)} of {format_size(limits.max_storage_bytes)}")
-    return " · ".join(parts)
+    if limits.max_storage_bytes <= 0:
+        return ""
+    return f"{format_size(usage.bytes)} of {format_size(limits.max_storage_bytes)}"
+
+
+def _backups_text(account: Account) -> str:
+    count, limit = account.usage.snapshots, account.limits.max_snapshots
+    if limit > 0:
+        return f"{count} of {limit} backups"
+    return "1 backup" if count == 1 else f"{count} backups"
 
 
 class Cloud(QObject):
@@ -121,6 +143,7 @@ class Cloud(QObject):
         self._empty_message = ""
         self._total = 0
         self._loading_more = False
+        self._search = ""
         self._info = ("", "", "")
         self._settings = load_settings()
         self._spinner_since: float | None = None
@@ -181,14 +204,37 @@ class Cloud(QObject):
     def accountEmail(self) -> str:
         return self._account.email if self._account else ""
 
-    @qml_property(str, notify=accountChanged)
-    def accountDetails(self) -> str:
-        return _footer_details(self._account) if self._account else ""
-
     # normal, caution or critical
     @qml_property(str, notify=accountChanged)
     def accountState(self) -> str:
-        return _footer_state(self._account) if self._account else "normal"
+        return _account_state(self._account) if self._account else "normal"
+
+    @qml_property(str, notify=accountChanged)
+    def accountPlan(self) -> str:
+        return _plan_text(self._account) if self._account else ""
+
+    @qml_property(str, notify=accountChanged)
+    def accountProblem(self) -> str:
+        if not self._account:
+            return ""
+        if _reason(self._account.access):
+            return _plan_text(self._account)
+        if _storage_nearly_full(self._account):
+            return f"Storage almost full · {_storage_text(self._account)}"
+        return ""
+
+    @qml_property(str, notify=accountChanged)
+    def usageText(self) -> str:
+        if self._account is None:
+            return ""
+        return " · ".join(part for part in (_storage_text(self._account), _backups_text(self._account)) if part)
+
+    # 0 to 1, or -1 without a limit
+    @qml_property(float, notify=accountChanged)
+    def storageUsed(self) -> float:
+        if self._account is None or self._account.limits.max_storage_bytes <= 0:
+            return -1
+        return min(1.0, self._account.usage.bytes / self._account.limits.max_storage_bytes)
 
     @qml_property(bool, notify=accountChanged)
     def canWrite(self) -> bool:
@@ -282,6 +328,7 @@ class Cloud(QObject):
     def _show_connect(self) -> None:
         self._sign_in.cancel()
         self._set_sign_in("idle")
+        self._search = ""
         self._set_list([], 0, "")
         self._set_page("connect")
 
@@ -382,17 +429,21 @@ class Cloud(QObject):
         if self._account is not None and not self._account.access.can_read:
             self._set_list([], 0, BACKUPS_UNAVAILABLE)
             return
-        call = self._api.list_backups(offset)
-        call.succeeded.connect(self._on_backups)
-        call.failed.connect(self._on_backups_failed)
+        call = self._api.list_backups(offset, self._search)
+        call.succeeded.connect(partial(self._on_backups, search=self._search))
+        call.failed.connect(partial(self._on_backups_failed, search=self._search))
 
-    def _on_backups_failed(self, error: ApiError) -> None:
+    def _on_backups_failed(self, error: ApiError, search: str) -> None:
+        if search != self._search:
+            return
         self._loading_more = False
         self._message("Could Not Load Backups", str(error))
 
-    def _on_backups(self, payload: dict[str, Any]) -> None:
+    def _on_backups(self, payload: dict[str, Any], search: str) -> None:
         """The first page replaces, every page after it appends. Which one comes from the
         response, so replies arriving out of order cannot make page two overwrite the list."""
+        if search != self._search:
+            return
         page = [Snapshot.from_json(entry) for entry in payload.get("backups", [])]
         total = int(payload.get("total", 0) or 0)
         self._loading_more = False
@@ -400,7 +451,7 @@ class Cloud(QObject):
             self._total = total
             self._backups.append(page)
         else:
-            self._set_list(page, total, EMPTY_BACKUPS)
+            self._set_list(page, total, NO_BACKUP_MATCHES if search else EMPTY_BACKUPS)
 
     def _set_list(self, snapshots: list[Snapshot], total: int, empty_message: str) -> None:
         self._total = max(total, len(snapshots))
@@ -418,6 +469,13 @@ class Cloud(QObject):
             return
         self._loading_more = True
         self._fetch_backups(loaded)
+
+    @pyqtSlot(str)
+    def search(self, text: str) -> None:
+        if (text := text.strip()) != self._search:
+            self._search = text
+            self._loading_more = True
+            self._fetch_backups()
 
     @pyqtSlot()
     def openSettings(self) -> None:
@@ -519,7 +577,7 @@ class Cloud(QObject):
 
     @pyqtSlot()
     def openDocs(self) -> None:
-        shell_open(WEBSITE_DOCS_URL)
+        shell_open(f"{WEBSITE_DOCS_URL}/cloud#excluded-files")
 
     @pyqtSlot()
     def openLogFolder(self) -> None:

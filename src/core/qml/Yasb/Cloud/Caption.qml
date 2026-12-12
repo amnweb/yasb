@@ -1,8 +1,9 @@
 import QtQuick
 import QtQuick.Controls
+import Yasb.AppWindow
 
 Label {
     font.pixelSize: 12
-    color: Qt.alpha(palette.windowText, 0.7)
+    color: Colors.secondaryText
     wrapMode: Text.Wrap
 }
