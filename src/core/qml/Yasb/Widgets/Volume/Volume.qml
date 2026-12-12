@@ -42,6 +42,8 @@ Item {
         // Volumes of the apps playing, under the master slider; appsExpanded opens them with the popup
         property bool showApps: true
         property bool appsExpanded: false
+        // Process names excluded from the audio application list
+        property list<string> ignoredApps: []
         // Text on the bar takes the theme's colour, and labels the bar's font; parts set in font replace the bar's
         property color textColor: theme.colors.text
         property font font
@@ -141,6 +143,7 @@ Item {
         if (popup.visible)
             popup.close()
         else {
+            audio.setIgnoredApps(settings.ignoredApps)
             audio.refreshApps()
             popup.devicesOpen = false
             popup.appsOpen = settings.appsExpanded
