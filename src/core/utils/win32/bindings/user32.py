@@ -47,6 +47,7 @@ from core.utils.win32.structs import (
     INPUT,
     MONITORINFO,
     MONITORINFOEXW,
+    TRACKMOUSEEVENT,
     WINDOWPLACEMENT,
     WNDCLASS,
     WNDENUMPROC,
@@ -283,6 +284,18 @@ user32.IsIconic.restype = BOOL
 user32.IsZoomed.argtypes = [HWND]
 user32.IsZoomed.restype = BOOL
 
+user32.ClientToScreen.argtypes = [HWND, POINTER(POINT)]
+user32.ClientToScreen.restype = BOOL
+
+user32.GetDpiForWindow.argtypes = [HWND]
+user32.GetDpiForWindow.restype = UINT
+
+user32.GetSystemMetricsForDpi.argtypes = [INT, UINT]
+user32.GetSystemMetricsForDpi.restype = INT
+
+user32.TrackMouseEvent.argtypes = [POINTER(TRACKMOUSEEVENT)]
+user32.TrackMouseEvent.restype = BOOL
+
 user32.GetWindowTextLengthW.argtypes = [HWND]
 user32.GetWindowTextLengthW.restype = c_int
 
@@ -315,6 +328,12 @@ user32.TrackPopupMenu.restype = BOOL
 
 user32.DestroyMenu.argtypes = [HMENU]
 user32.DestroyMenu.restype = BOOL
+
+user32.GetSystemMenu.argtypes = [HWND, BOOL]
+user32.GetSystemMenu.restype = HMENU
+
+user32.EnableMenuItem.argtypes = [HMENU, UINT, UINT]
+user32.EnableMenuItem.restype = BOOL
 
 user32.GetKeyState.argtypes = [INT]
 user32.GetKeyState.restype = SHORT
@@ -706,6 +725,22 @@ def IsZoomed(hwnd: int) -> bool:
     return bool(user32.IsZoomed(hwnd))
 
 
+def ClientToScreen(hwnd: int, lpPoint: CArgObject) -> bool:
+    return bool(user32.ClientToScreen(hwnd, lpPoint))
+
+
+def GetDpiForWindow(hwnd: int) -> int:
+    return user32.GetDpiForWindow(hwnd)
+
+
+def GetSystemMetricsForDpi(nIndex: int, dpi: int) -> int:
+    return user32.GetSystemMetricsForDpi(nIndex, dpi)
+
+
+def TrackMouseEvent(lpEventTrack: CArgObject) -> bool:
+    return bool(user32.TrackMouseEvent(lpEventTrack))
+
+
 def GetWindowTextLength(hwnd: int) -> int:
     return user32.GetWindowTextLengthW(hwnd)
 
@@ -850,6 +885,14 @@ def CreatePopupMenu() -> int:
 
 def AppendMenu(hMenu: int, uFlags: int, uIDNewItem: int, lpNewItem: str | None) -> bool:
     return bool(user32.AppendMenuW(hMenu, uFlags, uIDNewItem, lpNewItem))
+
+
+def GetSystemMenu(hwnd: int, bRevert: bool) -> int:
+    return user32.GetSystemMenu(hwnd, bRevert) or 0
+
+
+def EnableMenuItem(hMenu: int, uIDEnableItem: int, uEnable: int) -> int:
+    return user32.EnableMenuItem(hMenu, uIDEnableItem, uEnable)
 
 
 def TrackPopupMenu(hMenu: int, uFlags: int, x: int, y: int, hWnd: int) -> int:

@@ -12,6 +12,7 @@ from core.utils.win32.window_messages import remove_window_message, window_messa
 
 OWN_MESSAGE = 0xC123
 OTHER_MESSAGE = 0xC124
+ANSWERED_MESSAGE = 0xC125
 
 
 def send(message: int, wparam: int = 0, lparam: int = 0) -> bool:
@@ -55,3 +56,8 @@ def test_a_failing_or_removed_handler_leaves_the_others(qapp: QGuiApplication):
     remove_window_message(OTHER_MESSAGE, removed)
     send(OTHER_MESSAGE)
     assert received == ["kept"]
+
+
+def test_a_handler_that_returns_a_number_answers_the_message(qapp: QGuiApplication):
+    window_message(ANSWERED_MESSAGE, lambda hwnd, wparam, lparam: 5)
+    assert send(ANSWERED_MESSAGE)

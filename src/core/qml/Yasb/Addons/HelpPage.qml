@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb.AppWindow
 
 // What the Addons window is for, and how to install, turn on and turn off an addon
 Item {
@@ -10,9 +11,9 @@ Item {
 
     required property AddonsState host
     // The colors of the example, as an editor shows YAML: the keys, the values, and the marks between them
-    readonly property color keyColor: host.dark ? "#9cdcfe" : "#0451a5"
-    readonly property color valueColor: host.dark ? "#ce9178" : "#a31515"
-    readonly property color markColor: host.dark ? "#d4d4d4" : "#383838"
+    readonly property color keyColor: Colors.dark ? "#9cdcfe" : "#0451a5"
+    readonly property color valueColor: Colors.dark ? "#ce9178" : "#a31515"
+    readonly property color markColor: Colors.dark ? "#d4d4d4" : "#383838"
 
     // One numbered step: a heading and its text, with whatever else is put inside under them
     component Step: RowLayout {
@@ -33,7 +34,7 @@ Item {
             text: step.number
             font.pixelSize: 38
             font.weight: Font.Thin
-            color: page.host.tertiaryText
+            color: Colors.tertiaryText
         }
 
         ColumnLayout {
@@ -75,8 +76,8 @@ Item {
         Layout.fillWidth: true
         implicitHeight: barContent.implicitHeight + 24
         radius: 4
-        color: page.host.cardFill
-        border.color: page.host.cardStroke
+        color: Colors.cardFill
+        border.color: Colors.cardStroke
 
         RowLayout {
             id: barContent
@@ -90,7 +91,7 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 text: "\uE946"
                 font.pixelSize: 16
-                color: page.host.secondaryText
+                color: Colors.secondaryText
             }
 
             Label {
@@ -134,7 +135,7 @@ Item {
                     Layout.fillWidth: true
                     text: qsTr("Get widgets, themes, layouts and full configs that other people made, then tell YASB "
                         + "to use them.")
-                    color: page.host.secondaryText
+                    color: Colors.secondaryText
                     lineHeight: 1.15
                     wrapMode: Text.Wrap
                 }
@@ -162,8 +163,8 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: code.implicitHeight + 28
                     radius: 4
-                    color: page.host.dark ? "#1c1c1c" : "#fafafa"
-                    border.color: page.host.cardStroke
+                    color: Colors.dark ? "#1c1c1c" : "#fafafa"
+                    border.color: Colors.cardStroke
 
                     Column {
                         id: code
@@ -230,7 +231,7 @@ Item {
                     Layout.fillWidth: true
                     text: qsTr("To get rid of it for good, go to Installed, click More on it, choose Open folder and "
                         + "delete the folder.")
-                    color: page.host.secondaryText
+                    color: Colors.secondaryText
                     lineHeight: 1.15
                     wrapMode: Text.Wrap
                 }

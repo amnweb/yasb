@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb.AppWindow
 
 // The addons of the chosen type, or what the search finds
 Item {
@@ -102,7 +103,7 @@ Item {
             Layout.topMargin: -6
             visible: page.description !== ""
             text: page.description
-            color: page.host.secondaryText
+            color: Colors.secondaryText
             wrapMode: Text.Wrap
         }
 
@@ -135,7 +136,7 @@ Item {
                 Label {
                     Layout.fillWidth: true
                     text: page.host.addons.error
-                    color: page.host.secondaryText
+                    color: Colors.secondaryText
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                 }
@@ -151,7 +152,7 @@ Item {
                 anchors.centerIn: parent
                 visible: page.host.addons.state === "ready" && page.shown.length === 0
                 text: page.host.searching ? qsTr("No addons match your search.") : qsTr("No addons of this type yet.")
-                color: page.host.secondaryText
+                color: Colors.secondaryText
             }
         }
 
@@ -241,7 +242,7 @@ Item {
                             to: 0
                             duration: 250
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: page.host.decelerate
+                            easing.bezierCurve: Colors.decelerate
                         }
                     }
                 }

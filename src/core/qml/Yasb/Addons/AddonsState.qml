@@ -1,5 +1,6 @@
 import QtQuick
 import Yasb
+import Yasb.AppWindow
 
 // What the window shows, and the colours its pages share
 QtObject {
@@ -13,22 +14,11 @@ QtObject {
     property string query
     readonly property bool searching: query.trim() !== ""
 
-    readonly property bool dark: Application.styleHints.colorScheme === Qt.Dark
-    readonly property color secondaryText: dark ? Qt.alpha("#ffffff", 0.786) : Qt.alpha("#000000", 0.6063)
-    readonly property color tertiaryText: dark ? Qt.alpha("#ffffff", 0.5442) : Qt.alpha("#000000", 0.4458)
-    readonly property color cardFill: dark ? Qt.alpha("#ffffff", 0.0512) : Qt.alpha("#ffffff", 0.7)
-    readonly property color cardHover: dark ? Qt.alpha("#ffffff", 0.0837) : Qt.alpha("#f9f9f9", 0.5)
-    readonly property color cardStroke: dark ? Qt.alpha("#000000", 0.1) : Qt.alpha("#000000", 0.0578)
-    readonly property color divider: dark ? Qt.alpha("#ffffff", 0.0837) : Qt.alpha("#000000", 0.0803)
-    readonly property color subtleFill: dark ? Qt.alpha("#ffffff", 0.0605) : Qt.alpha("#000000", 0.0373)
-    readonly property color subtlePressed: dark ? Qt.alpha("#ffffff", 0.0419) : Qt.alpha("#000000", 0.0241)
-    readonly property color cautionText: dark ? "#fce100" : "#9d5d00"
-    readonly property color cautionBackground: dark ? "#433519" : "#fff4ce"
-    readonly property color criticalText: dark ? "#ff99a4" : "#c42b1c"
+    readonly property color cardHover: Colors.dark ? Qt.alpha("#ffffff", 0.0837) : Qt.alpha("#f9f9f9", 0.5)
+    readonly property color divider: Colors.dark ? Qt.alpha("#ffffff", 0.0837) : Qt.alpha("#000000", 0.0803)
+    readonly property color cautionBackground: Colors.dark ? "#433519" : "#fff4ce"
     // Text on the accent colour
-    readonly property color onAccent: dark ? "#000000" : "#ffffff"
-    // Fast at first, then slowing to a stop
-    readonly property list<real> decelerate: [0, 0, 0, 1, 1, 1]
+    readonly property color textOnAccent: Colors.dark ? "#000000" : "#ffffff"
 
     signal actRequested(var addon)
     signal linkRequested

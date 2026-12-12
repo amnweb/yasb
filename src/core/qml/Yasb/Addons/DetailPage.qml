@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb.AppWindow
 import Yasb.Common
 
 // One addon and its README
@@ -63,8 +64,8 @@ Item {
         Layout.fillWidth: true
         implicitHeight: body.implicitHeight + 32
         radius: 8
-        color: page.host.cardFill
-        border.color: page.host.cardStroke
+        color: Colors.cardFill
+        border.color: Colors.cardStroke
 
         ColumnLayout {
             id: body
@@ -125,10 +126,10 @@ Item {
                     Layout.preferredHeight: info.implicitHeight
                     radius: 8
                     source: page.ready ? page.addon.cover : ""
-                    fill: page.host.subtleFill
+                    fill: Colors.subtleFill
                     glyph: "\uE91B"
                     glyphSize: 40
-                    glyphColor: page.host.secondaryText
+                    glyphColor: Colors.secondaryText
                 }
 
                 ColumnLayout {
@@ -165,7 +166,7 @@ Item {
                                 ? [qsTr("You have version %1").arg(page.row.version)] : [])
                         ].join("  ·  ") : ""
                         font.pixelSize: 12
-                        color: page.host.secondaryText
+                        color: Colors.secondaryText
                         wrapMode: Text.Wrap
                     }
 
@@ -248,7 +249,7 @@ Item {
                             width: 106
                             height: 106
                             source: modelData
-                            fill: page.host.subtleFill
+                            fill: Colors.subtleFill
 
                             TapHandler {
                                 onTapped: viewer.show(thumb.index)

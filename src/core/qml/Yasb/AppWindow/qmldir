@@ -1,0 +1,7 @@
+module Yasb.AppWindow
+
+FadeMenu 1.0 FadeMenu.qml
+Field 1.0 Field.qml
+RailItem 1.0 RailItem.qml
+TitleBarWindow 1.0 TitleBarWindow.qml
+singleton Colors 1.0 Colors.qml

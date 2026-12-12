@@ -4,20 +4,22 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
+import Yasb.AppWindow
 
-Window {
+TitleBarWindow {
     id: window
 
     required property Addons addons
     property string startSection: "all"
 
-    // Set when Windows draws Mica behind the window
-    property bool mica: false
-
     title: qsTr("YASB Addons")
-    color: mica ? "transparent" : palette.window
     minimumWidth: 860
     minimumHeight: 540
+    canGoBack: browsing.shown !== null
+    searchPlaceholder: qsTr("Search YASB addons")
+    searchMaximumLength: 24
+    onBack: browsing.shown = null
+    onSearchTextChanged: browsing.shown = null
 
     // A share of the free area of the screen, no less than the content needs and no more than it can use
     function fit(free: real, share: real, least: real, most: real): real {
@@ -32,138 +34,14 @@ Window {
         y = screen.virtualY + (screen.height - height) / 2
     }
 
-    // An item of the rail: an icon, a label and a badge
-    component RailItem: AbstractButton {
-        id: item
-
+    component Section: RailItem {
         required property string name
-        required property string glyph
-        property int badge
 
-        readonly property bool chosen: browsing.section === name && !browsing.searching
-
-        Layout.fillWidth: true
-        implicitHeight: 56
-        hoverEnabled: true
+        chosen: browsing.section === name && !browsing.searching
+        selectionDown: window.selectionDown
         onClicked: {
-            search.text = ""
+            window.searchText = ""
             browsing.showSection(name)
-        }
-
-        background: Rectangle {
-            radius: 6
-            color: item.pressed ? browsing.subtlePressed : item.chosen || item.hovered ? browsing.subtleFill
-                : Qt.alpha(browsing.subtleFill, 0)
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: 83
-                }
-            }
-
-            // Grows from the side the selection comes from, and shrinks toward the side it goes to
-            Rectangle {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 3
-                height: 16
-                radius: 1.5
-                color: system.accent
-                transform: Scale {
-                    origin.y: item.chosen === window.selectionDown ? 0 : 16
-                    yScale: item.chosen ? 1 : 0
-
-                    Behavior on yScale {
-                        SequentialAnimation {
-                            PauseAnimation {
-                                duration: item.chosen ? 100 : 0
-                            }
-
-                            NumberAnimation {
-                                duration: 167
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: browsing.decelerate
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        contentItem: Item {
-            // The chosen section shows its icon larger and no name
-            Column {
-                anchors.centerIn: parent
-
-                Glyph {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: item.glyph
-                    font.pixelSize: 20
-                    // Full only for the chosen section and under the pointer, so the rest stay quiet
-                    color: item.chosen ? system.accent : item.hovered ? palette.windowText : browsing.secondaryText
-                    scale: item.pressed ? 0.86 : 1
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: 83
-                        }
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: 120
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: browsing.decelerate
-                        }
-                    }
-
-                    // A dot on the icon's corner when there is something new, in place of a count
-                    Rectangle {
-                        anchors.right: parent.right
-                        anchors.rightMargin: -5
-                        anchors.top: parent.top
-                        anchors.topMargin: -2
-                        width: 8
-                        height: 8
-                        radius: 4
-                        visible: item.badge > 0
-                        color: system.accent
-                    }
-                }
-
-                Label {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    // Folds away for the chosen section, so its icon moves into the middle
-                    height: item.chosen ? 0 : implicitHeight
-                    topPadding: 4
-                    opacity: item.chosen ? 0 : 1
-                    text: item.text
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    color: item.pressed ? browsing.tertiaryText : item.hovered ? palette.windowText
-                        : browsing.tertiaryText
-
-                    Behavior on height {
-                        NumberAnimation {
-                            duration: 167
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: browsing.decelerate
-                        }
-                    }
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 83
-                        }
-                    }
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: 83
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -191,7 +69,7 @@ Window {
 
         addons: window.addons
         section: window.startSection
-        query: search.text
+        query: window.searchText
         onLinkRequested: linkDialog.start()
         onActRequested: addon => {
             const run = () => browsing.action(addon) === "update" ? window.addons.update(addon.id)
@@ -205,6 +83,7 @@ Window {
 
     RowLayout {
         anchors.fill: parent
+        anchors.topMargin: window.titleBarHeight
         spacing: 0
 
         ColumnLayout {
@@ -214,31 +93,31 @@ Window {
             Layout.margins: 4
             spacing: 4
 
-            RailItem {
+            Section {
                 name: "all"
                 glyph: "\uE80F"
                 text: qsTr("Home")
             }
 
-            RailItem {
+            Section {
                 name: "widget"
                 glyph: "\uECA5"
                 text: qsTr("Widgets")
             }
 
-            RailItem {
+            Section {
                 name: "theme"
                 glyph: "\uE790"
                 text: qsTr("Themes")
             }
 
-            RailItem {
+            Section {
                 name: "layout"
                 glyph: "\uE75A"
                 text: qsTr("Layouts")
             }
 
-            RailItem {
+            Section {
                 name: "config"
                 glyph: "\uE7F4"
                 text: qsTr("Configs")
@@ -248,20 +127,20 @@ Window {
                 Layout.fillHeight: true
             }
 
-            RailItem {
+            Section {
                 name: "help"
                 glyph: "\uE9CE"
                 text: qsTr("How to")
             }
 
-            RailItem {
+            Section {
                 name: "installed"
                 glyph: "\uEBD3"
                 text: qsTr("Installed")
                 badge: window.addons.installed.filter(row => row.update > 0).length
             }
 
-            RailItem {
+            Section {
                 name: "settings"
                 glyph: "\uE713"
                 text: qsTr("Settings")
@@ -272,8 +151,8 @@ Window {
             Layout.fillWidth: true
             Layout.fillHeight: true
             topLeftRadius: 8
-            color: browsing.dark ? Qt.alpha("#3a3a3a", 0.3) : Qt.alpha("#ffffff", 0.5)
-            border.color: browsing.cardStroke
+            color: Colors.dark ? Qt.alpha("#3a3a3a", 0.3) : Qt.alpha("#ffffff", 0.5)
+            border.color: Colors.cardStroke
 
             // Average colour of the cover
             Canvas {
@@ -317,7 +196,7 @@ Window {
                 id: glow
 
                 readonly property color tint: Qt.hsla(Math.max(0, sampler.tone.hslHue),
-                    Math.min(0.6, sampler.tone.hslSaturation), browsing.dark ? 0.32 : 0.82, 1)
+                    Math.min(0.6, sampler.tone.hslSaturation), Colors.dark ? 0.32 : 0.82, 1)
                 readonly property real full: content.y + pages.y + detail.headerBottom + 20
                 // Cut from the top as the page scrolls
                 readonly property real cut: Math.min(detail.scrolled, full)
@@ -349,62 +228,6 @@ Window {
                 anchors.topMargin: 16
                 spacing: 4
 
-                Item {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: search.implicitHeight
-
-                    // Back from an addon's page, at the start of the search box's line, its glyph in line with the page
-                    Button {
-                        id: backButton
-
-                        readonly property bool open: browsing.shown !== null
-
-                        anchors.left: parent.left
-                        anchors.leftMargin: 32
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: 32
-                        implicitHeight: 32
-                        flat: true
-                        enabled: open
-                        opacity: open ? 1 : 0
-                        visible: opacity > 0
-                        ToolTip.visible: hovered
-                        ToolTip.delay: 500
-                        ToolTip.text: qsTr("Back")
-                        onClicked: browsing.shown = null
-
-                        contentItem: Glyph {
-                            text: "\uE72B"
-                        }
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 120
-                            }
-                        }
-                    }
-
-                    Field {
-                        id: search
-
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: Math.min(440, parent.width - 48)
-                        rightPadding: 36
-                        placeholderText: qsTr("Search addons")
-                        maximumLength: 24
-                        onTextChanged: browsing.shown = null
-
-                        Glyph {
-                            anchors.right: parent.right
-                            anchors.rightMargin: 12
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "\uE721"
-                            font.pixelSize: 12
-                            color: browsing.secondaryText
-                        }
-                    }
-                }
-
                 // Install statistics notice
                 Rectangle {
                     Layout.fillWidth: true
@@ -415,8 +238,8 @@ Window {
                     implicitHeight: noticeRow.implicitHeight + 16
                     visible: window.addons.showNotice
                     radius: 4
-                    color: browsing.cardFill
-                    border.color: browsing.cardStroke
+                    color: Colors.cardFill
+                    border.color: Colors.cardStroke
 
                     RowLayout {
                         id: noticeRow
@@ -443,7 +266,7 @@ Window {
                             Glyph {
                                 anchors.centerIn: parent
                                 text: "\uF13F"
-                                color: browsing.dark ? "#000000" : "#ffffff"
+                                color: Colors.dark ? "#000000" : "#ffffff"
                             }
                         }
 
@@ -518,7 +341,7 @@ Window {
                             to: 0
                             duration: 250
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: browsing.decelerate
+                            easing.bezierCurve: Colors.decelerate
                         }
                     }
 
@@ -540,7 +363,7 @@ Window {
                             to: 1
                             duration: 250
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: browsing.decelerate
+                            easing.bezierCurve: Colors.decelerate
                         }
                     }
 
@@ -726,14 +549,14 @@ Window {
                         Layout.topMargin: 2
                         text: "\uE783"
                         font.pixelSize: 12
-                        color: browsing.criticalText
+                        color: Colors.criticalText
                     }
 
                     Label {
                         Layout.fillWidth: true
                         text: linkDialog.error
                         font.pixelSize: 12
-                        color: browsing.criticalText
+                        color: Colors.criticalText
                         wrapMode: Text.Wrap
                     }
                 }
@@ -747,8 +570,8 @@ Window {
                     Layout.fillWidth: true
                     implicitHeight: addonInfo.implicitHeight + 24
                     radius: 8
-                    color: browsing.cardFill
-                    border.color: browsing.cardStroke
+                    color: Colors.cardFill
+                    border.color: Colors.cardStroke
 
                     RowLayout {
                         id: addonInfo
@@ -762,7 +585,7 @@ Window {
                             Layout.preferredWidth: 32
                             Layout.preferredHeight: 32
                             radius: 4
-                            color: browsing.subtleFill
+                            color: Colors.subtleFill
 
                             Glyph {
                                 anchors.centerIn: parent
@@ -789,7 +612,7 @@ Window {
                                     qsTr("Version %1").arg(linkDialog.manifest.version), linkDialog.manifest.id]
                                     .join("  ·  ") : ""
                                 font.pixelSize: 12
-                                color: browsing.secondaryText
+                                color: Colors.secondaryText
                                 elide: Text.ElideRight
                             }
 
@@ -847,7 +670,7 @@ Window {
                     implicitHeight: warningText.implicitHeight + 24
                     radius: 4
                     color: browsing.cautionBackground
-                    border.color: browsing.cardStroke
+                    border.color: Colors.cardStroke
 
                     RowLayout {
                         anchors.fill: parent
@@ -858,7 +681,7 @@ Window {
                             Layout.alignment: Qt.AlignTop
                             Layout.topMargin: 2
                             text: "\uE7BA"
-                            color: browsing.cautionText
+                            color: Colors.cautionText
                         }
 
                         Label {

@@ -197,6 +197,7 @@ executables = [
         icon=icon_ico,
         copyright=f"Copyright (C) {datetime.datetime.now().year} AmN",
         target_name="yasb_cloud",
+        manifest="assets/yasb.manifest",
     ),
     Executable(
         "core/addons/app.py",
@@ -204,6 +205,7 @@ executables = [
         icon=icon_ico,
         copyright=f"Copyright (C) {datetime.datetime.now().year} AmN",
         target_name="yasb_addons",
+        manifest="assets/yasb.manifest",
     ),
 ]
 

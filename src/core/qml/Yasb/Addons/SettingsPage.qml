@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb.AppWindow
 
 Item {
     id: page
@@ -21,8 +22,8 @@ Item {
         Layout.fillWidth: true
         implicitHeight: rowContent.implicitHeight + 32
         radius: 4
-        color: page.host.cardFill
-        border.color: page.host.cardStroke
+        color: Colors.cardFill
+        border.color: Colors.cardStroke
 
         RowLayout {
             id: rowContent
@@ -53,7 +54,7 @@ Item {
                     Layout.fillWidth: true
                     text: row.body
                     font.pixelSize: 12
-                    color: page.host.secondaryText
+                    color: Colors.secondaryText
                     wrapMode: Text.Wrap
                 }
             }
@@ -95,7 +96,7 @@ Item {
         Label {
             Layout.fillWidth: true
             text: clause.body
-            color: page.host.secondaryText
+            color: Colors.secondaryText
             lineHeight: 1.15
             wrapMode: Text.Wrap
         }
@@ -155,7 +156,7 @@ Item {
                 Layout.topMargin: 4
                 Layout.bottomMargin: 12
                 text: qsTr("Install statistics are anonymous. This is exactly what is collected and how it is used.")
-                color: page.host.secondaryText
+                color: Colors.secondaryText
                 wrapMode: Text.Wrap
             }
 

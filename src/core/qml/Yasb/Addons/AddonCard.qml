@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb.AppWindow
 
 // An addon in the grid
 ItemDelegate {
@@ -26,8 +27,8 @@ ItemDelegate {
 
     background: Rectangle {
         radius: 8
-        color: card.hovered ? card.host.cardHover : card.host.cardFill
-        border.color: card.host.cardStroke
+        color: card.hovered ? card.host.cardHover : Colors.cardFill
+        border.color: Colors.cardStroke
 
         Behavior on color {
             ColorAnimation {
@@ -46,11 +47,11 @@ ItemDelegate {
             radius: 7
             roundBottom: false
             source: card.addon.cover
-            fill: card.host.subtleFill
+            fill: Colors.subtleFill
             glyph: card.addon.type === "theme" ? "\uE790" : card.addon.type === "layout" ? "\uE75A"
                 : card.addon.type === "config" ? "\uE7F4" : "\uECA5"
             glyphSize: 40
-            glyphColor: card.host.secondaryText
+            glyphColor: Colors.secondaryText
         }
 
         ColumnLayout {
@@ -79,7 +80,7 @@ ItemDelegate {
                     Layout.fillWidth: true
                     text: card.addon.author
                     font.pixelSize: 12
-                    color: card.host.secondaryText
+                    color: Colors.secondaryText
                     elide: Text.ElideRight
                 }
 
@@ -93,10 +94,10 @@ ItemDelegate {
                     bottomPadding: 1
                     text: card.busy ? qsTr("Working...") : card.offer === "update" ? qsTr("Update") : qsTr("Installed")
                     font.pixelSize: 12
-                    color: card.offer === "update" && !card.busy ? card.host.onAccent : palette.windowText
+                    color: card.offer === "update" && !card.busy ? card.host.textOnAccent : palette.windowText
                     background: Rectangle {
                         radius: 4
-                        color: card.offer === "update" && !card.busy ? system.accent : card.host.subtleFill
+                        color: card.offer === "update" && !card.busy ? system.accent : Colors.subtleFill
                     }
                 }
             }

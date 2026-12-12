@@ -15,6 +15,7 @@ from core.app.single_instance import single_instance_lock
 from core.utils.markdown import Markdown
 from core.utils.system import app_data_path
 from core.utils.win32.dwm import enable_mica
+from core.utils.win32.window_frame import extend_into_title_bar
 from core.utils.win32.window_place import show_in_place
 from env import set_defaults
 from settings import APP_ICON, QML_IMPORT_PATH
@@ -37,12 +38,15 @@ def main() -> int:
         engine, QUrl.fromLocalFile(os.path.join(QML_IMPORT_PATH, "Yasb", "Addons", "AddonsWindow.qml"))
     )
     section = "installed" if "--installed" in sys.argv else "all"
-    window = component.createWithInitialProperties({"addons": addons, "startSection": section})
+    window = component.createWithInitialProperties(
+        {"addons": addons, "startSection": section, "iconSource": QUrl.fromLocalFile(APP_ICON)}
+    )
     if not isinstance(window, QWindow):
         logging.error("Could not open the Addons window: %s", [error.toString() for error in component.errors()])
         return 1
     addons.setParent(window)
     window.setProperty("mica", enable_mica(int(window.winId())))
+    extend_into_title_bar(window)
     show_in_place(window, "Addons")
     QTimer.singleShot(0, addons.refresh)
     result = app.exec()

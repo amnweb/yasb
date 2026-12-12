@@ -9,7 +9,7 @@ from PyQt6.QtCore import QAbstractNativeEventFilter, QCoreApplication
 from core.utils.win32.structs import MSG
 
 # hwnd, wParam, lParam
-type MessageHandler = Callable[[int, int, int], object]
+type MessageHandler = Callable[[int, int, int], int | None]
 
 
 class _MessageFilter(QAbstractNativeEventFilter):
@@ -26,7 +26,8 @@ class _MessageFilter(QAbstractNativeEventFilter):
                 hwnd, wparam, lparam = int(msg.hwnd or 0), int(msg.wParam or 0), int(msg.lParam or 0)
                 for handler in tuple(handlers):
                     try:
-                        handler(hwnd, wparam, lparam)
+                        if (result := handler(hwnd, wparam, lparam)) is not None:
+                            return True, sip.voidptr(result)
                     except Exception:
                         logging.exception("A handler of window message %#x failed", msg.message)
                 return msg.message in self.stopped, sip.voidptr(0)
@@ -38,7 +39,7 @@ _filter: _MessageFilter | None = None
 
 def window_message(message: int, handler: MessageHandler, stop: bool = False) -> None:
     """Calls handler for each `message` YASB's windows get. This is YASB's only native event filter, so add handlers
-    here instead of installing another one.
+    here instead of installing another one. A handler that returns a number answers the message with it.
 
     Qt runs native filters twice for a posted message, once in its event loop and once in the window procedure, so
     the handler gets it twice. stop drops the message after the first time. Use it only for a message Qt itself does

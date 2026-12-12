@@ -552,6 +552,14 @@ class MSG(ct.Structure):
     ]
 
 
+class NCCALCSIZE_PARAMS(ct.Structure):
+    _fields_ = [("rgrc", RECT * 3), ("lppos", c_void_p)]
+
+
+class TRACKMOUSEEVENT(ct.Structure):
+    _fields_ = [("cbSize", DWORD), ("dwFlags", DWORD), ("hwndTrack", HWND), ("dwHoverTime", DWORD)]
+
+
 # Define SHQUERYRBINFO struct for Recycle Bin info
 class SHQUERYRBINFO(ct.Structure):
     _fields_ = [("cbSize", wintypes.DWORD), ("i64Size", ct.c_longlong), ("i64NumItems", ct.c_longlong)]

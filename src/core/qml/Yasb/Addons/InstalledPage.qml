@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb.AppWindow
 
 // What is installed, with its updates
 Item {
@@ -43,7 +44,7 @@ Item {
                     ? qsTr("%1 installed · %2 with an update").arg(page.host.addons.installed.length).arg(page.updates)
                     : qsTr("%1 installed").arg(page.host.addons.installed.length)
                 font.pixelSize: 12
-                color: page.host.secondaryText
+                color: Colors.secondaryText
                 elide: Text.ElideRight
             }
 
@@ -72,7 +73,7 @@ Item {
                 anchors.centerIn: parent
                 visible: page.host.addons.state !== "loading"
                 text: qsTr("Nothing installed yet. Pick an addon on Home, or install one from a GitHub link.")
-                color: page.host.secondaryText
+                color: Colors.secondaryText
             }
         }
 
@@ -105,8 +106,8 @@ Item {
                 width: ListView.view.width
                 implicitHeight: Math.max(68, content.implicitHeight + 24)
                 radius: 4
-                color: page.host.cardFill
-                border.color: page.host.cardStroke
+                color: Colors.cardFill
+                border.color: Colors.cardStroke
 
                 RowLayout {
                     id: content
@@ -121,10 +122,10 @@ Item {
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 32
                         source: row.entry !== null ? row.entry.cover : ""
-                        fill: page.host.subtleFill
+                        fill: Colors.subtleFill
                         glyph: row.modelData.type === "theme" ? "\uE790" : row.modelData.type === "layout" ? "\uE75A"
                             : row.modelData.type === "config" ? "\uE7F4" : "\uECA5"
-                        glyphColor: page.host.secondaryText
+                        glyphColor: Colors.secondaryText
                     }
 
                     ColumnLayout {
@@ -142,7 +143,7 @@ Item {
                             Layout.fillWidth: true
                             text: row.details
                             font.pixelSize: 12
-                            color: page.host.secondaryText
+                            color: Colors.secondaryText
                             elide: Text.ElideRight
                         }
 
@@ -155,7 +156,7 @@ Item {
                                 Layout.alignment: Qt.AlignVCenter
                                 text: "\uE7BA"
                                 font.pixelSize: 12
-                                color: page.host.cautionText
+                                color: Colors.cautionText
                             }
 
                             Label {
@@ -164,7 +165,7 @@ Item {
                                 text: row.modelData.problem !== "" ? row.modelData.problem
                                     : qsTr("Installed from a GitHub link, not reviewed by YASB's developers")
                                 font.pixelSize: 12
-                                color: page.host.cautionText
+                                color: Colors.cautionText
                                 elide: Text.ElideRight
                             }
                         }
@@ -177,7 +178,7 @@ Item {
                         text: row.modelData.note === "up to date" || row.modelData.note === "" ? qsTr("Up to date")
                             : row.modelData.note
                         font.pixelSize: 12
-                        color: page.host.secondaryText
+                        color: Colors.secondaryText
                         elide: Text.ElideRight
                     }
 
@@ -211,7 +212,7 @@ Item {
                             text: "\uE712"
                         }
 
-                        AddonsMenu {
+                        FadeMenu {
                             id: menu
 
                             MenuItem {
