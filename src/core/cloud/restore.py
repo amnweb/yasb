@@ -356,6 +356,8 @@ class BarController:
         return done.returncode == 0
 
     def stop(self) -> bool:
+        if self._executable is None:
+            return False
         ok = self._run("stop", "--silent")
         # yasbc exits before the bar does, and the restore must not replace open files.
         deadline = time.monotonic() + BAR_STOP_TIMEOUT_S
