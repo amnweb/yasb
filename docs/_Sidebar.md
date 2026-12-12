@@ -49,6 +49,7 @@
     - [System tray](./(Service)-Systray)
     - [Taskbar](./(Service)-Taskbar)
     - [Updates](./(Service)-Updates)
+    - [User](./(Service)-User)
     - [Virtual desktops](./(Service)-WindowsDesktops)
     - [Volume](./(Service)-Volume)
     - [Wallpapers](./(Service)-Wallpapers)

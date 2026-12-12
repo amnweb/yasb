@@ -2,28 +2,12 @@
 
 `import Yasb`
 
-The signed-in user, how long Windows has been running, and functions to lock, sign out, sleep, hibernate, restart
-and shut down. The user's details are read once and shared by all PowerSession objects.
+How long Windows has been running, and functions to lock, sign out, sleep, hibernate, restart and shut down. The
+signed-in user's name and picture are in [User](./(Service)-User).
 
 ## PowerSession
 
 ### Properties
-
-#### userName : string `read-only`
-
-The user's display name, or the account name when there is none.
-
-#### email : string `read-only`
-
-The account's email address. `""` when Windows has none.
-
-#### accountType : string `read-only`
-
-`Administrator` or `Standard User`.
-
-#### avatar : url `read-only`
-
-The user's account picture, in its largest size, or Windows' default user picture. Empty when neither is found.
 
 #### uptime : int `read-only`
 

@@ -45,6 +45,7 @@ from core.services.taskbar.apps import TaskbarApps
 from core.services.taskbar.thumbnail import WindowThumbnail
 from core.services.theme.mode import WindowsTheme
 from core.services.updates.monitor import AvailableUpdates
+from core.services.user.account import User
 from core.services.volume.output import AudioOutput
 from core.services.wallpapers.library import WallpaperLibrary
 from core.services.wallpapers.thumbnails import WallpaperThumbnail
@@ -102,6 +103,7 @@ QML_TYPES: tuple[type[QObject], ...] = (
     Process,
     AudioLevels,
     PowerSession,
+    User,
     VirtualDesktops,
     WallpaperLibrary,
     WallpaperThumbnail,

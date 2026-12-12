@@ -134,7 +134,7 @@ while it's needed.
 | [Network traffic](./(Service)-NetworkTraffic) | Your download and upload speed, and the data each day and hour. |
 | [Notifications](./(Service)-Notifications) | Your Windows notifications, opening and clearing them. |
 | [OBS](./(Service)-Obs) | Recording and streaming in OBS Studio, and controlling them. |
-| [Power menu](./(Service)-PowerMenu) | The signed-in user, uptime, and locking, sleeping, restarting or shutting down. |
+| [Power menu](./(Service)-PowerMenu) | Uptime, and locking, sleeping, restarting or shutting down. |
 | [Power mode](./(Service)-PowerMode) | Windows' power mode on battery and plugged in, and changing it. |
 | [Power plan](./(Service)-PowerPlan) | Windows' power plans, and switching them. |
 | [Process](./(Service)-Process) | Runs a program or command, and gives what it printed. |
@@ -144,6 +144,7 @@ while it's needed.
 | [System tray](./(Service)-Systray) | The tray icons of your apps. |
 | [Taskbar](./(Service)-Taskbar) | Pinned apps and open windows, switching and pinning them, and live window pictures. |
 | [Updates](./(Service)-Updates) | Updates waiting from Windows Update, winget and Scoop, and installing them. |
+| [User](./(Service)-User) | The signed-in user's name, email, account type and picture. |
 | [Virtual desktops](./(Service)-WindowsDesktops) | Windows' virtual desktops, switching them, and moving windows between them. |
 | [Volume](./(Service)-Volume) | Your sound volume, output devices, and each app's volume. |
 | [Wallpapers](./(Service)-Wallpapers) | Your wallpaper images, setting them with a transition, and thumbnails. |
