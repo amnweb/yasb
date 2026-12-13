@@ -70,6 +70,8 @@ The data folder stays when an addon updates, while the addon's own folder is rep
 widget. Removing the addon leaves its data folder too, and `yasbc reset` deletes it with everything else in
 `%LOCALAPPDATA%\YASB`.
 
+yasb-addons doesn't accept an addon that saves a file anywhere other than its data folder.
+
 A DataFolder in a file outside those folders, or in a loose layout or theme file of your own config, has no folder:
 `file()` returns `""` and logs a warning.
 

@@ -175,8 +175,15 @@ A config can bring addons along, such as `widgets/yourname.clock`. One may keep 
 must be the name of its folder, exactly. Otherwise YASB takes it for a copy and doesn't update it, and yasb-addons
 rejects the config.
 
-Files your addon writes, such as its settings or a cache, must go in its [DataFolder](./(Type)-DataFolder): not in the
-addon's folder, which an update replaces, and not in a path of your own in `%LOCALAPPDATA%\YASB`, which another addon
-can use too. yasb-addons requires it.
+**Where your addon saves files.** An addon called `yourname.clock` has two folders on the PC it's installed on:
+
+- `C:\Users\you\.config\yasb\widgets\yourname.clock`: the files from your ZIP. An update deletes this folder and
+  puts the new version in, so don't save anything here.
+- `C:\Users\you\AppData\Local\YASB\data\yourname.clock`: its [DataFolder](./(Type)-DataFolder). Save every file here,
+  such as settings or a cache. It stays when the addon updates.
+
+Don't save anywhere else in `C:\Users\you\AppData\Local\YASB` either. That folder is YASB's and other addons'.
+yasb-addons tests every addon and doesn't accept one that saves a file anywhere other than its data folder. If your
+addon runs a script that saves a file, give the script the path from `dataFolder.file()`.
 
 To list it in the Addons window, it has to be in [amnweb/yasb-addons](https://github.com/amnweb/yasb-addons).

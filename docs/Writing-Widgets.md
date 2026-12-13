@@ -364,8 +364,9 @@ DataFolder {
 ```
 
 Don't keep the file in the widget's folder: an addon's folder is replaced when the addon updates, and its data folder
-isn't. When a widget is on several bars, each bar has its own copy of it, so let one of them write, or keep the data in
-a [singleton](#one-copy-for-every-bar) that every copy shares.
+isn't. yasb-addons doesn't accept an addon that saves a file anywhere other than its data folder. When a widget is on
+several bars, each bar has its own copy of it, so let one of them write, or keep the data in a
+[singleton](#one-copy-for-every-bar) that every copy shares.
 
 ## One copy for every bar
 
