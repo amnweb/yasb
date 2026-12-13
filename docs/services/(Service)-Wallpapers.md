@@ -20,13 +20,20 @@ Folders to look in, with their subfolders. Empty for the Pictures folder.
 
 Default: `[]`
 
-#### animation : string
+#### transition : string
 
-The transition played over the desktop before `setWallpaper()` sets a wallpaper, for 0.8 seconds: `circle`,
-`slide_top`, `diamond` or `split`. `""` for none. Any other name shows the new wallpaper at once, and sets it 0.8
-seconds later. When the transition can't play, the wallpaper is set without it.
+The transition played over the desktop before `setWallpaper()` sets a wallpaper: `circle`, `circle_top`, `diamond`,
+`split`, `zoom`, `hyperspeed` or `sweep`. `""` for none. Any other name shows the new wallpaper at once, and sets it
+when the transition would have ended. When the transition can't play, the wallpaper is set without it.
 
 Default: `""`
+
+#### transitionDuration : int
+
+How long the `transition` plays, in milliseconds. `0` sets the wallpaper without it. While it plays, no other wallpaper
+can be set, so a long transition also means a longer wait before the next one.
+
+Default: `800`
 
 #### images : list `read-only`
 
@@ -58,7 +65,7 @@ How many screens Windows takes a wallpaper for.
 
 #### setWallpaper(path: string) : bool
 
-Sets this image on every screen, after the `animation`. `false` while a transition still plays, and nothing is
+Sets this image on every screen, after the `transition`. `false` while a transition still plays, and nothing is
 set.
 
 #### setWallpaperOn(path: string, screen: int) : bool

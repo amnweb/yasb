@@ -1,7 +1,10 @@
 # pyright: reportPrivateUsage=false
 
+import re
 import subprocess
 import sys
+from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +14,7 @@ from PyQt6.QtCore import QEvent, QMetaObject, QObject, QSize, Qt, QUrl, pyqtSign
 from PyQt6.QtGui import QColor, QGuiApplication, QImage, QImageIOHandler, QImageWriter, QKeyEvent
 from PyQt6.QtQml import QQmlComponent, QQmlEngine, QQmlError, QQmlProperty
 from PyQt6.QtQuick import QQuickItem, QQuickWindow
+from winrt.windows.ui.composition import CompositionBrush, CompositionMaskBrush, ContainerVisual, SpriteVisual, Visual
 
 from core.qml_types import register_qml_types
 from core.services.wallpapers import images, manager, thumbnails
@@ -18,7 +22,8 @@ from core.services.wallpapers.engine import _ImageLoader
 from core.services.wallpapers.library import WallpaperLibrary
 from core.services.wallpapers.manager import WallpaperManager
 from core.services.wallpapers.thumbnails import WallpaperThumbnail, thumbnail_file
-from core.utils.win32.composition import drawing_surface
+from core.services.wallpapers.transitions import TRANSITIONS, Scene
+from core.utils.win32.composition import compositor, drawing_surface
 from core.widget_files import BUILTIN_WIDGETS_DIR
 from settings import QML_IMPORT_PATH
 from tests.support.bar import create_with_bar
@@ -73,10 +78,11 @@ class FakeEngine(QObject):
     closed = pyqtSignal()
     made: list[FakeEngine] = []
 
-    def __init__(self, image_path: str, animation: str, shown_path: str):
+    def __init__(self, image_path: str, transition: str, duration_ms: int, shown_path: str):
         super().__init__()
         self.image_path = image_path
-        self.animation = animation
+        self.transition = transition
+        self.duration_ms = duration_ms
         self.shown_path = shown_path
         self.on_desktop = True
         self.playing = True
@@ -191,11 +197,11 @@ def test_setting_a_wallpaper_plays_the_transition_first(desktop: FakeDesktop, fo
     library.setWallpaper(path)
     assert desktop.set == [(None, "wallpaper 1.png")]
 
-    library.setProperty("animation", "circle")
+    library.setProperty("transition", "circle")
     library.setWallpaper(path)
     [engine] = FakeEngine.made
     # From the wallpaper Windows was given
-    assert engine.animation == "circle" and engine.shown_path == desktop.shown and len(desktop.set) == 1
+    assert engine.transition == "circle" and engine.shown_path == desktop.shown and len(desktop.set) == 1
     engine.finish()
     assert desktop.set[-1] == (None, "wallpaper 1.png")
     engine.close()
@@ -206,9 +212,27 @@ def test_setting_a_wallpaper_plays_the_transition_first(desktop: FakeDesktop, fo
     assert library.screenCount() == 2
 
 
+def test_the_transition_plays_as_long_as_asked_and_not_at_all_for_zero(desktop: FakeDesktop, folder: Path):
+    library = WallpaperLibrary()
+    path = str(folder / "wallpaper 1.png")
+    library.setProperty("transition", "circle")
+    library.setWallpaper(path)
+    library.setProperty("transitionDuration", 1500)
+    FakeEngine.made[0].finish()
+    FakeEngine.made[0].close()
+    library.setWallpaper(path)
+    assert [engine.duration_ms for engine in FakeEngine.made] == [800, 1500]
+    FakeEngine.made[1].finish()
+    FakeEngine.made[1].close()
+
+    library.setProperty("transitionDuration", 0)
+    assert library.setWallpaper(str(folder / "wallpaper 10.png"))
+    assert len(FakeEngine.made) == 2 and desktop.set[-1] == (None, "wallpaper 10.png")
+
+
 def test_no_wallpaper_is_set_while_a_transition_plays(desktop: FakeDesktop, folder: Path):
     library = WallpaperLibrary()
-    library.setProperty("animation", "circle")
+    library.setProperty("transition", "circle")
     library.setWallpaper(str(folder / "wallpaper 1.png"))
     [engine] = FakeEngine.made
     assert not library.setWallpaper(str(folder / "wallpaper 10.png"))
@@ -223,7 +247,7 @@ def test_no_wallpaper_is_set_while_a_transition_plays(desktop: FakeDesktop, fold
 
 def test_a_transition_whose_wallpaper_windows_refuses_closes_itself(desktop: FakeDesktop, folder: Path):
     library = WallpaperLibrary()
-    library.setProperty("animation", "circle")
+    library.setProperty("transition", "circle")
     announced: list[str] = []
     library.wallpaperSet.connect(announced.append)
     desktop.failing = True
@@ -239,7 +263,7 @@ def test_a_transition_whose_wallpaper_windows_refuses_closes_itself(desktop: Fak
 
 def test_a_wallpaper_is_announced_once_windows_has_it(desktop: FakeDesktop, folder: Path):
     library = WallpaperLibrary()
-    library.setProperty("animation", "circle")
+    library.setProperty("transition", "circle")
     announced: list[tuple[str, str]] = []
 
     def announce(path: str) -> None:
@@ -268,6 +292,36 @@ def test_an_image_becomes_a_surface_of_the_shared_compositor(qapp: QGuiApplicati
     assert (surface.size.width, surface.size.height) == (64, 32)
 
 
+@pytest.mark.parametrize("name", TRANSITIONS)
+def test_every_transition_brings_the_new_wallpaper_in_front_of_the_old(qapp: QGuiApplication, name: str):
+    shared = compositor()
+    monitor = shared.create_container_visual()
+    old = shared.create_sprite_visual()
+    old.brush = shared.create_color_brush()
+    monitor.children.insert_at_top(old)
+    new = shared.create_surface_brush(drawing_surface(QImage(64, 32, QImage.Format.Format_RGB32)))
+    TRANSITIONS[name](Scene(shared, monitor, old, new, 64, 32, timedelta(milliseconds=800)))
+    first, *above = monitor.children
+    assert first == old and any(brush == new for visual in above for brush in brushes(visual))
+
+
+def brushes(visual: Visual) -> Iterator[CompositionBrush]:
+    try:
+        brush = visual.as_(SpriteVisual).brush
+        yield brush
+        yield brush.as_(CompositionMaskBrush).source
+    except OSError:
+        pass
+    for child in visual.as_(ContainerVisual).children:
+        yield from brushes(child)
+
+
+def test_the_docs_list_every_transition():
+    docs = (Path(__file__).parents[2] / "docs" / "services" / "(Service)-Wallpapers.md").read_text(encoding="utf-8")
+    section = docs.split("#### transition : string", 1)[1].split("Default:", 1)[0]
+    assert set(re.findall(r"`(\w+)`", section)) == set(TRANSITIONS)
+
+
 def test_the_transition_turns_both_wallpapers_as_their_exif_orientation_asks(tmp_path: Path):
     path = str(tmp_path / "turned.jpg")
     writer = QImageWriter(path)
@@ -279,7 +333,7 @@ def test_the_transition_turns_both_wallpapers_as_their_exif_orientation_asks(tmp
 def test_a_random_pick_refused_while_a_transition_is_up_is_not_remembered(desktop: FakeDesktop, folder: Path):
     library = WallpaperLibrary()
     library.setProperty("folders", [str(folder)])
-    library.setProperty("animation", "circle")
+    library.setProperty("transition", "circle")
     library.refresh()
     until(lambda: not library.property("scanning"))
     library.setWallpaper(str(folder / "wallpaper 1.png"))
@@ -416,7 +470,7 @@ def test_a_refused_pick_keeps_the_gallery_open(desktop: FakeDesktop, folder: Pat
     widget, host, _engine, warnings = load_widget(folder)
     window = open_gallery(widget)
     # A transition still playing
-    monkeypatch.setattr(WallpaperManager, "_engine", FakeEngine("wallpaper 1.png", "circle", ""))
+    monkeypatch.setattr(WallpaperManager, "_engine", FakeEngine("wallpaper 1.png", "circle", 800, ""))
     press(window, Qt.Key.Key_Return)
     # Longer than the gallery takes to fade out and close
     wait(400)

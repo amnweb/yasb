@@ -40,11 +40,12 @@ class WallpaperManager:
         cls,
         image_path: str,
         monitor_id: str | None = None,
-        animation: str = "",
+        transition: str = "",
+        duration_ms: int = 0,
         announce: pyqtBoundSignal | None = None,
     ) -> bool:
-        """Sets *image_path* on *monitor_id*, or on every screen after the transition *animation* when there is one,
-        then, once Windows took it, emits *announce* with the path.
+        """Sets *image_path* on *monitor_id*, or on every screen after the *transition* when there is one,
+        then, once Windows took it, emits *announce* with the path. A transition of no length is none.
 
         False while a transition still plays, and nothing is set.
         """
@@ -52,9 +53,9 @@ class WallpaperManager:
             if cls._engine.playing:
                 return False
             cls._engine.close()
-        if animation and monitor_id is None:
+        if transition and duration_ms > 0 and monitor_id is None:
             try:
-                engine = WallpaperEngine(image_path, animation, cls._shown_wallpaper())
+                engine = WallpaperEngine(image_path, transition, duration_ms, cls._shown_wallpaper())
             except Exception:
                 logging.exception("Wallpaper engine failed, setting the wallpaper without it")
             else:

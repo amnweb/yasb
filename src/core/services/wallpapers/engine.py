@@ -24,20 +24,19 @@ Verified against screenshots of the real desktop on Windows 11 26100.
 
 import ctypes
 import logging
-import math
 import os
 import winreg
 from ctypes import COMError, wintypes
 from datetime import timedelta
 from functools import cache
-from typing import Any, override
+from typing import override
 
 from PyQt6.QtCore import QCoreApplication, QObject, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QGuiApplication, QImage, QImageReader, QPainter
-from winrt.windows.ui.composition import CompositionClip, Compositor
 from winrt.windows.ui.composition.desktop import DesktopWindowTarget
 from winrt.windows.ui.composition.interop import create_desktop_window_target
 
+from core.services.wallpapers.transitions import TRANSITIONS, Scene
 from core.utils.win32.bindings.kernel32 import GetLastError, GetModuleHandle
 from core.utils.win32.bindings.user32 import (
     MONITORENUMPROC,
@@ -565,8 +564,6 @@ def _window_class() -> str:
 
 
 class WallpaperEngine(QObject):
-    _ANIMATION_MS = 800
-
     # The animation is over: set the wallpaper, whose path it carries
     finished = pyqtSignal(str)
     # Windows took the wallpaper: the manager emits it once SetWallpaper succeeds, for whoever asked for it
@@ -574,11 +571,12 @@ class WallpaperEngine(QObject):
     # The window is off the desktop: Windows destroyed it, putting the wallpaper up, or the engine closed it
     closed = pyqtSignal()
 
-    def __init__(self, image_path: str, animation: str = "circle", shown_path: str = "") -> None:
+    def __init__(self, image_path: str, transition: str, duration_ms: int, shown_path: str = "") -> None:
         """*shown_path* is the wallpaper Windows was last given for every screen, "" when the screens differ."""
         super().__init__()
         self._image_path = image_path
-        self._animation = animation
+        self._transition = transition
+        self._duration_ms = duration_ms
         # Windows rewrites its transcoded copy some time after SetWallpaper, so that copy can still be the wallpaper
         # before, or half written, when a transition starts soon after one ends
         self._old_path = shown_path if os.path.isfile(shown_path) else _transcoded_wallpaper_path()
@@ -646,83 +644,29 @@ class WallpaperEngine(QObject):
             return
         self._shown = True
         # The compositor plays the animation by itself; this only tells when it is over
-        QTimer.singleShot(self._ANIMATION_MS, self._on_finished)
+        QTimer.singleShot(self._duration_ms, self._on_finished)
 
     def _show(self, old: list[QImage], new: list[QImage]) -> None:
-        """Each monitor shows the old wallpaper, and the new one grows in front of it through the animated clips."""
+        """Each monitor shows the old wallpaper, and its transition brings the new one in front of it."""
         shared = compositor()
         root = shared.create_container_visual()
+        transition = TRANSITIONS.get(self._transition, Scene.reveal)
+        duration = timedelta(milliseconds=self._duration_ms)
         for (x, y, width, height, _), old_image, new_image in zip(_physical_areas(self._areas), old, new):
-            monitor = shared.create_sprite_visual()
+            monitor = shared.create_container_visual()
             monitor.offset = (x, y, 0)
             monitor.size = (width, height)
-            monitor.brush = shared.create_surface_brush(drawing_surface(old_image))
+            monitor.clip = shared.create_inset_clip()
+            wallpaper = shared.create_sprite_visual()
+            wallpaper.size = (width, height)
+            wallpaper.brush = shared.create_surface_brush(drawing_surface(old_image))
+            monitor.children.insert_at_top(wallpaper)
             brush = shared.create_surface_brush(drawing_surface(new_image))
-            for clip in self._reveal_clips(shared, width, height):
-                reveal = shared.create_sprite_visual()
-                reveal.size = (width, height)
-                reveal.brush = brush
-                if clip is not None:
-                    reveal.clip = clip
-                # A visual's children draw in front of its own brush
-                monitor.children.insert_at_top(reveal)
+            transition(Scene(shared, monitor, wallpaper, brush, width, height, duration))
             root.children.insert_at_top(monitor)
         self._target = create_desktop_window_target(shared, self.hwnd)
         self._target.root = root
         ShowWindow(self.hwnd, SW_SHOWNA)
-
-    def _reveal_clips(self, shared: Compositor, width: int, height: int) -> list[CompositionClip | None]:
-        """The clips the new wallpaper shows through on one monitor, already animating; None shows it at once."""
-        # The centre the circle and diamond grow from, rounded down as the GDI version did
-        cx, cy = width // 2, height // 2
-        if self._animation in ("circle", "slide_top"):
-            if self._animation == "slide_top":
-                cy = 0
-            # Until it reaches the farthest corner
-            reach = max(math.hypot(x - cx, y - cy) for x in (0, width) for y in (0, height))
-            ellipse = shared.create_ellipse_geometry()
-            ellipse.center = (cx, cy)
-            ellipse.radius = (0.0, 0.0)
-            ellipse.start_animation(
-                "Radius", self._ease_out(shared.create_vector2_key_frame_animation(), (0.0, 0.0), (reach, reach))
-            )
-            return [shared.create_geometric_clip(ellipse)]
-        if self._animation == "diamond":
-            # A square turned on its corner, whose half diagonal reaches the farthest corner
-            side = (max(cx, width - cx) + max(cy, height - cy)) * math.sqrt(2)
-            square = shared.create_rectangle_geometry()
-            square.offset = (cx - side / 2, cy - side / 2)
-            square.size = (side, side)
-            diamond = shared.create_geometric_clip(square)
-            diamond.center_point = (cx, cy)
-            diamond.rotation_angle_in_degrees = 45
-            diamond.scale = (0.0, 0.0)
-            diamond.start_animation(
-                "Scale", self._ease_out(shared.create_vector2_key_frame_animation(), (0.0, 0.0), (1.0, 1.0))
-            )
-            return [diamond]
-        if self._animation == "split":
-            # A band grows from the top edge and one from the bottom edge, meeting in the middle
-            top, bottom = shared.create_inset_clip(), shared.create_inset_clip()
-            top.bottom_inset = bottom.top_inset = height
-            top.start_animation(
-                "BottomInset", self._ease_out(shared.create_scalar_key_frame_animation(), height, height / 2)
-            )
-            bottom.start_animation(
-                "TopInset", self._ease_out(shared.create_scalar_key_frame_animation(), height, height / 2)
-            )
-            return [top, bottom]
-        return [None]
-
-    def _ease_out(self, animation: Any, start: Any, end: Any) -> Any:
-        """animation from start to end over the transition's length, easing out like Qt's OutQuad, 2p - p^2, which is
-        exactly the cubic Bezier through control points (1/3, 2/3) and (2/3, 1)."""
-        animation.insert_key_frame(0.0, start)
-        animation.insert_key_frame(
-            1.0, end, compositor().create_cubic_bezier_easing_function((1 / 3, 2 / 3), (2 / 3, 1.0))
-        )
-        animation.duration = timedelta(milliseconds=self._ANIMATION_MS)
-        return animation
 
     def _on_finished(self) -> None:
         if not self._committed:

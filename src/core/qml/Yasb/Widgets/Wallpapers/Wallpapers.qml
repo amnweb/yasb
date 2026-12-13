@@ -15,8 +15,10 @@ Item {
 
         // Folders searched for wallpapers, subfolders included; empty for your Pictures folder
         property list<string> folders: []
-        // Transition before a wallpaper is set on every screen: circle, slide_top, diamond, split or "" for none
-        property string animation: ""
+        // Transition before a wallpaper is set on every screen, one the Wallpapers service docs list, or "" for none
+        property string transition: ""
+        // How long that transition plays, in milliseconds; 0 sets the wallpaper without one
+        property int transitionDuration: 800
         // Commands run through cmd.exe, out of sight, once a wallpaper is set, after its transition. {image} becomes
         // the image's path, so 'matugen image "{image}"' themes the bar from it. A command still running from the last
         // wallpaper is not run again.
@@ -187,7 +189,8 @@ Item {
         id: library
 
         folders: wallpapers.settings.folders
-        animation: wallpapers.settings.animation
+        transition: wallpapers.settings.transition
+        transitionDuration: wallpapers.settings.transitionDuration
         onWallpaperSet: path => {
             for (let i = 0; i < runAfterCommands.count; i++) {
                 const process = runAfterCommands.objectAt(i) as Process
