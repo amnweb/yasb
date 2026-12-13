@@ -115,9 +115,7 @@ class BluetoothMonitor(QObject):
     """The radio and connected devices for the bar, and while watching, the devices for the popup."""
 
     statusChanged = pyqtSignal()
-    busyChanged = pyqtSignal()
-    pendingChanged = pyqtSignal()
-    errorChanged = pyqtSignal()
+    stateChanged = pyqtSignal()
     settingsChanged = pyqtSignal()
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -169,16 +167,16 @@ class BluetoothMonitor(QObject):
     def nearby(self) -> DeviceList:
         return self._nearby_list
 
-    @qml_property(bool, notify=busyChanged)
+    @qml_property(bool, notify=stateChanged)
     def busy(self) -> bool:
         return self._busy
 
     # Address of the device being connected or disconnected, or empty
-    @qml_property(str, notify=pendingChanged)
+    @qml_property(str, notify=stateChanged)
     def pending(self) -> str:
         return self._pending
 
-    @qml_property(str, notify=errorChanged)
+    @qml_property(str, notify=stateChanged)
     def error(self) -> str:
         return self._error
 
@@ -195,8 +193,9 @@ class BluetoothMonitor(QObject):
             self._show_nearby()
             self.refresh()
         else:
-            self._set_pending("")
+            self._pending = ""
             self._set_busy(False)
+            self.stateChanged.emit()
 
     # Refresh and track the devices while the popup is open
     watching = pyqtProperty(bool, _get_watching, _set_watching, notify=settingsChanged)
@@ -236,7 +235,8 @@ class BluetoothMonitor(QObject):
     def _start_pending(self, address: str) -> bool:
         if self._pending:
             return False
-        self._set_pending(address)
+        self._pending = address
+        self.stateChanged.emit()
         return True
 
     def _set_radio(self, on: bool, connected: list[str]) -> None:
@@ -247,17 +247,12 @@ class BluetoothMonitor(QObject):
     def _set_busy(self, busy: bool) -> None:
         if busy != self._busy:
             self._busy = busy
-            self.busyChanged.emit()
-
-    def _set_pending(self, address: str) -> None:
-        if address != self._pending:
-            self._pending = address
-            self.pendingChanged.emit()
+            self.stateChanged.emit()
 
     def _set_error(self, error: str) -> None:
         if error != self._error:
             self._error = error
-            self.errorChanged.emit()
+            self.stateChanged.emit()
 
     def _show_error(self, error: str) -> None:
         self._set_error(error)
@@ -317,6 +312,7 @@ class BluetoothMonitor(QObject):
         self._show_nearby()
 
     def _on_connection_finished(self, success: bool, message: str, _device: DeviceInfo) -> None:
-        self._set_pending("")
+        self._pending = ""
+        self.stateChanged.emit()
         if not success and self._watching:
             self._show_error(message)

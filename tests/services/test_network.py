@@ -514,10 +514,13 @@ def test_without_a_wifi_adapter_nothing_is_an_error(client: FakeWlan, wifi: Wifi
     assert wifi.property("available") is False and wifi.property("error") == ""
 
 
-def test_without_a_wifi_adapter_a_scan_on_each_switch_change_scans_once(client: FakeWlan, wifi: WifiNetworks):
-    client.scan_result = ScanStatus.UNAVAILABLE
-    wifi.enabledChanged.connect(wifi.scan)
+@pytest.mark.parametrize("result", [ScanStatus.SUCCESS, ScanStatus.UNAVAILABLE])
+def test_a_handler_that_scans_on_each_state_change_scans_once(result: ScanStatus, client: FakeWlan, wifi: WifiNetworks):
+    client.scan_result = result
+    wifi.stateChanged.connect(wifi.scan)
     wifi.setProperty("watching", True)
+    wait(50)
+    client.notification(WlanNotificationAcm.SCAN_COMPLETE)
     wait(50)
     assert client.scans == 1
 
@@ -566,12 +569,15 @@ def test_a_wrong_password_reports_its_error_code(wifi: WifiNetworks, monkeypatch
         return WiFiConnectionStatus.INVALID_CREDENTIAL
 
     monkeypatch.setattr(wifi_module.wlan, "connect", connect)
+    seen: list[tuple[bool, str]] = []
+    wifi.stateChanged.connect(lambda: seen.append((wifi.property("connecting"), wifi.property("error"))))
     wifi.connectTo("Neighbour", "hunter22", False)
     assert wifi.property("connecting") is True and wifi.property("connectingTo") == "Neighbour"
     wait(100)
     assert joined == [("Neighbour", "hunter22", False, False)]
     assert wifi.property("connecting") is False
     assert wifi.property("error") == "invalidCredential"
+    assert seen == [(True, ""), (False, "invalidCredential")]
 
 
 def test_a_connection_that_fails_stops_connecting(wifi: WifiNetworks, monkeypatch: pytest.MonkeyPatch):
