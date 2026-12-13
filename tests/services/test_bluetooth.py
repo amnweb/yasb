@@ -235,6 +235,18 @@ def test_one_connection_at_a_time_and_a_failure_explains(manager: FakeManager):
     assert manager.calls[-1] == ("disconnect", HEADPHONES.address)
 
 
+def test_a_refresh_when_a_connection_ends_runs_once(manager: FakeManager):
+    monitor = BluetoothMonitor()
+    monitor.setProperty("watching", True)
+    monitor.pendingChanged.connect(lambda: monitor.property("pending") or monitor.refresh())
+    monitor.connectDevice(MOUSE.address)
+    manager.connection_finished.emit(True, "", MOUSE)
+    manager.status(True, MOUSE)
+    manager.status(True, MOUSE)
+    assert manager.calls.count("refresh") == 2
+    sip.delete(monitor)
+
+
 def test_the_popup_lists_the_devices_with_their_actions(manager: FakeManager, widget: tuple[QQuickItem, list[str]]):
     item, warnings = widget
     manager.status(True, HEADPHONES, MOUSE)

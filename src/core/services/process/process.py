@@ -245,7 +245,14 @@ class Process(QObject):
     """Runs a program and gives what it printed. See the examples at the top of this file."""
 
     settingsChanged = pyqtSignal()
-    changed = pyqtSignal()
+    outputChanged = pyqtSignal()
+    errorOutputChanged = pyqtSignal()
+    dataChanged = pyqtSignal()
+    exitCodeChanged = pyqtSignal()
+    runningChanged = pyqtSignal()
+    errorChanged = pyqtSignal()
+    lastRunChanged = pyqtSignal()
+    durationChanged = pyqtSignal()
     # Each line as it is printed, with format lines as text and with jsonLines parsed
     received = pyqtSignal("QVariant")
     finished = pyqtSignal(int)
@@ -311,42 +318,69 @@ class Process(QObject):
         if name in ("interval", "active"):
             self._timer.start(0)
 
+    def _state(self) -> tuple[Any, ...]:
+        return (
+            self._output,
+            self._error_output,
+            self._data,
+            self._exit_code,
+            self._handle is not None,
+            self._error,
+            self._last_run,
+            self._duration,
+        )
+
+    def _announce(self, old: tuple[Any, ...]) -> None:
+        signals = (
+            self.outputChanged,
+            self.errorOutputChanged,
+            self.dataChanged,
+            self.exitCodeChanged,
+            self.runningChanged,
+            self.errorChanged,
+            self.lastRunChanged,
+            self.durationChanged,
+        )
+        for signal, before, after in zip(signals, old, self._state(), strict=True):
+            if before != after:
+                signal.emit()
+
     def _tick(self) -> None:
         if self.settings["active"] and self.settings["interval"] > 0:
             self.run()
 
-    @qml_property("QVariant", notify=changed)
+    @qml_property("QVariant", notify=outputChanged)
     def output(self) -> Any:
         return self._output
 
-    @qml_property(str, notify=changed)
+    @qml_property(str, notify=errorOutputChanged)
     def errorOutput(self) -> str:
         return self._error_output
 
     # The output parsed, with format json or jsonLines
-    @qml_property("QVariant", notify=changed)
+    @qml_property("QVariant", notify=dataChanged)
     def data(self) -> Any:
         return self._data
 
-    @qml_property(int, notify=changed)
+    @qml_property(int, notify=exitCodeChanged)
     def exitCode(self) -> int:
         return self._exit_code
 
-    @qml_property(bool, notify=changed)
+    @qml_property(bool, notify=runningChanged)
     def running(self) -> bool:
         return self._handle is not None
 
     # What went wrong in the last run; empty when it went well. A run that went wrong keeps the last good output.
-    @qml_property(str, notify=changed)
+    @qml_property(str, notify=errorChanged)
     def error(self) -> str:
         return self._error
 
     # When the last run started, in milliseconds since the epoch, and how long it took
-    @qml_property(float, notify=changed)
+    @qml_property(float, notify=lastRunChanged)
     def lastRun(self) -> float:
         return self._last_run
 
-    @qml_property(int, notify=changed)
+    @qml_property(int, notify=durationChanged)
     def duration(self) -> int:
         return self._duration
 
@@ -357,6 +391,7 @@ class Process(QObject):
         command = self.settings["command"]
         if self._handle is not None or not (command.strip() if isinstance(command, str) else command):
             return
+        old = self._state()
         self._run_number += 1
         number = self._run_number
         handle = self._handle = _Handle()
@@ -406,7 +441,7 @@ class Process(QObject):
             return
         self._started = time.monotonic()
         self._last_run = int(time.time() * 1000)
-        self.changed.emit()
+        self._announce(old)
 
     @pyqtSlot()
     def start(self) -> None:
@@ -429,19 +464,21 @@ class Process(QObject):
     def _on_line(self, number: int, value: Any) -> None:
         if number != self._run_number:
             return
+        old = self._state()
         if isinstance(value, ValueError):
             self._error = str(value)
         elif self.settings["format"] == "lines":
             self._output = value
         else:
             self._data, self._error = value, ""
-        self.changed.emit()
+        self._announce(old)
         if not isinstance(value, ValueError):
             self.received.emit(value)
 
     def _on_done(self, number: int, outcome: Outcome) -> None:
         if number != self._run_number:
             return
+        old = self._state()
         self._handle = None
         self._exit_code = outcome.exit_code
         self._duration = int((time.monotonic() - self._started) * 1000)
@@ -453,7 +490,7 @@ class Process(QObject):
                 self._data = outcome.data
         if outcome.error:
             logging.warning("Command %r: %s", self.settings["command"], outcome.error)
-        self.changed.emit()
+        self._announce(old)
         if outcome.error:
             self.failed.emit(outcome.error)
         else:

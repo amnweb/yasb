@@ -192,7 +192,12 @@ class WifiNetworks(QObject):
     """Nearby Wi-Fi networks and the Wi-Fi switch, scanned and tracked while watching."""
 
     settingsChanged = pyqtSignal()
-    stateChanged = pyqtSignal()
+    availableChanged = pyqtSignal()
+    enabledChanged = pyqtSignal()
+    scanningChanged = pyqtSignal()
+    connectingChanged = pyqtSignal()
+    connectingToChanged = pyqtSignal()
+    errorChanged = pyqtSignal()
     _networksRead = pyqtSignal(object)
     _scanned = pyqtSignal(str, object)
     _notified = pyqtSignal(int)
@@ -255,8 +260,7 @@ class WifiNetworks(QObject):
             self._worker.submit(self._radio_watch.stop)
             self._worker.submit(self._wlan.close)
             self._scan_timer.stop()
-            self._scanning = False
-            self.stateChanged.emit()
+            self._set_scanning(False)
 
     # Scan and track networks while the popup is open.
     watching = pyqtProperty(bool, _get_watching, _set_watching, notify=settingsChanged)
@@ -267,38 +271,63 @@ class WifiNetworks(QObject):
         return self._networks
 
     # The PC has a Wi-Fi adapter, known after the first scan.
-    @qml_property(bool, notify=stateChanged)
+    @qml_property(bool, notify=availableChanged)
     def available(self) -> bool:
         return self._available
 
     # Wi-Fi is turned on.
-    @qml_property(bool, notify=stateChanged)
+    @qml_property(bool, notify=enabledChanged)
     def enabled(self) -> bool:
         return self._enabled
 
-    @qml_property(bool, notify=stateChanged)
+    @qml_property(bool, notify=scanningChanged)
     def scanning(self) -> bool:
         return self._scanning
 
-    @qml_property(bool, notify=stateChanged)
+    @qml_property(bool, notify=connectingChanged)
     def connecting(self) -> bool:
         return self._connecting is not None
 
     # SSID being joined; empty for a hidden network.
-    @qml_property(str, notify=stateChanged)
+    @qml_property(str, notify=connectingToChanged)
     def connectingTo(self) -> str:
         return self._connecting or ""
 
     # Empty, or accessDenied (location access is off), scanFailed, radioDenied, connectFailed, invalidCredential,
     # networkNotAvailable, timeout, accessRevoked or unsupportedAuthenticationProtocol
-    @qml_property(str, notify=stateChanged)
+    @qml_property(str, notify=errorChanged)
     def error(self) -> str:
         return self._error
 
+    def _set_available(self, available: bool) -> None:
+        if available != self._available:
+            self._available = available
+            self.availableChanged.emit()
+
+    def _set_enabled(self, enabled: bool) -> None:
+        if enabled != self._enabled:
+            self._enabled = enabled
+            self.enabledChanged.emit()
+
+    def _set_scanning(self, scanning: bool) -> None:
+        if scanning != self._scanning:
+            self._scanning = scanning
+            self.scanningChanged.emit()
+
+    def _set_connecting(self, ssid: str | None) -> None:
+        old, self._connecting = self._connecting, ssid
+        if (old is None) != (ssid is None):
+            self.connectingChanged.emit()
+        if (old or "") != (ssid or ""):
+            self.connectingToChanged.emit()
+
+    def _set_error(self, error: str) -> None:
+        if error != self._error:
+            self._error = error
+            self.errorChanged.emit()
+
     def _clear_error(self) -> None:
-        if self._error:
-            self._error = ""
-            self.stateChanged.emit()
+        self._set_error("")
 
     def _on_wlan(self, data: WLAN_NOTIFICATION_DATA) -> None:
         self._notified.emit(data.NotificationCode)
@@ -321,9 +350,8 @@ class WifiNetworks(QObject):
     def scan(self) -> None:
         if self._scanning:
             return
-        self._scanning = True
         self._scan_timer.start()
-        self.stateChanged.emit()
+        self._set_scanning(True)
         client = self._wlan
 
         def scan() -> None:
@@ -335,21 +363,19 @@ class WifiNetworks(QObject):
 
     def _on_scanned(self, result: str, networks: list[WifiNetwork]) -> None:
         status = ScanStatus(result)
-        self._available = status != ScanStatus.UNAVAILABLE
+        self._set_available(status != ScanStatus.UNAVAILABLE)
         if status in (ScanStatus.SUCCESS, ScanStatus.ADAPTER_OFF):
-            self._enabled = status == ScanStatus.SUCCESS
+            self._set_enabled(status == ScanStatus.SUCCESS)
         if status != ScanStatus.SUCCESS:
             self._scan_timer.stop()
-            self._scanning = False
             self._error_timer.stop()
-            self._error = SCAN_ERRORS.get(status, "")
             self._networks.update([])
-            self.stateChanged.emit()
+            self._set_scanning(False)
+            self._set_error(SCAN_ERRORS.get(status, ""))
             return
         # Keep connection errors until their timer expires; clear scan errors on success.
         if not self._error_timer.isActive():
-            self._error = ""
-        self.stateChanged.emit()
+            self._set_error("")
         self._on_networks(networks)
 
     def _read_networks(self) -> None:
@@ -388,22 +414,19 @@ class WifiNetworks(QObject):
 
     def _on_scan_finished(self) -> None:
         self._scan_timer.stop()
-        if self._scanning:
-            self._scanning = False
-            self.stateChanged.emit()
+        self._set_scanning(False)
 
     def _on_radio(self, on: bool) -> None:
         if on == self._enabled:
             return
-        self._enabled = on
         if not on:
             # A scan cannot finish once the radio is off, and its results and errors no longer apply.
             self._scan_timer.stop()
-            self._scanning = False
             self._networks.update([])
+            self._set_scanning(False)
             if self._error in SCAN_ERRORS.values():
-                self._error = ""
-        self.stateChanged.emit()
+                self._set_error("")
+        self._set_enabled(on)
         if on and self._watching:
             self.scan()
 
@@ -433,10 +456,9 @@ class WifiNetworks(QObject):
     def _connect(self, ssid: str, password: str, auto_connect: bool, hidden: bool) -> None:
         if self._connecting is not None or not ssid:
             return
-        self._connecting = "" if hidden else ssid
         self._error_timer.stop()
-        self._error = ""
-        self.stateChanged.emit()
+        self._set_error("")
+        self._set_connecting("" if hidden else ssid)
 
         def join() -> None:
             # Always answer, so a failure cannot leave the network connecting.
@@ -454,18 +476,16 @@ class WifiNetworks(QObject):
         self._run(join)
 
     def _on_connected(self, error: str) -> None:
-        self._connecting = None
+        # The error is set first, so a handler of connectingChanged sees why it stopped
         if error:
             self._on_failed(error)
-        else:
-            self.stateChanged.emit()
+        self._set_connecting(None)
         self._read_networks()
 
     def _on_failed(self, error: str) -> None:
         logger.warning("Wi-Fi request failed: %s", error)
-        self._error = error
         self._error_timer.start()
-        self.stateChanged.emit()
+        self._set_error(error)
 
     @pyqtSlot()
     def disconnectNetwork(self) -> None:

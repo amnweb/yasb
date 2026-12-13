@@ -514,6 +514,14 @@ def test_without_a_wifi_adapter_nothing_is_an_error(client: FakeWlan, wifi: Wifi
     assert wifi.property("available") is False and wifi.property("error") == ""
 
 
+def test_without_a_wifi_adapter_a_scan_on_each_switch_change_scans_once(client: FakeWlan, wifi: WifiNetworks):
+    client.scan_result = ScanStatus.UNAVAILABLE
+    wifi.enabledChanged.connect(wifi.scan)
+    wifi.setProperty("watching", True)
+    wait(50)
+    assert client.scans == 1
+
+
 def test_a_failed_scan_reports_its_error_code(client: FakeWlan, wifi: WifiNetworks):
     client.scan_result = ScanStatus.ACCESS_DENIED
     wifi.setProperty("watching", True)
