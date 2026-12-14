@@ -106,7 +106,7 @@ Item {
         id: flick
 
         anchors.fill: parent
-        contentHeight: column.implicitHeight + 56
+        contentHeight: column.implicitHeight + 72
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
@@ -115,7 +115,7 @@ Item {
             id: column
 
             x: 24
-            y: 16
+            y: 32
             width: Math.min(flick.width - 48, 720)
             spacing: 4
 

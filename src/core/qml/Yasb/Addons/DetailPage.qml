@@ -14,10 +14,18 @@ Item {
     required property var addon
 
     readonly property bool ready: !!addon
-    readonly property var row: ready ? host.installedRow(addon.id) : null
     readonly property bool busy: ready && host.addons.busy.includes(addon.id)
     // install, update or installed
     readonly property string offer: ready ? host.action(addon) : "install"
+    readonly property var more: {
+        if (!ready)
+            return []
+        const popular = host.addons.popular
+        return host.addons.addons.filter(other => other.type === addon.type && other.id !== addon.id)
+            .sort((a, b) => (popular[b.id] ?? 0) - (popular[a.id] ?? 0) || b.released.localeCompare(a.released))
+            .slice(0, 6)
+    }
+    readonly property bool wide: flick.width >= 1000
     readonly property list<string> gallery: ready ? (addon.cover ? [addon.cover] : []).concat(addon.previews) : []
     property string about
     property string changes
@@ -99,7 +107,7 @@ Item {
         id: flick
 
         anchors.fill: parent
-        contentHeight: layout.implicitHeight + 72
+        contentHeight: layout.implicitHeight + 88
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
@@ -108,7 +116,7 @@ Item {
             id: layout
 
             x: 40
-            y: 48
+            y: 64
             width: flick.width - 80
             spacing: 12
             visible: page.ready
@@ -160,10 +168,7 @@ Item {
                         Layout.topMargin: 4
                         text: page.ready ? [
                             page.host.typeName(page.addon.type),
-                            qsTr("Version %1").arg(page.addon.version),
-                            qsTr("Released %1").arg(page.host.date(page.addon.released)),
-                            ...(page.row !== null && page.row.version > 0
-                                ? [qsTr("You have version %1").arg(page.row.version)] : [])
+                            qsTr("Released %1").arg(page.host.date(page.addon.released))
                         ].join("  ·  ") : ""
                         font.pixelSize: 12
                         color: Colors.secondaryText
@@ -172,6 +177,7 @@ Item {
 
                     Label {
                         Layout.fillWidth: true
+                        Layout.rightMargin: discover.visible && page.wide ? discover.width + columns.columnSpacing : 0
                         Layout.topMargin: 12
                         text: page.ready ? page.addon.description : ""
                         wrapMode: Text.Wrap
@@ -229,65 +235,192 @@ Item {
                 }
             }
 
-            Card {
-                visible: page.gallery.length > 0
-                heading: qsTr("Images")
+            GridLayout {
+                id: columns
 
-                Flow {
+                Layout.fillWidth: true
+                columns: page.wide ? 2 : 1
+                columnSpacing: 24
+                rowSpacing: 12
+
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 12
 
-                    Repeater {
-                        model: page.gallery
+                    Card {
+                        visible: page.gallery.length > 0
+                        heading: qsTr("Images")
 
-                        delegate: RoundedImage {
-                            id: thumb
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 8
 
-                            required property string modelData
-                            required property int index
+                            Repeater {
+                                model: page.gallery
 
-                            width: 106
-                            height: 106
-                            source: modelData
-                            fill: Colors.subtleFill
+                                delegate: RoundedImage {
+                                    id: thumb
 
-                            TapHandler {
-                                onTapped: viewer.show(thumb.index)
-                            }
+                                    required property string modelData
+                                    required property int index
 
-                            HoverHandler {
-                                cursorShape: Qt.PointingHandCursor
+                                    width: 106
+                                    height: 106
+                                    source: modelData
+                                    fill: Colors.subtleFill
+
+                                    TapHandler {
+                                        onTapped: viewer.show(thumb.index)
+                                    }
+
+                                    HoverHandler {
+                                        cursorShape: Qt.PointingHandCursor
+                                    }
+                                }
                             }
                         }
                     }
+
+                    BusyIndicator {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: running
+                        running: page.readmeLoading
+                    }
+
+                    Card {
+                        visible: page.about !== ""
+                        heading: qsTr("About")
+
+                        MarkdownView {
+                            Layout.fillWidth: true
+                            markdown: page.about
+                        }
+                    }
+
+                    Card {
+                        visible: page.changes !== ""
+                        heading: qsTr("What's new in this version")
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: page.changes
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                        }
+                    }
                 }
-            }
 
-            BusyIndicator {
-                Layout.alignment: Qt.AlignHCenter
-                visible: running
-                running: page.readmeLoading
-            }
+                ColumnLayout {
+                    id: discover
 
-            Card {
-                visible: page.about !== ""
-                heading: qsTr("About")
+                    Layout.fillWidth: !page.wide
+                    Layout.preferredWidth: page.wide ? 300 : -1
+                    Layout.alignment: Qt.AlignTop
+                    visible: page.more.length > 0
+                    spacing: 0
 
-                MarkdownView {
-                    Layout.fillWidth: true
-                    markdown: page.about
-                }
-            }
+                    Label {
+                        Layout.bottomMargin: 8
+                        text: qsTr("Discover more")
+                        font.pixelSize: 20
+                        font.weight: Font.DemiBold
+                    }
 
-            Card {
-                visible: page.changes !== ""
-                heading: qsTr("What's new in this version")
+                    GridLayout {
+                        id: moreGrid
 
-                Label {
-                    Layout.fillWidth: true
-                    text: page.changes
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                        columns: page.wide ? 1 : 2
+                        columnSpacing: 24
+                        rowSpacing: 16
+
+                        Repeater {
+                            model: page.more
+
+                            delegate: Item {
+                                id: other
+
+                                required property var modelData
+                                required property int index
+
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                implicitHeight: row.implicitHeight + 24
+
+                                Rectangle {
+                                    visible: other.index >= moreGrid.columns
+                                    x: row.x
+                                    y: -moreGrid.rowSpacing / 2
+                                    width: row.width
+                                    height: 1
+                                    color: page.host.divider
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 8
+                                    color: hover.hovered ? page.host.cardHover : "transparent"
+                                }
+
+                                RowLayout {
+                                    id: row
+
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: 12
+                                    spacing: 12
+
+                                    RoundedImage {
+                                        Layout.alignment: Qt.AlignTop
+                                        Layout.preferredWidth: 72
+                                        Layout.preferredHeight: 72
+                                        radius: 8
+                                        source: other.modelData.cover
+                                        fill: Colors.subtleFill
+                                        glyph: "\uE91B"
+                                        glyphSize: 28
+                                        glyphColor: Colors.secondaryText
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.alignment: Qt.AlignTop
+                                        Layout.fillWidth: true
+                                        spacing: 2
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: other.modelData.title
+                                            font.pixelSize: 16
+                                            font.weight: Font.DemiBold
+                                            wrapMode: Text.Wrap
+                                            maximumLineCount: 2
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: other.modelData.author
+                                            font.pixelSize: 12
+                                            color: Colors.secondaryText
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                }
+
+                                HoverHandler {
+                                    id: hover
+
+                                    cursorShape: Qt.PointingHandCursor
+                                }
+
+                                TapHandler {
+                                    onTapped: page.host.shown = other.modelData
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

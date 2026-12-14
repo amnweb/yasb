@@ -71,7 +71,7 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: 24
         anchors.rightMargin: 12
-        anchors.topMargin: 16
+        anchors.topMargin: page.home ? 0 : 32
         spacing: 12
 
         RowLayout {
@@ -175,11 +175,13 @@ Item {
                 width: grid.width
                 // By page.home and not promo.visible, which is false whenever the page itself is hidden, as while an
                 // addon is open: the header would collapse, and the view would come back past the card
-                height: page.home ? promo.implicitHeight + 12 : 0
+                height: page.home ? promo.implicitHeight + 44 : 0
 
                 PromoCard {
                     id: promo
 
+                    anchors.top: parent.top
+                    anchors.topMargin: 32
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.rightMargin: 12

@@ -11,19 +11,30 @@ TitleBarWindow {
 
     required property Addons addons
     property string startSection: "all"
+    property string startAddon
 
     title: qsTr("YASB Addons")
     minimumWidth: 860
     minimumHeight: 540
-    canGoBack: browsing.shown !== null
+    canGoBack: browsing.canGoBack
     searchPlaceholder: qsTr("Search YASB addons")
     searchMaximumLength: 24
-    onBack: browsing.shown = null
+    onBack: browsing.back()
     onSearchTextChanged: browsing.shown = null
 
     // A share of the free area of the screen, no less than the content needs and no more than it can use
     function fit(free: real, share: real, least: real, most: real): real {
         return Math.min(free, Math.max(least, Math.min(most, Math.round(free * share))))
+    }
+
+    function openAddon(id: string) {
+        if (addons.state === "loading") {
+            startAddon = id
+            return
+        }
+        const addon = addons.addons.find(row => row.id === id)
+        if (addon)
+            browsing.shown = addon
     }
 
     Component.onCompleted: {
@@ -62,6 +73,26 @@ TitleBarWindow {
             window.selectionDown = window.railOrder.indexOf(browsing.section) > window.railOrder.indexOf(window.lastSection)
             window.lastSection = browsing.section
         }
+    }
+
+    Connections {
+        target: window.addons
+        enabled: window.startAddon !== ""
+
+        function onListsChanged() {
+            browsing.shown = window.addons.addons.find(row => row.id === window.startAddon) ?? null
+            window.startAddon = ""
+        }
+    }
+
+    Shortcut {
+        sequence: "Alt+Left"
+        onActivated: browsing.back()
+    }
+
+    TapHandler {
+        acceptedButtons: Qt.BackButton
+        onTapped: browsing.back()
     }
 
     AddonsState {
@@ -225,7 +256,6 @@ TitleBarWindow {
                 id: content
 
                 anchors.fill: parent
-                anchors.topMargin: 16
                 spacing: 4
 
                 // Install statistics notice
@@ -233,7 +263,7 @@ TitleBarWindow {
                     Layout.fillWidth: true
                     Layout.leftMargin: 24
                     Layout.rightMargin: 24
-                    Layout.topMargin: 12
+                    Layout.topMargin: 28
                     Layout.bottomMargin: 4
                     implicitHeight: noticeRow.implicitHeight + 16
                     visible: window.addons.showNotice

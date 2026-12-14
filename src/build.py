@@ -152,6 +152,16 @@ msi_data = {
             '"[TARGETDIR]yasb.exe"',
             "TARGETDIR",
         ),
+        ("AddonsUriScheme", -1, "Software\\Classes\\yasb-addons", "", "URL:YASB Addons", "TARGETDIR"),
+        ("AddonsUriSchemeFlag", -1, "Software\\Classes\\yasb-addons", "URL Protocol", "", "TARGETDIR"),
+        (
+            "AddonsUriSchemeCommand",
+            -1,
+            "Software\\Classes\\yasb-addons\\shell\\open\\command",
+            "",
+            '"[TARGETDIR]yasb_addons.exe" "%1"',
+            "TARGETDIR",
+        ),
     ],
 }
 

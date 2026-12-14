@@ -21,7 +21,7 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: 24
         anchors.rightMargin: 24
-        anchors.topMargin: 16
+        anchors.topMargin: 32
         anchors.bottomMargin: 24
         spacing: 12
 
@@ -185,7 +185,7 @@ Item {
                     Button {
                         Layout.alignment: Qt.AlignVCenter
                         visible: row.modelData.update > 0 || row.busy
-                        text: row.busy ? qsTr("Working...") : qsTr("Update to v%1").arg(row.modelData.update)
+                        text: row.busy ? qsTr("Working...") : qsTr("Update")
                         highlighted: true
                         enabled: !row.busy && page.host.canStart(row.modelData.type)
                         onClicked: {

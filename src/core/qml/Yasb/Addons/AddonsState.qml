@@ -13,6 +13,14 @@ QtObject {
     property var shown: null
     property string query
     readonly property bool searching: query.trim() !== ""
+    property var past: []
+    property var here: null
+    readonly property bool canGoBack: past.length > 0
+
+    onSectionChanged: Qt.callLater(record)
+    onShownChanged: Qt.callLater(record)
+    onSearchingChanged: Qt.callLater(record)
+    Component.onCompleted: here = { section: section, shown: shown }
 
     readonly property color cardHover: Colors.dark ? Qt.alpha("#ffffff", 0.0837) : Qt.alpha("#f9f9f9", 0.5)
     readonly property color divider: Colors.dark ? Qt.alpha("#ffffff", 0.0837) : Qt.alpha("#000000", 0.0803)
@@ -36,6 +44,27 @@ QtObject {
     // Whether an install or update of this type can start now: a config waits for all others, and they for it
     function canStart(type: string): bool {
         return type === "config" ? addons.busy.length === 0 : !addons.configBusy
+    }
+
+    function record() {
+        if (section === "all" && shown === null && !searching) {
+            past = []
+            here = { section: section, shown: shown }
+            return
+        }
+        if (here.section === section && (here.shown?.id ?? "") === (shown?.id ?? ""))
+            return
+        past = [...past, here]
+        here = { section: section, shown: shown }
+    }
+
+    function back() {
+        if (past.length === 0)
+            return
+        here = past[past.length - 1]
+        past = past.slice(0, -1)
+        section = here.section
+        shown = here.shown
     }
 
     function showSection(name: string) {
