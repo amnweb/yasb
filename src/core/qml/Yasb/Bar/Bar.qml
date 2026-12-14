@@ -9,7 +9,8 @@ BarBase {
     property alias rightSlot: endItem
     property alias bottomSlot: endItem
 
-    readonly property var lengths: sectionLengths((vertical ? height : width) - 2 * padding)
+    readonly property var lengths: sectionLengths(vertical ? height - topPadding - bottomPadding
+        : width - leftPadding - rightPadding)
 
     // Stretching sections share the free space equally, but none gets shorter than its widgets
     function sectionLengths(available: real): var {

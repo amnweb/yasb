@@ -80,6 +80,30 @@ Pixels between the bar's ends and its first and last widgets.
 
 Default: `12`
 
+#### leftPadding : int
+
+Pixels between the bar's left side and its widgets.
+
+Default: `padding` on a top or bottom bar, `0` on a left or right bar
+
+#### rightPadding : int
+
+Pixels between the bar's right side and its widgets.
+
+Default: `padding` on a top or bottom bar, `0` on a left or right bar
+
+#### topPadding : int
+
+Pixels between the bar's top side and its widgets.
+
+Default: `0` on a top or bottom bar, `padding` on a left or right bar
+
+#### bottomPadding : int
+
+Pixels between the bar's bottom side and its widgets.
+
+Default: `0` on a top or bottom bar, `padding` on a left or right bar
+
 #### spacing : int
 
 Pixels between two widgets, for each WidgetSlot that doesn't set its own.

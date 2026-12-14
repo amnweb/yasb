@@ -323,6 +323,35 @@ def test_a_bar_file_sets_the_look(make_bar: MakeBar, widget_dir: Path):
     assert _left(bar, "a") == 20
 
 
+@pytest.mark.parametrize(
+    ("edge", "sides", "first", "last"),
+    [
+        ("top", "leftPadding: 20; topPadding: 5; bottomPadding: 3", "left", "right"),
+        ("left", "topPadding: 20; leftPadding: 5; rightPadding: 3", "top", "bottom"),
+    ],
+)
+def test_each_side_of_the_bar_has_its_own_padding(
+    make_bar: MakeBar, widget_dir: Path, edge: str, sides: str, first: str, last: str
+):
+    file = _bar_file(widget_dir, f"import Yasb.Bar\n\nBar {{\n    {sides}\n}}\n")
+    bar = make_bar(edge=edge, length=600, widgets={first: ["a"], last: ["d"]}, layout=file)
+    wait(50)
+    a, d = find_item(_root(bar), "a"), find_item(_root(bar), "d")
+    assert a is not None and d is not None
+    start, end = _position(bar, "a"), _position(bar, "d")
+    if edge == "top":
+        assert (start.x(), start.y(), a.height(), end.x() + d.width()) == (20, 5, 22, 600 - PADDING)
+    else:
+        assert (start.y(), start.x(), a.width(), end.y() + d.height()) == (20, 5, 22, 600 - PADDING)
+
+
+def test_auto_width_counts_the_left_and_right_padding(make_bar: MakeBar, widget_dir: Path):
+    file = _bar_file(widget_dir, "import Yasb.Bar\n\nBar {\n    leftPadding: 20\n    rightPadding: 4\n}\n")
+    bar = make_bar(length="auto", widgets=WIDGETS, layout=file)
+    wait(50)
+    assert _root(bar).width() == 20 + LEFT + 100 + 40 + 4
+
+
 def test_invalid_backdrop_shapes_leave_the_bar_without_blur(make_bar: MakeBar, widget_dir: Path):
     file = _bar_file(widget_dir, "import Yasb.Bar\n\nBar {\n    backdropShapes: [{ x: 0, y: 0 }]\n}\n")
     backdrop = make_bar(backdrop=True, layout=file)._backdrop_window

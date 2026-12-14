@@ -29,6 +29,10 @@ Item {
     property string backdropPath: ""
 
     property int padding: 12
+    property int leftPadding: vertical ? 0 : padding
+    property int rightPadding: vertical ? 0 : padding
+    property int topPadding: vertical ? padding : 0
+    property int bottomPadding: vertical ? padding : 0
     property int spacing: 12
     property real contentImplicitLength: longestContent()
     property list<string> slotNames: []
@@ -80,8 +84,8 @@ Item {
             })
     }
 
-    implicitWidth: vertical ? 0 : 2 * padding + contentImplicitLength
-    implicitHeight: vertical ? 2 * padding + contentImplicitLength : 0
+    implicitWidth: vertical ? 0 : leftPadding + rightPadding + contentImplicitLength
+    implicitHeight: vertical ? topPadding + bottomPadding + contentImplicitLength : 0
 
     ContextMenu.onRequested: position => {
         if (!pressedOnWidget)
@@ -119,9 +123,9 @@ Item {
 
         font: base.theme.bar.font
         anchors.fill: parent
-        anchors.leftMargin: base.vertical ? 0 : base.padding
-        anchors.rightMargin: base.vertical ? 0 : base.padding
-        anchors.topMargin: base.vertical ? base.padding : 0
-        anchors.bottomMargin: base.vertical ? base.padding : 0
+        anchors.leftMargin: base.leftPadding
+        anchors.rightMargin: base.rightPadding
+        anchors.topMargin: base.topPadding
+        anchors.bottomMargin: base.bottomPadding
     }
 }
