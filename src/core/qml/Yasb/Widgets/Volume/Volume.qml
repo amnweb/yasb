@@ -124,17 +124,7 @@ Item {
     }
 
     function placePopup() {
-        const start = mapToGlobal(0, 0)
-        const gap = settings.popupGap
-        let px = edge === "left" ? start.x + width + gap
-            : edge === "right" ? start.x - popup.width - gap : start.x + (width - popup.width) / 2
-        let py = edge === "top" ? start.y + height + gap
-            : edge === "bottom" ? start.y - popup.height - gap : start.y + (height - popup.height) / 2
-        const screen = volume.Screen
-        px = Math.max(screen.virtualX + 8, Math.min(px, screen.virtualX + screen.width - popup.width - 8))
-        py = Math.max(screen.virtualY + 8, Math.min(py, screen.virtualY + screen.desktopAvailableHeight - popup.height - 8))
-        popup.x = Math.round(px)
-        popup.y = Math.round(py)
+        popup.place(volume, edge, settings.popupGap, "center")
     }
 
     function togglePopup() {

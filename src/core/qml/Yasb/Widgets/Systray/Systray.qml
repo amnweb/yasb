@@ -24,7 +24,7 @@ Item {
         // Modifier used to pin or unpin an icon: ctrl, alt, or shift.
         property string pinModifier: "alt"
         property int iconsPerRow: 5
-        // Popup alignment relative to the button: left, right, or center.
+        // Where the popup lines up with the button: left, center or right; top, center or bottom on a vertical bar
         property string popupAlignment: "center"
         // Windows' own battery, volume and network icons
         property bool showBattery: false
@@ -98,49 +98,9 @@ Item {
         return Math.max(low, Math.min(value, high))
     }
 
-    // Place the popup popupGap away from the bar, lined up with the button, and inside the screen.
+    // The popup keeps its gap from the whole widget and lines up with its anchor, the button
     function placePopup() {
-        const button = toggle.mapToGlobal(0, 0)
-        const start = mapToGlobal(0, 0)
-        const gap = settings.popupGap
-        const margin = 8
-        let x
-        let y
-        switch (edge) {
-        case "bottom":
-            x = alignedPopupX(button.x)
-            y = start.y - popup.height - gap
-            break
-        case "left":
-            x = start.x + width + gap
-            y = button.y + (toggle.height - popup.height) / 2
-            break
-        case "right":
-            x = start.x - popup.width - gap
-            y = button.y + (toggle.height - popup.height) / 2
-            break
-        default:
-            x = alignedPopupX(button.x)
-            y = start.y + height + gap
-            break
-        }
-        const screen = systray.Screen
-        const right = screen.virtualX + screen.width - popup.width - margin
-        const bottom = screen.virtualY + screen.desktopAvailableHeight - popup.height - margin
-        popup.x = Math.round(clamp(x, screen.virtualX + margin, right))
-        popup.y = Math.round(clamp(y, screen.virtualY + margin, bottom))
-    }
-
-    // Where the popup starts along a horizontal bar, by popupAlignment
-    function alignedPopupX(buttonX: real): real {
-        switch (settings.popupAlignment) {
-        case "left":
-            return buttonX
-        case "center":
-            return buttonX + (toggle.width - popup.width) / 2
-        default:
-            return buttonX + toggle.width - popup.width
-        }
+        popup.place(systray, edge, settings.popupGap, settings.popupAlignment)
     }
 
     function togglePopup() {

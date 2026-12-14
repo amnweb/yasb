@@ -33,6 +33,7 @@ Item {
         property string hotkey: ""
         property string alternateHotkey: ""
         property int popupWidth: 404
+        // Where the popup lines up with the widget: left, center or right; top, center or bottom on a vertical bar
         property string popupAlignment: "center"
         property int maxListHeight: 360
         property color onlineColor: theme.colors.success
@@ -135,31 +136,7 @@ Item {
     }
 
     function placePopup() {
-        const start = mapToGlobal(0, 0)
-        const screen = serverMonitor.Screen
-        const gap = settings.popupGap
-        const margin = 8
-        let px
-        let py
-        switch (edge) {
-        case "left":
-            px = start.x + width + gap
-            py = start.y + (height - popup.height) / 2
-            break
-        case "right":
-            px = start.x - popup.width - gap
-            py = start.y + (height - popup.height) / 2
-            break
-        default:
-            px = settings.popupAlignment === "left" ? start.x
-                : settings.popupAlignment === "right" ? start.x + width - popup.width : start.x + (width - popup.width) / 2
-            py = edge === "bottom" ? start.y - popup.height - gap : start.y + height + gap
-            break
-        }
-        popup.x = Math.round(Math.max(screen.virtualX + margin,
-            Math.min(px, screen.virtualX + screen.width - popup.width - margin)))
-        popup.y = Math.round(Math.max(screen.virtualY + margin,
-            Math.min(py, screen.virtualY + screen.desktopAvailableHeight - popup.height - margin)))
+        popup.place(serverMonitor, edge, settings.popupGap, settings.popupAlignment)
     }
 
     function togglePopup() {

@@ -108,16 +108,7 @@ Label {
     }
 
     function placePopup() {
-        const start = mapToGlobal(0, 0)
-        let px = edge === "left" ? start.x + width + settings.popupGap
-            : edge === "right" ? start.x - calendar.width - settings.popupGap : start.x + (width - calendar.width) / 2
-        let py = edge === "top" ? start.y + height + settings.popupGap
-            : edge === "bottom" ? start.y - calendar.height - settings.popupGap : start.y + (height - calendar.height) / 2
-        const screen = clock.Screen
-        px = Math.max(screen.virtualX + 8, Math.min(px, screen.virtualX + screen.width - calendar.width - 8))
-        py = Math.max(screen.virtualY + 8, Math.min(py, screen.virtualY + screen.desktopAvailableHeight - calendar.height - 8))
-        calendar.x = Math.round(px)
-        calendar.y = Math.round(py)
+        calendar.place(clock, edge, settings.popupGap, "center")
     }
 
     // The theme's text colour, and the bar's font with the parts settings.font sets
