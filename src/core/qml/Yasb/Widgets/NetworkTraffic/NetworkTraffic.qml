@@ -50,6 +50,7 @@ Item {
         property real labelWidth: 0
         property int labelAlignment: Qt.AlignLeft
         property int popupWidth: 404
+        // Where the popup lines up with the widget: left, center or right; top, center or bottom on a vertical bar
         property string popupAlignment: "center"
         // Text on the bar takes the theme's colour, and labels the bar's font; parts set in font replace the bar's
         property color textColor: theme.colors.text
@@ -212,27 +213,7 @@ Item {
     }
 
     function placePopup() {
-        const start = mapToGlobal(0, 0)
-        const screen = networkTraffic.Screen
-        let px
-        let py
-        switch (edge) {
-        case "left":
-            px = start.x + width + settings.popupGap
-            py = start.y + (height - popup.height) / 2
-            break
-        case "right":
-            px = start.x - popup.width - settings.popupGap
-            py = start.y + (height - popup.height) / 2
-            break
-        default:
-            px = settings.popupAlignment === "left" ? start.x
-                : settings.popupAlignment === "right" ? start.x + width - popup.width : start.x + (width - popup.width) / 2
-            py = edge === "bottom" ? start.y - popup.height - settings.popupGap : start.y + height + settings.popupGap
-            break
-        }
-        popup.x = Math.round(Math.max(screen.virtualX + 8, Math.min(px, screen.virtualX + screen.width - popup.width - 8)))
-        popup.y = Math.round(Math.max(screen.virtualY + 8, Math.min(py, screen.virtualY + screen.desktopAvailableHeight - popup.height - 8)))
+        popup.place(networkTraffic, edge, settings.popupGap, settings.popupAlignment)
     }
 
     function togglePopup() {

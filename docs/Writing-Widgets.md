@@ -201,10 +201,7 @@ Item {
             popup.close()
             return
         }
-        const start = mapToGlobal(0, 0)
-        popup.x = Math.round(start.x + (width - popup.width) / 2)
-        popup.y = Math.round(bar.edge === "bottom" ? start.y - popup.height - settings.popupGap
-            : start.y + height + settings.popupGap)
+        popup.place(root, bar.edge, settings.popupGap, "center")
         busiest.run()
         popup.open()
     }

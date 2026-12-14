@@ -206,16 +206,7 @@ Item {
     }
 
     function placePopup() {
-        const start = mapToGlobal(0, 0)
-        let px = edge === "left" ? start.x + width + settings.popupGap
-            : edge === "right" ? start.x - renamePopup.width - settings.popupGap : start.x + (width - renamePopup.width) / 2
-        let py = edge === "top" ? start.y + height + settings.popupGap
-            : edge === "bottom" ? start.y - renamePopup.height - settings.popupGap : start.y + (height - renamePopup.height) / 2
-        const screen = windowsDesktops.Screen
-        px = Math.max(screen.virtualX + 8, Math.min(px, screen.virtualX + screen.width - renamePopup.width - 8))
-        py = Math.max(screen.virtualY + 8, Math.min(py, screen.virtualY + screen.desktopAvailableHeight - renamePopup.height - 8))
-        renamePopup.x = Math.round(px)
-        renamePopup.y = Math.round(py)
+        renamePopup.place(windowsDesktops, edge, settings.popupGap, "center")
     }
 
     function chooseWallpaper(number: int) {
