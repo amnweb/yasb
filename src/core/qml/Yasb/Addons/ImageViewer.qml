@@ -94,6 +94,7 @@ Popup {
     width: parent?.width ?? 0
     height: parent?.height ?? 0
     modal: true
+    focus: true
     padding: 0
     background: Rectangle {
         color: Qt.alpha("#000000", 0.85)
