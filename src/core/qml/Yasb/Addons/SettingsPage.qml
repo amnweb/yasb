@@ -138,8 +138,7 @@ Item {
             SettingRow {
                 glyph: "\uE895"
                 title: qsTr("Check for updates automatically")
-                body: qsTr("Get a notification when updates are available for your installed addons. Nothing is "
-                    + "installed without your approval.")
+                body: qsTr("Shows a notification when an addon has an update.")
                 checked: page.host.addons.checkUpdates
                 onToggled: checked => page.host.addons.setCheckUpdates(checked)
             }

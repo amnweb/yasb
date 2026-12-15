@@ -120,12 +120,15 @@ def report_install(addon_id: str, version: int, kind: str) -> None:
     threading.Thread(target=send, name="AddonsInstallCount").start()
 
 
-def _popular(data: bytes) -> dict[str, int]:
-    return {addon_id: int(counts["last_30_days"]) for addon_id, counts in json.loads(data)["addons"].items()}
+def _popular(data: bytes) -> dict[str, dict[str, int]]:
+    return {
+        addon_id: {"week": int(counts["last_7_days"]), "month": int(counts["last_30_days"])}
+        for addon_id, counts in json.loads(data)["addons"].items()
+    }
 
 
-def popularity() -> dict[str, int]:
-    """Each addon's installs of the last 30 days, by id."""
+def popularity() -> dict[str, dict[str, int]]:
+    """Each addon's installs of the last 7 and 30 days, by id."""
     saved = app_data_path(SUMMARY_FILE)
     try:
         fresh = time.time() - saved.stat().st_mtime < SUMMARY_EVERY

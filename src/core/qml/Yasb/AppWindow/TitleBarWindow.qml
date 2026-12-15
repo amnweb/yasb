@@ -13,6 +13,8 @@ Window {
     readonly property int titleBarHeight: 48
     property bool canGoBack: false
     property bool searchVisible: true
+    // Set while something is open over the title bar
+    property bool titleBarCovered: false
     property alias searchText: search.text
     property alias searchPlaceholder: search.placeholderText
     property alias searchMaximumLength: search.maximumLength
@@ -27,6 +29,8 @@ Window {
 
     // "maximize", "client" or "caption"
     function titleBarPart(x: real, y: real): string {
+        if (titleBarCovered)
+            return "client"
         if (maximizeButton.contains(maximizeButton.mapFromItem(null, x, y)))
             return "maximize"
         for (const item of [backButton, search, minimizeButton, closeButton].concat(Array.from(trailing.children))) {
@@ -104,11 +108,11 @@ Window {
                 Button {
                     id: backButton
 
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
+                    anchors.verticalCenter: parent.verticalCenter
                     anchors.right: parent.right
-                    anchors.margins: 2
+                    anchors.rightMargin: 2
                     width: 40
+                    height: search.height
                     flat: true
                     enabled: window.canGoBack
                     opacity: window.canGoBack ? 1 : 0

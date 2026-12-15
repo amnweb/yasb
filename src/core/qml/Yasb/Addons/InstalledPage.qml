@@ -19,8 +19,8 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
+        anchors.leftMargin: page.host.pageMargin
+        anchors.rightMargin: page.host.pageMargin
         anchors.topMargin: 32
         anchors.bottomMargin: 24
         spacing: 12
@@ -41,7 +41,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
                 text: page.updates > 0
-                    ? qsTr("%1 installed · %2 with an update").arg(page.host.addons.installed.length).arg(page.updates)
+                    ? qsTr("%1 installed · %2 to update").arg(page.host.addons.installed.length).arg(page.updates)
                     : qsTr("%1 installed").arg(page.host.addons.installed.length)
                 font.pixelSize: 12
                 color: Colors.secondaryText
@@ -72,7 +72,7 @@ Item {
             Label {
                 anchors.centerIn: parent
                 visible: page.host.addons.state !== "loading"
-                text: qsTr("Nothing installed yet. Pick an addon on Home, or install one from a GitHub link.")
+                text: qsTr("No addons installed yet.")
                 color: Colors.secondaryText
             }
         }
@@ -163,7 +163,7 @@ Item {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.fillWidth: true
                                 text: row.modelData.problem !== "" ? row.modelData.problem
-                                    : qsTr("Installed from a GitHub link, not reviewed by YASB's developers")
+                                    : qsTr("Installed from a GitHub link, not reviewed by us")
                                 font.pixelSize: 12
                                 color: Colors.cautionText
                                 elide: Text.ElideRight
@@ -185,7 +185,7 @@ Item {
                     Button {
                         Layout.alignment: Qt.AlignVCenter
                         visible: row.modelData.update > 0 || row.busy
-                        text: row.busy ? qsTr("Working...") : qsTr("Update")
+                        text: row.busy ? qsTr("Updating...") : qsTr("Update")
                         highlighted: true
                         enabled: !row.busy && page.host.canStart(row.modelData.type)
                         onClicked: {

@@ -15,7 +15,6 @@ TextArea {
     property color cautionColor: dark ? "#fce100" : "#9d5d00"
     property color criticalColor: dark ? "#ff99a4" : "#c42b1c"
     // The alert boxes
-    property color strokeColor: dark ? Qt.alpha("#000000", 0.1) : Qt.alpha("#000000", 0.0578)
     property color infoFill: dark ? Qt.alpha("#ffffff", 0.0326) : Qt.alpha("#f6f6f6", 0.5)
     property color successFill: dark ? "#393d1b" : "#dff6dd"
     property color cautionFill: dark ? "#433519" : "#fff4ce"
@@ -29,7 +28,6 @@ TextArea {
             success: successColor,
             caution: cautionColor,
             critical: criticalColor,
-            stroke: strokeColor,
             infoFill: infoFill,
             successFill: successFill,
             cautionFill: cautionFill,
@@ -49,7 +47,10 @@ TextArea {
     wrapMode: TextEdit.Wrap
     background: null
     onMarkdownChanged: show()
-    onDarkChanged: show()
+    // Later, once the colours have changed too
+    onDarkChanged: Qt.callLater(show)
+    onAccentColorChanged: if (markdown !== "")
+        Qt.callLater(show)
     // Images load after the text
     onContentHeightChanged: Markdown.fitImages(textDocument, width)
     onWidthChanged: Markdown.fitImages(textDocument, width)

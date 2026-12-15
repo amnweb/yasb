@@ -12,10 +12,10 @@ from PyQt6.QtGui import (
     QTextCursor,
     QTextDocument,
     QTextFormat,
-    QTextFrameFormat,
     QTextImageFormat,
     QTextLength,
     QTextListFormat,
+    QTextTableCellFormat,
     QTextTableFormat,
 )
 from PyQt6.QtQuick import QQuickTextDocument
@@ -44,7 +44,7 @@ _HEADING_SIZES = {1: 13.5, 2: 13.5, 3: 12}
 # Each alert's icon, icon colour and box colour
 _ALERTS = {
     "note": (chr(0xE946), "accent", "infoFill"),
-    "important": (chr(0xE946), "accent", "infoFill"),
+    "important": (chr(0xE946), "caution", "cautionFill"),
     "tip": (chr(0xE930), "success", "successFill"),
     "warning": (chr(0xE7BA), "caution", "cautionFill"),
     "caution": (chr(0xE783), "critical", "criticalFill"),
@@ -102,22 +102,27 @@ def strip_commit_links(changelog: str, repo_url: str = "") -> str:
 
 def _alert_boxes(document: QTextDocument, colors: dict[str, QColor]) -> None:
     """Turns each GitHub alert, a quote that starts with its marker, into a box."""
-    alerts: list[tuple[int, int, str]] = []
+    # Where each starts and ends, how long its marker is, and its kind
+    alerts: list[tuple[int, int, int, str]] = []
+    inside_alert = False
     block = document.begin()
     while block.isValid():
+        quoted = block.blockFormat().intProperty(QTextFormat.Property.BlockQuoteLevel) > 0
         marker = block.text().partition(" ")[0]
-        alert = (
-            _GFM_ALERT.match(marker) if block.blockFormat().intProperty(QTextFormat.Property.BlockQuoteLevel) else None
-        )
+        alert = _GFM_ALERT.match(marker) if quoted else None
+        end = block.position() + block.length() - 1
         if alert is not None:
-            alerts.append((block.position(), len(marker), alert[1].lower()))
+            alerts.append((block.position(), end, len(marker), alert[1].lower()))
+        elif quoted and inside_alert:
+            start, _, length, kind = alerts[-1]
+            alerts[-1] = (start, end, length, kind)
+        inside_alert = quoted and (inside_alert or alert is not None)
         block = block.next()
     cursor = QTextCursor(document)
     # Its own change: Qt finds the new tables only once it ends
     cursor.beginEditBlock()
-    for position, marker, kind in reversed(alerts):
+    for position, end, marker, kind in reversed(alerts):
         glyph, color, fill = _ALERTS[kind]
-        end = position + document.findBlock(position).length() - 1
         cursor.setPosition(min(position + marker + 1, end))
         cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
         message = cursor.selection()
@@ -130,15 +135,15 @@ def _alert_boxes(document: QTextDocument, colors: dict[str, QColor]) -> None:
         empty.setProperty(_ALERT_BOX, True)
         cursor.setBlockFormat(empty)
         box = QTextTableFormat()
-        box.setBorder(1)
-        box.setBorderStyle(QTextFrameFormat.BorderStyle.BorderStyle_Solid)
-        box.setBorderBrush(colors["stroke"])
+        box.setBorder(0)
         box.setBackground(colors[fill])
-        box.setCellPadding(12)
         box.setCellSpacing(0)
         box.setWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
         box.setProperty(_ALERT_BOX, True)
-        table = cursor.insertTable(1, 1, box)
+        box.setColumnWidthConstraints(
+            [QTextLength(QTextLength.Type.FixedLength, 36), QTextLength(QTextLength.Type.VariableLength, 0)]
+        )
+        table = cursor.insertTable(1, 2, box)
         if table is None:
             continue
         after = table.lastCursorPosition()
@@ -146,16 +151,37 @@ def _alert_boxes(document: QTextDocument, colors: dict[str, QColor]) -> None:
         gap = QTextBlockFormat(empty)
         gap.setBottomMargin(8)
         after.setBlockFormat(gap)
+        beside = QTextTableCellFormat()
+        beside.setPadding(12)
+        # The icon font sits higher on the line than text
+        beside.setTopPadding(15)
+        beside.setRightPadding(0)
+        table.cellAt(0, 0).setFormat(beside)
+        words = QTextTableCellFormat()
+        words.setPadding(12)
+        words.setLeftPadding(0)
+        table.cellAt(0, 1).setFormat(words)
+        unspaced = QTextBlockFormat()
+        unspaced.setProperty(_ALERT_BOX, True)
         inside = table.cellAt(0, 0).firstCursorPosition()
-        inside.setBlockFormat(QTextBlockFormat())
+        inside.setBlockFormat(unspaced)
         icon = QTextCharFormat()
         icon.setFontFamilies(["Segoe Fluent Icons"])
         icon.setForeground(colors[color])
-        inside.insertText(glyph + "  ", icon)
+        inside.insertText(glyph, icon)
+        inside = table.cellAt(0, 1).firstCursorPosition()
+        inside.setBlockFormat(QTextBlockFormat())
         title = QTextCharFormat()
         title.setFontWeight(QFont.Weight.DemiBold)
         inside.insertText(kind.capitalize() + "  ", title)
         inside.insertFragment(message)
+        unquoted = QTextBlockFormat()
+        unquoted.setLeftMargin(0)
+        unquoted.setRightMargin(0)
+        unquoted.setProperty(QTextFormat.Property.BlockQuoteLevel, 0)
+        inside.setPosition(table.cellAt(0, 1).firstCursorPosition().position())
+        inside.setPosition(table.cellAt(0, 1).lastCursorPosition().position(), QTextCursor.MoveMode.KeepAnchor)
+        inside.mergeBlockFormat(unquoted)
     cursor.endEditBlock()
 
 
@@ -184,10 +210,15 @@ def style_document(document: QTextDocument, colors: dict[str, QColor]) -> None:
             muted.setForeground(colors["quote"])
             merge(block.position(), end, muted)
         cursor.setPosition(block.position())
-        if cursor.currentTable() is None and not block.blockFormat().boolProperty(_ALERT_BOX):
+        table = cursor.currentTable()
+        boxed = table is not None and table.format().boolProperty(_ALERT_BOX)
+        if (table is None or boxed) and not block.blockFormat().boolProperty(_ALERT_BOX):
             spacing = QTextBlockFormat()
             spacing.setTopMargin(24 if level and block != document.begin() else 0)
-            spacing.setBottomMargin(8)
+            in_list = block.textList() is not None and block.next().textList() is not None
+            spacing.setBottomMargin(4 if in_list else 12)
+            if table is not None and end == table.lastCursorPosition().position():
+                spacing.setBottomMargin(0)
             if quote:
                 spacing.setLeftMargin(20 * quote)
             if fence:

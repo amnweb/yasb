@@ -12,6 +12,10 @@ QtObject {
     // The addon the detail page shows, or null
     property var shown: null
     property string query
+    property real pageMargin
+    readonly property int columnGap: 16
+    readonly property int rowGap: 32
+    readonly property int cardHeight: 220
     readonly property bool searching: query.trim() !== ""
     property var past: []
     property var here: null
@@ -22,14 +26,14 @@ QtObject {
     onSearchingChanged: Qt.callLater(record)
     Component.onCompleted: here = { section: section, shown: shown }
 
-    readonly property color cardHover: Colors.dark ? Qt.alpha("#ffffff", 0.0837) : Qt.alpha("#f9f9f9", 0.5)
+    // Windows' curve for something that moves from one place to another
+    readonly property list<real> glide: [0.55, 0.55, 0, 1, 1, 1]
     readonly property color divider: Colors.dark ? Qt.alpha("#ffffff", 0.0837) : Qt.alpha("#000000", 0.0803)
     readonly property color cautionBackground: Colors.dark ? "#433519" : "#fff4ce"
-    // Text on the accent colour
-    readonly property color textOnAccent: Colors.dark ? "#000000" : "#ffffff"
 
     signal actRequested(var addon)
     signal linkRequested
+    signal mouseMoved(Item card, point position)
 
     function installedRow(id: string): var {
         return addons.installed.find(row => row.id === id) ?? null
@@ -76,6 +80,36 @@ QtObject {
     function date(text: string): string {
         const parsed = new Date(`${text}T00:00:00`)
         return isNaN(parsed) ? text : Qt.formatDate(parsed, "d MMM yyyy")
+    }
+
+    // Cards at least 160 wide
+    function columns(width: real): int {
+        return Math.max(1, Math.min(8, Math.floor(width / (160 + columnGap))))
+    }
+
+    // Most installs of the last 30 days first, then newest
+    function byInstalls(a: var, b: var): real {
+        const popular = addons.popular
+        return (popular[b.id]?.month ?? 0) - (popular[a.id]?.month ?? 0) || b.released.localeCompare(a.released)
+    }
+
+    function plural(type: string): string {
+        switch (type) {
+        case "widget": return qsTr("Widgets")
+        case "theme": return qsTr("Themes")
+        case "layout": return qsTr("Layouts")
+        case "config": return qsTr("Configs")
+        default: return ""
+        }
+    }
+
+    function typeGlyph(type: string): string {
+        switch (type) {
+        case "theme": return "\uE790"
+        case "layout": return "\uE75A"
+        case "config": return "\uE7F4"
+        default: return "\uECA5"
+        }
     }
 
     function typeName(type: string): string {

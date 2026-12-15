@@ -17,6 +17,7 @@ TitleBarWindow {
     minimumWidth: 860
     minimumHeight: 540
     canGoBack: browsing.canGoBack
+    titleBarCovered: detail.viewing
     searchPlaceholder: qsTr("Search YASB addons")
     searchMaximumLength: 24
     onBack: browsing.back()
@@ -101,6 +102,8 @@ TitleBarWindow {
         addons: window.addons
         section: window.startSection
         query: window.searchText
+        // A page's content is at most 1860 wide
+        pageMargin: Math.max(36, Math.floor((content.width - 1860) / 2))
         onLinkRequested: linkDialog.start()
         onActRequested: addon => {
             const run = () => browsing.action(addon) === "update" ? window.addons.update(addon.id)
@@ -185,69 +188,44 @@ TitleBarWindow {
             color: Colors.dark ? Qt.alpha("#3a3a3a", 0.3) : Qt.alpha("#ffffff", 0.5)
             border.color: Colors.cardStroke
 
-            // Average colour of the cover
-            Canvas {
+            CoverTone {
                 id: sampler
 
-                readonly property url cover: browsing.shown ? browsing.shown.cover : ""
-                property url loaded
-                property color tone: "transparent"
-
-                width: 16
-                height: 16
-                opacity: 0
-                onCoverChanged: {
-                    if (loaded.toString() !== "")
-                        unloadImage(loaded)
-                    loaded = cover
-                    tone = "transparent"
-                    if (cover.toString() !== "")
-                        loadImage(cover)
-                }
-                onImageLoaded: requestPaint()
-                onPaint: {
-                    if (!isImageLoaded(cover))
-                        return
-                    const context = getContext("2d")
-                    context.clearRect(0, 0, 16, 16)
-                    context.drawImage(cover, 0, 0, 16, 16)
-                    const pixels = context.getImageData(0, 0, 16, 16).data
-                    const sum = [0, 0, 0]
-                    for (let index = 0; index < pixels.length; index += 4) {
-                        sum[0] += pixels[index]
-                        sum[1] += pixels[index + 1]
-                        sum[2] += pixels[index + 2]
-                    }
-                    tone = Qt.rgba(sum[0] / 65280, sum[1] / 65280, sum[2] / 65280, 1)
-                }
+                cover: browsing.shown ? browsing.shown.cover : ""
             }
 
             // Cover colour behind the header
             Rectangle {
                 id: glow
 
-                readonly property color tint: Qt.hsla(Math.max(0, sampler.tone.hslHue),
-                    Math.min(0.6, sampler.tone.hslSaturation), Colors.dark ? 0.32 : 0.82, 1)
                 readonly property real full: content.y + pages.y + detail.headerBottom + 20
                 // Cut from the top as the page scrolls
-                readonly property real cut: Math.min(detail.scrolled, full)
+                property real share: 1 - Math.min(detail.scrolled, full) / full
 
                 x: 1
                 y: 1
                 width: parent.width - 2
-                height: full - cut
+                height: full * share
                 topLeftRadius: 7
                 visible: browsing.shown !== null && sampler.tone.a > 0
-                opacity: pages.opacity
+
+                // Opening an addon scrolls back to the top
+                Behavior on share {
+                    enabled: drillIn.running
+                    NumberAnimation {
+                        duration: 250
+                    }
+                }
+
                 gradient: Gradient {
                     GradientStop {
                         position: 0
-                        color: Qt.alpha(glow.tint, 0.5 * (1 - glow.cut / glow.full))
+                        color: Qt.alpha(sampler.tint, 0.5 * sampler.tone.a * glow.share)
                     }
 
                     GradientStop {
                         position: 1
-                        color: Qt.alpha(glow.tint, 0)
+                        color: Qt.alpha(sampler.tint, 0)
                     }
                 }
             }
@@ -261,8 +239,8 @@ TitleBarWindow {
                 // Install statistics notice
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 24
-                    Layout.rightMargin: 24
+                    Layout.leftMargin: browsing.pageMargin
+                    Layout.rightMargin: browsing.pageMargin
                     Layout.topMargin: 28
                     Layout.bottomMargin: 4
                     implicitHeight: noticeRow.implicitHeight + 16
@@ -320,7 +298,7 @@ TitleBarWindow {
                     id: pages
 
                     // Each change slides the page in, or zooms it in when an addon opens
-                    readonly property string view: browsing.shown ? "addon" : browsing.searching ? "search"
+                    readonly property string view: browsing.shown ? browsing.shown.id : browsing.searching ? "search"
                         : browsing.section
                     // The view is set once while the window is built, which must not slide in
                     property bool built: false
@@ -341,15 +319,26 @@ TitleBarWindow {
                         }
                     ]
                     Component.onCompleted: built = true
-                    onViewChanged: {
-                        if (!built)
-                            return
+                    onViewChanged: if (built)
+                        enter()
+
+                    function enter() {
                         entrance.complete()
                         drillIn.complete()
                         if (browsing.shown)
                             drillIn.restart()
                         else
                             entrance.restart()
+                    }
+
+                    // The first page comes in once there is something on it
+                    Connections {
+                        target: window.addons
+
+                        function onStateChanged() {
+                            if (window.addons.state === "ready" && pages.currentIndex < 3)
+                                pages.enter()
+                        }
                     }
 
                     // Not an OpacityAnimator, which halves the frame rate
@@ -422,6 +411,10 @@ TitleBarWindow {
                     }
                 }
             }
+
+            AddonPreview {
+                host: browsing
+            }
         }
     }
 
@@ -458,8 +451,7 @@ TitleBarWindow {
 
         Label {
             width: configDialog.availableWidth
-            text: qsTr("%1 replaces your whole config. Yours is saved first as a ZIP file in yasb-backups. YASB stops "
-                + "while the folder is swapped and starts again afterwards.").arg(configDialog.addonTitle)
+            text: qsTr("This replaces your current config. A backup is saved first, and YASB restarts.")
             wrapMode: Text.Wrap
         }
     }
@@ -550,7 +542,7 @@ TitleBarWindow {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Paste the link of a GitHub repository that holds an addon with a manifest.json.")
+                    text: qsTr("Paste the link to an addon's GitHub repository.")
                     wrapMode: Text.Wrap
                 }
 
@@ -690,8 +682,8 @@ TitleBarWindow {
                     Layout.fillWidth: true
                     visible: linkDialog.manifest.exists === true
                     text: linkDialog.installedVersion > 0
-                        ? qsTr("You have version %1. This replaces it.").arg(linkDialog.installedVersion)
-                        : qsTr("This replaces the copy you have.")
+                        ? qsTr("Version %1 is already installed and will be replaced.").arg(linkDialog.installedVersion)
+                        : qsTr("This addon is already installed and will be replaced.")
                     wrapMode: Text.Wrap
                 }
 
@@ -718,8 +710,8 @@ TitleBarWindow {
                             id: warningText
 
                             Layout.fillWidth: true
-                            text: qsTr("<b>Not reviewed by YASB.</b> It runs with your user rights and can change your "
-                                + "files. Install it only if you trust the author.")
+                            text: qsTr("<b>We haven't reviewed this addon.</b> It can read and change your files, so only "
+                                + "install it if you trust the author.")
                             textFormat: Text.StyledText
                             wrapMode: Text.Wrap
                         }

@@ -133,8 +133,8 @@ Item {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Get widgets, themes, layouts and full configs that other people made, then tell YASB "
-                        + "to use them.")
+                    text: qsTr("After installing an addon, you turn it on in %1.")
+                        .arg(page.host.addons.configFile)
                     color: Colors.secondaryText
                     lineHeight: 1.15
                     wrapMode: Text.Wrap
@@ -144,19 +144,17 @@ Item {
             Step {
                 number: "1"
                 title: qsTr("Install it")
-                body: qsTr("Open an addon and press Install. It goes into your config folder, but your bar stays the "
-                    + "same for now.")
+                body: qsTr("Open an addon and click Install.")
 
                 InfoBar {
-                    text: qsTr("A config replaces your whole config, so YASB saves a backup of yours first.")
+                    text: qsTr("Installing a config replaces your current one. A backup is saved first.")
                 }
             }
 
             Step {
                 number: "2"
                 title: qsTr("Turn it on")
-                body: qsTr("Add the addon's id to %1. A widget goes in a bar's list of widgets, a theme or a layout "
-                    + "goes on the bar itself. The addon's page shows the exact line.")
+                body: qsTr("Copy the id from the addon's page and add it to %1:")
                     .arg(page.host.addons.configFile)
 
                 Rectangle {
@@ -215,7 +213,7 @@ Item {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Save the file and the bar updates on its own.")
+                    text: qsTr("Save the file and your bar updates.")
                     lineHeight: 1.15
                     wrapMode: Text.Wrap
                 }
@@ -224,13 +222,11 @@ Item {
             Step {
                 number: "3"
                 title: qsTr("Turn it off")
-                body: qsTr("Delete its line from %1 and save. The addon stays installed, so you can put the line back "
-                    + "any time.").arg(page.host.addons.configFile)
+                body: qsTr("Remove it from %1 and save.").arg(page.host.addons.configFile)
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("To get rid of it for good, go to Installed, click More on it, choose Open folder and "
-                        + "delete the folder.")
+                    text: qsTr("To uninstall it, go to Installed, click More, then Open folder, and delete that folder.")
                     color: Colors.secondaryText
                     lineHeight: 1.15
                     wrapMode: Text.Wrap

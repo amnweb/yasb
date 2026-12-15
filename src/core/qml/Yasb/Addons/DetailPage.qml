@@ -20,12 +20,14 @@ Item {
     readonly property var more: {
         if (!ready)
             return []
-        const popular = host.addons.popular
         return host.addons.addons.filter(other => other.type === addon.type && other.id !== addon.id)
-            .sort((a, b) => (popular[b.id] ?? 0) - (popular[a.id] ?? 0) || b.released.localeCompare(a.released))
-            .slice(0, 6)
+            .sort(host.byInstalls).slice(0, 6)
     }
-    readonly property bool wide: flick.width >= 1000
+    readonly property bool wide: Window.width >= 1280
+    // The content is at most 1860 wide
+    readonly property int margin: Math.max(Window.width >= 1540 ? 160 : Window.width >= 908 ? 80 : 40,
+        Math.floor((flick.width - 1860) / 2))
+    readonly property bool viewing: viewer.visible
     readonly property list<string> gallery: ready ? (addon.cover ? [addon.cover] : []).concat(addon.previews) : []
     property string about
     property string changes
@@ -37,17 +39,21 @@ Item {
         if (!ready)
             return ""
         if (addon.type === "widget")
-            return qsTr("Add %1 to a bar's widgets in %2").arg(addon.id).arg(host.addons.configFile)
-        return qsTr("Set a bar's %1 to %2 in %3").arg(addon.type).arg(addon.id).arg(host.addons.configFile)
+            return qsTr("Add %1 to widgets in %2").arg(addon.id).arg(host.addons.configFile)
+        return qsTr("Set your bar's %1 to %2 in %3").arg(addon.type).arg(addon.id).arg(host.addons.configFile)
     }
 
     onAddonChanged: {
+        viewer.close()
         about = ""
         changes = ""
         if (addon) {
             readmeLoading = true
             host.addons.loadReadme(addon.id)
-            flick.contentY = 0
+            // Later, once the opening animation runs, so the header's colour fades in with it
+            Qt.callLater(() => flick.contentY = 0)
+            sliding.stop()
+            strip.contentX = 0
         }
     }
 
@@ -68,31 +74,77 @@ Item {
 
         required property string heading
         default property alias content: body.data
+        property alias tools: toolRow.data
 
         Layout.fillWidth: true
-        implicitHeight: body.implicitHeight + 32
+        implicitHeight: line.y + line.height + body.implicitHeight + 32
         radius: 8
         color: Colors.cardFill
         border.color: Colors.cardStroke
 
+        Label {
+            x: 16
+            height: line.y
+            verticalAlignment: Text.AlignVCenter
+            text: card.heading
+            font.pixelSize: 16
+            font.weight: Font.DemiBold
+        }
+
+        Row {
+            id: toolRow
+
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            y: (line.y - height) / 2
+        }
+
+        Rectangle {
+            id: line
+
+            y: 46
+            width: parent.width
+            height: 1
+            color: page.host.divider
+        }
+
         ColumnLayout {
             id: body
 
-            anchors.fill: parent
+            anchors.top: line.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
             anchors.margins: 16
-            spacing: 8
+        }
+    }
 
-            Label {
-                text: card.heading
-                font.pixelSize: 14
-                font.weight: Font.DemiBold
-            }
+    component TurnButton: Button {
+        id: turnButton
 
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.bottomMargin: 4
-                implicitHeight: 1
-                color: page.host.divider
+        property bool shown
+
+        anchors.verticalCenter: parent?.verticalCenter
+        anchors.margins: 8
+        width: 28
+        height: 28
+        padding: 0
+        // Still takes clicks when faded out, so one click too many does not open the image under it
+        visible: strip.last > 0
+        opacity: shown ? 1 : 0
+        focusPolicy: Qt.NoFocus
+        background: Rectangle {
+            radius: 14
+            color: Colors.dark ? "#2c2c2c" : "#f9f9f9"
+        }
+        contentItem: Glyph {
+            text: turnButton.text
+            font.pixelSize: 8
+            color: turnButton.hovered ? Colors.secondaryText : Colors.tertiaryText
+        }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 167
             }
         }
     }
@@ -115,9 +167,9 @@ Item {
         ColumnLayout {
             id: layout
 
-            x: 40
+            x: page.margin
             y: 64
-            width: flick.width - 80
+            width: flick.width - 2 * page.margin
             spacing: 12
             visible: page.ready
 
@@ -130,8 +182,8 @@ Item {
 
                 RoundedImage {
                     Layout.alignment: Qt.AlignTop
-                    Layout.preferredWidth: info.implicitHeight
-                    Layout.preferredHeight: info.implicitHeight
+                    Layout.preferredWidth: 168
+                    Layout.preferredHeight: 168
                     radius: 8
                     source: page.ready ? page.addon.cover : ""
                     fill: Colors.subtleFill
@@ -177,7 +229,8 @@ Item {
 
                     Label {
                         Layout.fillWidth: true
-                        Layout.rightMargin: discover.visible && page.wide ? discover.width + columns.columnSpacing : 0
+                        Layout.rightMargin: discover.visible && page.wide
+                            ? discover.Layout.preferredWidth + columns.columnSpacing : 0
                         Layout.topMargin: 12
                         text: page.ready ? page.addon.description : ""
                         wrapMode: Text.Wrap
@@ -189,7 +242,7 @@ Item {
 
                         Button {
                             Layout.preferredWidth: Math.max(136, implicitWidth)
-                            text: page.busy ? qsTr("Working...")
+                            text: page.busy ? (page.offer === "update" ? qsTr("Updating...") : qsTr("Installing..."))
                                 : page.offer === "installed" ? qsTr("Installed")
                                 : page.offer === "update" ? qsTr("Update")
                                 : qsTr("Install")
@@ -204,7 +257,8 @@ Item {
 
                             visible: page.ready && page.addon.type !== "config"
                             text: copied.running ? qsTr("Copied") : qsTr("Copy id")
-                            Layout.preferredWidth: Math.max(implicitWidth, copiedText.advanceWidth + leftPadding + rightPadding)
+                            Layout.preferredWidth: Math.max(implicitWidth,
+                                copiedText.advanceWidth + leftPadding + rightPadding)
                             ToolTip.visible: hovered
                             ToolTip.delay: 500
                             ToolTip.text: page.usage
@@ -240,11 +294,13 @@ Item {
 
                 Layout.fillWidth: true
                 columns: page.wide ? 2 : 1
-                columnSpacing: 24
+                columnSpacing: 48
                 rowSpacing: 12
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    // Keeps its width while it is still empty
+                    Layout.maximumWidth: Number.POSITIVE_INFINITY
                     Layout.alignment: Qt.AlignTop
                     spacing: 12
 
@@ -252,32 +308,122 @@ Item {
                         visible: page.gallery.length > 0
                         heading: qsTr("Images")
 
-                        Flow {
+                        tools: Button {
+                            width: 32
+                            height: 32
+                            padding: 0
+                            flat: true
+                            contentItem: Glyph {
+                                text: "\uE76C"
+                                font.pixelSize: 14
+                            }
+                            onClicked: viewer.show(0)
+                        }
+
+                        Item {
                             Layout.fillWidth: true
-                            spacing: 8
+                            // Images run to the edges of the card
+                            Layout.leftMargin: -16
+                            Layout.rightMargin: -16
+                            implicitHeight: strip.imageSize
 
-                            Repeater {
-                                model: page.gallery
+                            HoverHandler {
+                                id: overImages
+                            }
 
-                                delegate: RoundedImage {
-                                    id: thumb
+                            Flickable {
+                                id: strip
 
-                                    required property string modelData
-                                    required property int index
+                                readonly property int imageSize: 240
+                                readonly property real last: Math.max(0, contentWidth - width)
 
-                                    width: 106
-                                    height: 106
-                                    source: modelData
-                                    fill: Colors.subtleFill
-
-                                    TapHandler {
-                                        onTapped: viewer.show(thumb.index)
+                                function turn(direction: int) {
+                                    const from = sliding.running ? sliding.to : contentX
+                                    let to = direction > 0 ? last : 0
+                                    for (let i = 0; i < pictures.count; i++) {
+                                        const start = pictures.itemAt(i).x
+                                        if (direction > 0 && start > from + 1)
+                                            to = Math.min(to, start)
+                                        else if (direction < 0 && start < from - 1)
+                                            to = Math.max(to, start)
                                     }
+                                    sliding.to = to
+                                    sliding.restart()
+                                }
 
-                                    HoverHandler {
-                                        cursorShape: Qt.PointingHandCursor
+                                anchors.fill: parent
+                                contentWidth: thumbs.width + 32
+                                flickableDirection: Flickable.HorizontalFlick
+                                boundsBehavior: Flickable.StopAtBounds
+                                clip: true
+                                onDragStarted: sliding.stop()
+                                onLastChanged: if (Math.max(contentX, sliding.to) > last) {
+                                    sliding.stop()
+                                    contentX = Math.min(contentX, last)
+                                }
+
+                                NumberAnimation {
+                                    id: sliding
+
+                                    target: strip
+                                    property: "contentX"
+                                    duration: 250
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Colors.decelerate
+                                }
+
+                                Row {
+                                    id: thumbs
+
+                                    x: 16
+                                    height: strip.imageSize
+                                    spacing: 16
+
+                                    Repeater {
+                                        id: pictures
+
+                                        model: page.gallery
+
+                                        delegate: RoundedImage {
+                                            id: thumb
+
+                                            required property string modelData
+                                            required property int index
+                                            readonly property bool loaded: imageHeight > 0
+                                            readonly property real fit: Math.min(1, strip.imageSize / imageHeight,
+                                                (strip.width - 32) / imageWidth)
+
+                                            anchors.verticalCenter: parent?.verticalCenter
+                                            width: loaded ? imageWidth * fit : strip.imageSize
+                                            height: loaded ? imageHeight * fit : strip.imageSize
+                                            radius: 8
+                                            source: modelData
+                                            fill: Colors.subtleFill
+
+                                            TapHandler {
+                                                onTapped: viewer.show(thumb.index)
+                                            }
+
+                                            HoverHandler {
+                                                cursorShape: Qt.PointingHandCursor
+                                            }
+                                        }
                                     }
                                 }
+                            }
+
+                            TurnButton {
+                                anchors.left: parent.left
+                                text: "\uEDD9"
+                                shown: overImages.hovered && strip.contentX > 1
+                                onClicked: strip.turn(-1)
+                            }
+
+                            TurnButton {
+                                anchors.right: parent.right
+                                text: "\uEDDA"
+                                shown: overImages.hovered && strip.contentX < strip.last - 1
+                                onClicked: strip.turn(1)
                             }
                         }
                     }
@@ -317,7 +463,8 @@ Item {
                     Layout.fillWidth: !page.wide
                     Layout.preferredWidth: page.wide ? 300 : -1
                     Layout.alignment: Qt.AlignTop
-                    visible: page.more.length > 0
+                    // Below the text it waits for it, or the text would push it down
+                    visible: page.more.length > 0 && (page.wide || !page.readmeLoading)
                     spacing: 0
 
                     Label {
@@ -360,7 +507,14 @@ Item {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: 8
-                                    color: hover.hovered ? page.host.cardHover : "transparent"
+                                    color: Colors.dark ? Qt.alpha("#ffffff", 0.05) : Qt.alpha("#000000", 0.03)
+                                    opacity: hover.hovered ? 1 : 0
+
+                                    Behavior on opacity {
+                                        NumberAnimation {
+                                            duration: 83
+                                        }
+                                    }
                                 }
 
                                 RowLayout {
