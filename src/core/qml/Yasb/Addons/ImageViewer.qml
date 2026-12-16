@@ -115,8 +115,9 @@ Popup {
         onWidthChanged: viewer.panTo(viewer.panX, viewer.panY)
         onHeightChanged: viewer.panTo(viewer.panX, viewer.panY)
 
-        TapHandler {
-            onTapped: viewer.close()
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
         }
 
         WheelHandler {
@@ -139,6 +140,7 @@ Popup {
             asynchronous: true
 
             TapHandler {
+                gesturePolicy: TapHandler.ReleaseWithinBounds
                 onDoubleTapped: eventPoint => viewer.zoom > 1 ? viewer.fitAgain()
                     : viewer.zoomAt(stage.mapFromItem(null, eventPoint.scenePosition), viewer.doubleTapZoom)
             }
@@ -170,6 +172,8 @@ Popup {
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.margins: 16
+            width: 48
+            height: 48
             flat: true
             contentItem: Glyph {
                 text: "\uE8BB"
@@ -183,10 +187,13 @@ Popup {
             anchors.leftMargin: 24
             anchors.verticalCenter: parent.verticalCenter
             visible: viewer.images.length > 1
+            width: 48
+            height: 48
             flat: true
             contentItem: Glyph {
                 text: "\uE76B"
                 color: "#ffffff"
+                font.pixelSize: 24
             }
             onClicked: viewer.step(-1)
         }
@@ -196,10 +203,13 @@ Popup {
             anchors.rightMargin: 24
             anchors.verticalCenter: parent.verticalCenter
             visible: viewer.images.length > 1
+            width: 48
+            height: 48
             flat: true
             contentItem: Glyph {
                 text: "\uE76C"
                 color: "#ffffff"
+                font.pixelSize: 24
             }
             onClicked: viewer.step(1)
         }
