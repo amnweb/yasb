@@ -79,7 +79,7 @@ Flickable {
         }
 
         Repeater {
-            model: ["widget", "theme", "layout", "config"]
+            model: ["widget", "theme", "config", "layout"]
 
             ColumnLayout {
                 id: section

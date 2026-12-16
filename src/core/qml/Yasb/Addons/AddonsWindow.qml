@@ -62,7 +62,7 @@ TitleBarWindow {
     }
 
     // The rail's sections in order, and whether the selection last moved down it
-    readonly property list<string> railOrder: ["all", "widget", "theme", "layout", "config", "help", "installed",
+    readonly property list<string> railOrder: ["all", "widget", "theme", "config", "layout", "help", "installed",
         "settings"]
     property bool selectionDown: true
     property string lastSection: startSection
@@ -146,15 +146,15 @@ TitleBarWindow {
             }
 
             Section {
-                name: "layout"
-                glyph: "\uE75A"
-                text: qsTr("Layouts")
-            }
-
-            Section {
                 name: "config"
                 glyph: "\uE7F4"
                 text: qsTr("Configs")
+            }
+
+            Section {
+                name: "layout"
+                glyph: "\uE75A"
+                text: qsTr("Layouts")
             }
 
             Item {
