@@ -71,6 +71,17 @@ powrprof.PowerWriteDCValueIndex.argtypes = [
 ]
 powrprof.PowerWriteDCValueIndex.restype = wintypes.DWORD
 
+powrprof.PowerSettingRegisterNotification.argtypes = [
+    POINTER(GUID),
+    wintypes.DWORD,
+    wintypes.HANDLE,
+    POINTER(wintypes.HANDLE),
+]
+powrprof.PowerSettingRegisterNotification.restype = wintypes.DWORD
+
+powrprof.PowerSettingUnregisterNotification.argtypes = [wintypes.HANDLE]
+powrprof.PowerSettingUnregisterNotification.restype = wintypes.DWORD
+
 powrprof.SetSuspendState.argtypes = [wintypes.BOOLEAN, wintypes.BOOLEAN, wintypes.BOOLEAN]
 powrprof.SetSuspendState.restype = wintypes.BOOLEAN
 
@@ -181,6 +192,16 @@ def PowerWriteDCValueIndex(
     ValueIndex: int,
 ) -> int:
     return powrprof.PowerWriteDCValueIndex(RootPowerKey, SchemeGuid, SubGroupGuid, PowerSettingGuid, ValueIndex)
+
+
+def PowerSettingRegisterNotification(
+    SettingGuid: CArgObject, Flags: int, Recipient: CArgObject, RegistrationHandle: CArgObject
+) -> int:
+    return powrprof.PowerSettingRegisterNotification(SettingGuid, Flags, Recipient, RegistrationHandle)
+
+
+def PowerSettingUnregisterNotification(RegistrationHandle: wintypes.HANDLE) -> int:
+    return powrprof.PowerSettingUnregisterNotification(RegistrationHandle)
 
 
 def SetSuspendState(bHibernate: bool, bForce: bool, bWakeupEventsDisabled: bool) -> int:

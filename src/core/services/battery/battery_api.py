@@ -2,14 +2,35 @@
 Windows Battery API
 """
 
+import atexit
 import ctypes
 import logging
+import sys
+import threading
 from ctypes import byref, c_long, c_void_p, create_string_buffer, sizeof, wstring_at
-from ctypes.wintypes import DWORD, ULONG
+from ctypes.wintypes import DWORD, HANDLE, ULONG
 from dataclasses import dataclass
 
-from core.utils.win32.bindings.kernel32 import kernel32
-from core.utils.win32.bindings.setupapi import setupapi
+from core.utils.win32.bindings.kernel32 import (
+    CloseHandle,
+    CreateFile,
+    DeviceIoControl,
+    GetSystemPowerStatus,
+    LocalFree,
+)
+from core.utils.win32.bindings.ntdll import RtlPublishWnfStateData
+from core.utils.win32.bindings.powrprof import (
+    PowerGetActiveScheme,
+    PowerReadDCValueIndex,
+    PowerSettingRegisterNotification,
+    PowerSettingUnregisterNotification,
+)
+from core.utils.win32.bindings.setupapi import (
+    SetupDiDestroyDeviceInfoList,
+    SetupDiEnumDeviceInterfaces,
+    SetupDiGetClassDevs,
+    SetupDiGetDeviceInterfaceDetail,
+)
 from core.utils.win32.constants import (
     AC_LINE_ONLINE,
     BATTERY_CHARGING,
@@ -22,34 +43,53 @@ from core.utils.win32.constants import (
     BATTERY_UNKNOWN_CAPACITY,
     BATTERY_UNKNOWN_RATE,
     BATTERY_UNKNOWN_VOLTAGE,
+    DEVICE_NOTIFY_CALLBACK,
     DIGCF_DEVICEINTERFACE,
     DIGCF_PRESENT,
+    ERROR_SUCCESS,
     FILE_ATTRIBUTE_NORMAL,
     FILE_SHARE_READ,
     FILE_SHARE_WRITE,
     GENERIC_READ,
     GENERIC_WRITE,
     GUID_DEVCLASS_BATTERY,
+    GUID_ENERGY_SAVER_BATTERY_THRESHOLD,
+    GUID_ENERGY_SAVER_STATUS,
+    GUID_ENERGY_SAVER_SUBGROUP,
     INVALID_HANDLE_VALUE,
     IOCTL_BATTERY_QUERY_INFORMATION,
     IOCTL_BATTERY_QUERY_STATUS,
     IOCTL_BATTERY_QUERY_TAG,
     OPEN_EXISTING,
+    SYSTEM_STATUS_FLAG_POWER_SAVING_ON,
 )
 from core.utils.win32.structs import (
     BATTERY_INFORMATION,
     BATTERY_QUERY_INFORMATION,
     BATTERY_STATUS,
     BATTERY_WAIT_STATUS,
+    DEVICE_NOTIFY_CALLBACK_ROUTINE,
+    DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS,
     GUID,
+    POWERBROADCAST_SETTING,
     SP_DEVICE_INTERFACE_DATA,
     SP_DEVICE_INTERFACE_DETAIL_DATA_W,
     SYSTEM_POWER_STATUS,
+)
+from core.utils.win32.typecheck import CPointer
+from core.utils.win32.undocumented import (
+    ENERGY_SAVER_OVERRIDE_AUTOMATIC,
+    ENERGY_SAVER_OVERRIDE_OFF,
+    ENERGY_SAVER_OVERRIDE_ON,
+    WNF_PO_ENERGY_SAVER_OVERRIDE,
 )
 
 # BatteryData.time_remaining when there is no estimate in seconds
 POWER_TIME_UNKNOWN = -1
 POWER_TIME_UNLIMITED = -2
+
+# Windows 11 24H2, the first with GUID_ENERGY_SAVER_STATUS
+ENERGY_SAVER_STATUS_BUILD = 26100
 
 
 @dataclass
@@ -114,6 +154,11 @@ class BatteryAPI:
         self._device_path: str | None = None
         self._last_error_logged: bool = False
 
+        self._energy_saver = False
+        self._energy_saver_known = threading.Event()
+        # Windows keeps calling this, so it lives as long as the service
+        self._energy_saver_subscription: DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS | None = None
+
     @classmethod
     def instance(cls) -> BatteryAPI:
         """Get the singleton instance."""
@@ -126,9 +171,7 @@ class BatteryAPI:
         if self._device_path:
             return self._device_path
 
-        h_dev_info = setupapi.SetupDiGetClassDevsW(
-            byref(self._battery_guid), None, None, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE
-        )
+        h_dev_info = SetupDiGetClassDevs(byref(self._battery_guid), None, None, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE)
 
         if h_dev_info == INVALID_HANDLE_VALUE:
             return None
@@ -137,15 +180,11 @@ class BatteryAPI:
             interface_data = SP_DEVICE_INTERFACE_DATA()
             interface_data.cbSize = sizeof(SP_DEVICE_INTERFACE_DATA)
 
-            if not setupapi.SetupDiEnumDeviceInterfaces(
-                h_dev_info, None, byref(self._battery_guid), 0, byref(interface_data)
-            ):
+            if not SetupDiEnumDeviceInterfaces(h_dev_info, None, byref(self._battery_guid), 0, byref(interface_data)):
                 return None
 
             required_size = DWORD(0)
-            setupapi.SetupDiGetDeviceInterfaceDetailW(
-                h_dev_info, byref(interface_data), None, 0, byref(required_size), None
-            )
+            SetupDiGetDeviceInterfaceDetail(h_dev_info, byref(interface_data), None, 0, byref(required_size), None)
 
             if required_size.value == 0:
                 return None
@@ -156,9 +195,7 @@ class BatteryAPI:
             detail_data = ctypes.cast(buffer, ctypes.POINTER(SP_DEVICE_INTERFACE_DETAIL_DATA_W))
             detail_data.contents.cbSize = 8 if sizeof(c_void_p) == 8 else 6
 
-            if not setupapi.SetupDiGetDeviceInterfaceDetailW(
-                h_dev_info, byref(interface_data), buffer, buffer_size, None, None
-            ):
+            if not SetupDiGetDeviceInterfaceDetail(h_dev_info, byref(interface_data), buffer, buffer_size, None, None):
                 return None
 
             path_offset = 4
@@ -167,12 +204,12 @@ class BatteryAPI:
             return device_path
 
         finally:
-            setupapi.SetupDiDestroyDeviceInfoList(h_dev_info)
+            SetupDiDestroyDeviceInfoList(h_dev_info)
 
     def _get_basic_status(self) -> tuple[int, bool, bool, int] | None:
         """Get basic battery status from GetSystemPowerStatus."""
         status = SYSTEM_POWER_STATUS()
-        if not kernel32.GetSystemPowerStatus(byref(status)):
+        if not GetSystemPowerStatus(byref(status)):
             return None
 
         if (status.BatteryFlag & BATTERY_FLAG_NO_BATTERY) or status.BatteryLifePercent == BATTERY_PERCENTAGE_UNKNOWN:
@@ -193,7 +230,7 @@ class BatteryAPI:
         """Get extended battery info via IOCTL."""
         result = BatteryExtendedInfo()
 
-        h_battery = kernel32.CreateFileW(
+        h_battery = CreateFile(
             device_path,
             GENERIC_READ | GENERIC_WRITE,
             FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -211,7 +248,7 @@ class BatteryAPI:
             wait_timeout = ULONG(0)
             battery_tag = ULONG(0)
 
-            if not kernel32.DeviceIoControl(
+            if not DeviceIoControl(
                 h_battery,
                 IOCTL_BATTERY_QUERY_TAG,
                 byref(wait_timeout),
@@ -232,7 +269,7 @@ class BatteryAPI:
             query_info.AtRate = 0
 
             battery_info = BATTERY_INFORMATION()
-            if kernel32.DeviceIoControl(
+            if DeviceIoControl(
                 h_battery,
                 IOCTL_BATTERY_QUERY_INFORMATION,
                 byref(query_info),
@@ -262,7 +299,7 @@ class BatteryAPI:
             wait_status.HighCapacity = 0xFFFFFFFF
 
             battery_status = BATTERY_STATUS()
-            if kernel32.DeviceIoControl(
+            if DeviceIoControl(
                 h_battery,
                 IOCTL_BATTERY_QUERY_STATUS,
                 byref(wait_status),
@@ -287,7 +324,7 @@ class BatteryAPI:
             # Query temperature if supported
             query_info.InformationLevel = BATTERY_INFO_LEVEL_TEMPERATURE
             temperature = ULONG(0)
-            if kernel32.DeviceIoControl(
+            if DeviceIoControl(
                 h_battery,
                 IOCTL_BATTERY_QUERY_INFORMATION,
                 byref(query_info),
@@ -309,7 +346,7 @@ class BatteryAPI:
                 logging.warning("Error getting extended battery info: %s", e)
                 self._last_error_logged = True
         finally:
-            kernel32.CloseHandle(h_battery)
+            CloseHandle(h_battery)
 
         return result
 
@@ -356,10 +393,88 @@ class BatteryAPI:
             health_percent=health_percent,
         )
 
+    @staticmethod
+    def _energy_saver_threshold() -> int:
+        """The charge, in percent, at which Windows turns energy saver on by itself."""
+        scheme = ctypes.POINTER(GUID)()
+        result = PowerGetActiveScheme(None, byref(scheme))
+        if result != ERROR_SUCCESS:
+            raise ctypes.WinError(result)
+        try:
+            threshold = DWORD()
+            result = PowerReadDCValueIndex(
+                None,
+                byref(scheme.contents),
+                byref(GUID_ENERGY_SAVER_SUBGROUP),
+                byref(GUID_ENERGY_SAVER_BATTERY_THRESHOLD),
+                byref(threshold),
+            )
+            if result != ERROR_SUCCESS:
+                raise ctypes.WinError(result)
+            return threshold.value
+        finally:
+            LocalFree(scheme)
+
+    def _watch_energy_saver(self) -> None:
+        """Subscribe to the energy saver status. Windows sends the current one first, then every change."""
+        callback = DEVICE_NOTIFY_CALLBACK_ROUTINE(self._receive_energy_saver)
+        self._energy_saver_subscription = DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS(callback, None)
+        handle = HANDLE()
+        result = PowerSettingRegisterNotification(
+            byref(GUID_ENERGY_SAVER_STATUS),
+            DEVICE_NOTIFY_CALLBACK,
+            byref(self._energy_saver_subscription),
+            byref(handle),
+        )
+        if result != ERROR_SUCCESS:
+            logging.warning("Could not watch energy saver: %s", ctypes.FormatError(result).strip())
+            return
+        atexit.register(PowerSettingUnregisterNotification, handle)
+        self._energy_saver_known.wait(0.1)
+
+    def _receive_energy_saver(self, _context: int | None, _type: int, setting: CPointer[POWERBROADCAST_SETTING]) -> int:
+        # Runs on a Windows thread. 0 is off, 1 standard and 2 high savings
+        self._energy_saver = setting.contents.Data[0] != 0
+        self._energy_saver_known.set()
+        return ERROR_SUCCESS
+
+    def is_energy_saver_on(self) -> bool:
+        """Check if energy saver is on. Windows 11 24H2 and later also have it when plugged in or without a battery."""
+        if sys.getwindowsversion().build >= ENERGY_SAVER_STATUS_BUILD:
+            if self._energy_saver_subscription is None:
+                self._watch_energy_saver()
+            return self._energy_saver
+
+        status = SYSTEM_POWER_STATUS()
+        if not GetSystemPowerStatus(byref(status)):
+            return False
+        return status.SystemStatusFlag == SYSTEM_STATUS_FLAG_POWER_SAVING_ON
+
+    def set_energy_saver(self, on: bool) -> None:
+        """Ask Windows to turn energy saver on or off. Windows applies it a moment later."""
+        status = SYSTEM_POWER_STATUS()
+        if not GetSystemPowerStatus(byref(status)):
+            return
+
+        try:
+            on_battery = status.ACLineStatus != AC_LINE_ONLINE
+            automatic = on_battery and status.BatteryLifePercent <= self._energy_saver_threshold()
+            # Override Windows only when it would choose otherwise, or it would stop turning on at low charge
+            if on == automatic:
+                override = ENERGY_SAVER_OVERRIDE_AUTOMATIC
+            else:
+                override = ENERGY_SAVER_OVERRIDE_ON if on else ENERGY_SAVER_OVERRIDE_OFF
+            value = DWORD(override)
+            result = RtlPublishWnfStateData(WNF_PO_ENERGY_SAVER_OVERRIDE, None, byref(value), sizeof(value), None)
+            if result != 0:
+                logging.warning("Could not change energy saver, status: 0x%08X", result & 0xFFFFFFFF)
+        except OSError as e:
+            logging.warning("Could not change energy saver: %s", e)
+
     def is_available(self) -> bool:
         """Check if a battery is present in the system."""
         status = SYSTEM_POWER_STATUS()
-        if not kernel32.GetSystemPowerStatus(byref(status)):
+        if not GetSystemPowerStatus(byref(status)):
             return False
         return not (
             (status.BatteryFlag & BATTERY_FLAG_NO_BATTERY) or status.BatteryLifePercent == BATTERY_PERCENTAGE_UNKNOWN

@@ -162,6 +162,7 @@ NOT_IN_SDK: dict[str, str] = {
     "SetTaskmanWindow": "undocumented user32 export",
     "Power?etUserConfigured?CPowerMode": "undocumented powrprof export",
     "Rtl*WnfStateChangeNotification": "undocumented ntdll export",
+    "RtlPublishWnfStateData": "undocumented ntdll export",
 }
 
 

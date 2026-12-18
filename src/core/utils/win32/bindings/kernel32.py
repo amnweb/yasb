@@ -550,6 +550,30 @@ def CreateFile(
     )
 
 
+def DeviceIoControl(
+    hDevice: int,
+    dwIoControlCode: int,
+    lpInBuffer: CArgObject | None,
+    nInBufferSize: int,
+    lpOutBuffer: CArgObject | None,
+    nOutBufferSize: int,
+    lpBytesReturned: CArgObject | None,
+    lpOverlapped: CArgObject | None,
+) -> bool:
+    return bool(
+        kernel32.DeviceIoControl(
+            hDevice,
+            dwIoControlCode,
+            lpInBuffer,
+            nInBufferSize,
+            lpOutBuffer,
+            nOutBufferSize,
+            lpBytesReturned,
+            lpOverlapped,
+        )
+    )
+
+
 def CreateMutex(lpMutexAttributes: int | None, bInitialOwner: bool, lpName: str) -> int:
     return kernel32.CreateMutexW(lpMutexAttributes, bInitialOwner, lpName)
 
@@ -726,6 +750,10 @@ def SetProcessWorkingSetSizeEx(
 
 def GetSystemWindowsDirectoryW(lpBuffer: Array[c_wchar], uSize: int) -> int:
     return kernel32.GetSystemWindowsDirectoryW(lpBuffer, uSize)
+
+
+def GetSystemPowerStatus(lpSystemPowerStatus: CArgObject) -> bool:
+    return bool(kernel32.GetSystemPowerStatus(lpSystemPowerStatus))
 
 
 def LocalFree(hMem: object) -> None:
