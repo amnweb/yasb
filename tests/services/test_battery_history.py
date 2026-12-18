@@ -49,7 +49,8 @@ class FakeSrum:
 
 
 def use(monkeypatch: pytest.MonkeyPatch, library: FakeSrum) -> FakeSrum:
-    monkeypatch.setattr(history, "SrumLibrary", lambda: library)
+    for name in ("SruQueryStats", "SruFreeRecordSet", "SruRetrieveEnergyRecord"):
+        monkeypatch.setattr(history, name, getattr(library, name))
     return library
 
 

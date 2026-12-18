@@ -25,7 +25,7 @@ from core.utils.icons.sources import AppIcon, FileIcon, IconSource
 from core.utils.qml import qml_property
 from core.utils.win32.bindings.kernel32 import QueryDosDevice
 from core.utils.win32.bindings.ole32 import CoInitialize, CoUninitialize
-from core.utils.win32.bindings.srumapi import SrumLibrary
+from core.utils.win32.bindings.srumapi import SruFreeRecordSet, SruQueryStats, SruRetrieveEnergyRecord
 from core.utils.win32.bindings.version import get_version_strings
 from core.utils.win32.constants import ERROR_SUCCESS
 from core.utils.win32.structs import SRU_STATS_RECORD, SRU_STATS_RECORD_SET, SYSTEMTIME
@@ -59,21 +59,20 @@ def _system_time(time: datetime) -> SYSTEMTIME:
 
 
 @contextmanager
-def _query(provider: int, flags: int, hours: int) -> Generator[tuple[SrumLibrary, Iterable[SRU_STATS_RECORD]]]:
+def _query(provider: int, flags: int, hours: int) -> Generator[Iterable[SRU_STATS_RECORD]]:
     """The records of the last hours, freed on exit."""
     now = datetime.now(UTC)
     CoInitialize()
     try:
-        library = SrumLibrary()
         found = POINTER(SRU_STATS_RECORD_SET)()
         start, end = _system_time(now - timedelta(hours=hours)), _system_time(now)
-        result = library.SruQueryStats(provider, byref(start), byref(end), flags, byref(found))
+        result = SruQueryStats(provider, byref(start), byref(end), flags, byref(found))
         if result != ERROR_SUCCESS:
             raise ctypes.WinError(result)
         try:
-            yield library, found.contents.Records[: found.contents.Count] if found else ()
+            yield found.contents.Records[: found.contents.Count] if found else ()
         finally:
-            library.SruFreeRecordSet(found)
+            SruFreeRecordSet(found)
     finally:
         CoUninitialize()
 
@@ -81,7 +80,7 @@ def _query(provider: int, flags: int, hours: int) -> Generator[tuple[SrumLibrary
 def read_levels(hours: int) -> Entries:
     """The battery's charge each time Windows recorded it, oldest first."""
     readings: list[tuple[int, int, int, int]] = []
-    with _query(SRU_CHARGE, SRU_CHARGE_FLAGS, hours) as (_, records):
+    with _query(SRU_CHARGE, SRU_CHARGE_FLAGS, hours) as records:
         for record in records:
             # A field of type 0 only fills the lower half of its value
             fields = {
@@ -139,9 +138,9 @@ def read_apps(hours: int, include_plugged_in: bool) -> Entries:
     state, components, count = DWORD(), DWORD(), DWORD()
     energies = POINTER(c_ulonglong)()
     answers = byref(state), byref(components), byref(count), byref(energies)
-    with _query(SRU_ENERGY, SRU_ENERGY_FLAGS, hours) as (library, records):
+    with _query(SRU_ENERGY, SRU_ENERGY_FLAGS, hours) as records:
         for record in records:
-            result = library.SruRetrieveEnergyRecord(byref(record), *answers)
+            result = SruRetrieveEnergyRecord(byref(record), *answers)
             if result == ERROR_SUCCESS and (include_plugged_in or state.value & SRU_ENERGY_ON_BATTERY):
                 used[record.AppId or ""] += sum(energies[: count.value])
 

@@ -1,4 +1,7 @@
-"""System Resource Usage Monitor (srumapi.dll), the usage record behind Windows Settings. Undocumented."""
+"""Wrappers for srumapi (System Resource Usage Monitor) win32 API functions, the usage record behind Windows Settings.
+
+Undocumented. COM must be initialized on the calling thread.
+"""
 
 from ctypes import POINTER, WinDLL, c_ulonglong
 from ctypes.wintypes import DWORD
@@ -6,45 +9,47 @@ from ctypes.wintypes import DWORD
 from core.utils.win32.structs import SRU_STATS_RECORD, SRU_STATS_RECORD_SET, SYSTEMTIME
 from core.utils.win32.typecheck import CArgObject, CPointer
 
+srumapi = WinDLL("srumapi", use_last_error=True)
 
-class SrumLibrary:
-    """Raises OSError or AttributeError when this Windows doesn't have it. COM must be initialized on the thread."""
+srumapi.SruQueryStats.argtypes = [
+    DWORD,  # Provider
+    POINTER(SYSTEMTIME),  # StartTime, UTC
+    POINTER(SYSTEMTIME),  # EndTime, UTC
+    DWORD,  # Flags
+    POINTER(POINTER(SRU_STATS_RECORD_SET)),  # RecordSet, NULL when nothing was found
+]
+srumapi.SruQueryStats.restype = DWORD
 
-    def __init__(self) -> None:
-        self._dll = WinDLL("srumapi.dll", use_last_error=True)
-        self._dll.SruQueryStats.argtypes = [
-            DWORD,  # Provider
-            POINTER(SYSTEMTIME),  # StartTime, UTC
-            POINTER(SYSTEMTIME),  # EndTime, UTC
-            DWORD,  # Flags
-            POINTER(POINTER(SRU_STATS_RECORD_SET)),  # RecordSet, NULL when nothing was found
-        ]
-        self._dll.SruQueryStats.restype = DWORD
-        self._dll.SruFreeRecordSet.argtypes = [POINTER(SRU_STATS_RECORD_SET)]
-        self._dll.SruFreeRecordSet.restype = None
-        self._dll.SruRetrieveEnergyRecord.argtypes = [
-            POINTER(SRU_STATS_RECORD),  # Record
-            POINTER(DWORD),  # State
-            POINTER(DWORD),  # Components, a bit for each energy
-            POINTER(DWORD),  # EnergyCount
-            POINTER(POINTER(c_ulonglong)),  # Energies, inside the record
-        ]
-        self._dll.SruRetrieveEnergyRecord.restype = DWORD
+srumapi.SruFreeRecordSet.argtypes = [POINTER(SRU_STATS_RECORD_SET)]
+srumapi.SruFreeRecordSet.restype = None
 
-    def SruQueryStats(
-        self, Provider: int, StartTime: CArgObject, EndTime: CArgObject, Flags: int, RecordSet: CArgObject
-    ) -> int:
-        return self._dll.SruQueryStats(Provider, StartTime, EndTime, Flags, RecordSet)
+# Not in the first versions of srumapi.dll
+try:
+    srumapi.SruRetrieveEnergyRecord.argtypes = [
+        POINTER(SRU_STATS_RECORD),  # Record
+        POINTER(DWORD),  # State
+        POINTER(DWORD),  # Components, a bit for each energy
+        POINTER(DWORD),  # EnergyCount
+        POINTER(POINTER(c_ulonglong)),  # Energies, inside the record
+    ]
+    srumapi.SruRetrieveEnergyRecord.restype = DWORD
+except AttributeError:
+    pass
 
-    def SruFreeRecordSet(self, RecordSet: CPointer[SRU_STATS_RECORD_SET]) -> None:
-        self._dll.SruFreeRecordSet(RecordSet)
 
-    def SruRetrieveEnergyRecord(
-        self,
-        Record: CArgObject,
-        State: CArgObject,
-        Components: CArgObject,
-        EnergyCount: CArgObject,
-        Energies: CArgObject,
-    ) -> int:
-        return self._dll.SruRetrieveEnergyRecord(Record, State, Components, EnergyCount, Energies)
+def SruQueryStats(Provider: int, StartTime: CArgObject, EndTime: CArgObject, Flags: int, RecordSet: CArgObject) -> int:
+    return srumapi.SruQueryStats(Provider, StartTime, EndTime, Flags, RecordSet)
+
+
+def SruFreeRecordSet(RecordSet: CPointer[SRU_STATS_RECORD_SET]) -> None:
+    srumapi.SruFreeRecordSet(RecordSet)
+
+
+def SruRetrieveEnergyRecord(
+    Record: CArgObject,
+    State: CArgObject,
+    Components: CArgObject,
+    EnergyCount: CArgObject,
+    Energies: CArgObject,
+) -> int:
+    return srumapi.SruRetrieveEnergyRecord(Record, State, Components, EnergyCount, Energies)
