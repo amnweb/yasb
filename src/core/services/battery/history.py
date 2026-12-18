@@ -14,7 +14,7 @@ from ctypes.wintypes import DWORD
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from itertools import zip_longest
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 from PyQt6 import sip
 from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
@@ -42,6 +42,8 @@ from core.utils.win32.undocumented import (
 )
 from core.utils.win32.utils import get_package_app
 from core.utils.worker import run_in_worker
+
+type Entries = list[dict[str, Any]]
 
 MAX_HOURS = 7 * 24
 # Apps below this percentage would show as 0.0
@@ -76,7 +78,7 @@ def _query(provider: int, flags: int, hours: int) -> Generator[tuple[SrumLibrary
         CoUninitialize()
 
 
-def read_levels(hours: int) -> list[dict[str, Any]]:
+def read_levels(hours: int) -> Entries:
     """The battery's charge each time Windows recorded it, oldest first."""
     readings: list[tuple[int, int, int, int]] = []
     with _query(SRU_CHARGE, SRU_CHARGE_FLAGS, hours) as (_, records):
@@ -97,7 +99,7 @@ def read_levels(hours: int) -> list[dict[str, Any]]:
                 )
     readings.sort()
 
-    levels: list[dict[str, Any]] = []
+    levels: Entries = []
     for (time, state, capacity, full_capacity), following in zip_longest(readings, readings[1:]):
         # The upper byte is the new state: 1 and 2 are active, 3 and 4 standby, and the odd ones plugged in.
         # The lower byte is the state before it, 0 after the PC started or woke up
@@ -131,7 +133,7 @@ def _describe(app_id: str, drives: dict[str, str]) -> tuple[str, IconSource | No
     return name or os.path.basename(path), FileIcon(path)
 
 
-def read_apps(hours: int, include_plugged_in: bool) -> list[dict[str, Any]]:
+def read_apps(hours: int, include_plugged_in: bool) -> Entries:
     """The apps with their share of the energy used on battery, or of all energy used, the biggest first."""
     used: Counter[str] = Counter()
     state, components, count = DWORD(), DWORD(), DWORD()
@@ -171,12 +173,17 @@ class BatteryHistory(QObject):
     stateChanged = pyqtSignal()
     iconsChanged = pyqtSignal()
 
+    # The last answers by hours, and by includePluggedIn for the apps, shown while new ones are read. Shared, as a
+    # popup's own object is gone once it closes
+    _cached_levels: ClassVar[dict[tuple[int, ...], Entries]] = {}
+    _cached_apps: ClassVar[dict[tuple[int, ...], Entries]] = {}
+
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._hours = 24
         self._include_plugged_in = False
-        self._levels: list[dict[str, Any]] = []
-        self._apps: list[dict[str, Any]] = []
+        self._levels: Entries = []
+        self._apps: Entries = []
         self._error = ""
         # Answers still to come, the levels and the apps. Those to an earlier request are dropped
         self._pending = 2
@@ -219,11 +226,11 @@ class BatteryHistory(QObject):
     )
 
     @qml_property("QVariantList", notify=levelsChanged)
-    def levels(self) -> list[dict[str, Any]]:
+    def levels(self) -> Entries:
         return self._levels
 
     @qml_property("QVariantList", notify=appsChanged)
-    def apps(self) -> list[dict[str, Any]]:
+    def apps(self) -> Entries:
         return self._apps
 
     # Goes up as icons finish loading; an icon URL asks again with it at its end
@@ -250,34 +257,42 @@ class BatteryHistory(QObject):
         self._error = ""
         self.stateChanged.emit()
         # Apart, so a chart shows without waiting for the apps, which take longer
-        for read, publish in (
-            (partial(read_levels, self._hours), self._set_levels),
-            (partial(read_apps, self._hours, self._include_plugged_in), self._set_apps),
-        ):
-            run_in_worker(
-                read,
-                partial(self._receive, self._request, publish),
-                "Could not read the battery history.",
-            )
+        self._ask(read_levels, (self._hours,), self._cached_levels, self._set_levels)
+        self._ask(read_apps, (self._hours, self._include_plugged_in), self._cached_apps, self._set_apps)
 
-    def _receive(
-        self, request: int, publish: Callable[[list[dict[str, Any]]], None], result: object, error: str
+    def _ask(
+        self,
+        read: Callable[..., Entries],
+        question: tuple[int, ...],
+        cache: dict[tuple[int, ...], Entries],
+        publish: Callable[[Entries], None],
     ) -> None:
-        if sip.isdeleted(self) or request != self._request:
-            return
-        self._pending -= 1
-        if error:
-            self._error = error
-        else:
-            publish(cast(list[dict[str, Any]], result))
-        self.stateChanged.emit()
+        """Publishes the last answer to the question, if there is one, and then the new one."""
+        request = self._request
+        if question in cache:
+            publish(cache[question])
 
-    def _set_levels(self, levels: list[dict[str, Any]]) -> None:
+        def answered(result: object, error: str) -> None:
+            if not error:
+                # Also when the popup closed meanwhile, for the next time it opens
+                cache[question] = cast(Entries, result)
+            if sip.isdeleted(self) or request != self._request:
+                return
+            self._pending -= 1
+            if error:
+                self._error = error
+            else:
+                publish(cache[question])
+            self.stateChanged.emit()
+
+        run_in_worker(partial(read, *question), answered, "Could not read the battery history.")
+
+    def _set_levels(self, levels: Entries) -> None:
         if levels != self._levels:
             self._levels = levels
             self.levelsChanged.emit()
 
-    def _set_apps(self, apps: list[dict[str, Any]]) -> None:
+    def _set_apps(self, apps: Entries) -> None:
         if apps != self._apps:
             self._apps = apps
             self.appsChanged.emit()

@@ -60,12 +60,14 @@ Reads the battery now.
 
 Turns energy saver on or off. `energySaver` follows about half a second later, and keeps its value when Windows
 doesn't allow the change. Turning it off at or below the charge where Windows turns it on by itself keeps it off.
+Windows 10 only allows it on battery.
 
 ## BatteryHistory
 
 Windows' own record of the battery, up to 7 days back. Read in the background when the object is created, when `hours`
-or `includePluggedIn` changes and on `refresh()`, not by itself after that. Reading a week takes about a second, so create it where it's
-shown, such as in a popup's content:
+or `includePluggedIn` changes and on `refresh()`, not by itself after that. Create it where it's shown, such as in a
+popup's content. Reading a week takes about a second the first time. After that, what was read last shows at once, until
+the new values replace it:
 
 ```qml
 BatteryHistory {
@@ -132,7 +134,7 @@ Increases as icons finish loading. See `icon` in `apps`.
 
 #### loading : bool `read-only`
 
-`true` while reading. `levels` usually arrives before `apps`. Both keep their last values until new ones arrive.
+`true` while reading, also while `levels` and `apps` still show the values read before. `levels` usually arrives first.
 
 #### error : string `read-only`
 

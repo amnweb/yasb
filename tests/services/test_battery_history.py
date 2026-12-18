@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from PyQt6 import sip
 from PyQt6.QtCore import QObject, QUrl
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
@@ -144,6 +145,12 @@ def test_nothing_recorded_is_empty_and_a_failure_is_raised(monkeypatch: pytest.M
         history.read_levels(24)
 
 
+@pytest.fixture(autouse=True)
+def empty_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(history.BatteryHistory, "_cached_levels", {})
+    monkeypatch.setattr(history.BatteryHistory, "_cached_apps", {})
+
+
 def until(ready: Callable[[], bool]) -> None:
     for _ in range(200):
         if ready():
@@ -200,3 +207,50 @@ def test_qml_gets_the_history_without_waiting_for_it(qapp: QGuiApplication, monk
     assert item.property("error") == "Could not read the battery history."
     assert item.property("levels") == [{"percent": 168}]
     assert item.property("apps") == [{"name": "24 plugged in"}]
+
+
+def test_a_reopened_popup_shows_the_last_history_until_the_new_one_arrives(
+    qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch
+):
+    answers = {"levels": 1, "apps": 1}
+    go_on = threading.Event()
+
+    def read_levels(hours: int) -> list[dict[str, Any]]:
+        value = answers["levels"]
+        go_on.wait(5)
+        return [{"percent": value, "hours": hours}]
+
+    def read_apps(hours: int, include_plugged_in: bool) -> list[dict[str, Any]]:
+        value = answers["apps"]
+        go_on.wait(5)
+        return [{"percent": value, "all": include_plugged_in}]
+
+    monkeypatch.setattr(history, "read_levels", read_levels)
+    monkeypatch.setattr(history, "read_apps", read_apps)
+
+    # Closed before its answers arrive, which are kept all the same
+    first = history.BatteryHistory()
+    wait(10)
+    assert first.property("loading") is True and first.property("levels") == []
+    sip.delete(first)
+    go_on.set()
+    until(lambda: bool(history.BatteryHistory._cached_levels and history.BatteryHistory._cached_apps))
+
+    go_on.clear()
+    answers.update(levels=2, apps=2)
+    second = history.BatteryHistory()
+    wait(10)
+    assert second.property("loading") is True
+    assert second.property("levels") == [{"percent": 1, "hours": 24}]
+    assert second.property("apps") == [{"percent": 1, "all": False}]
+
+    # Another question has no answer yet, so the last one stays
+    second.setProperty("includePluggedIn", True)
+    wait(10)
+    assert second.property("apps") == [{"percent": 1, "all": False}]
+
+    go_on.set()
+    until(lambda: not second.property("loading"))
+    assert second.property("levels") == [{"percent": 2, "hours": 24}]
+    assert second.property("apps") == [{"percent": 2, "all": True}]
+    sip.delete(second)
