@@ -311,6 +311,9 @@ kernel32.GetApplicationUserModelId.restype = LONG
 kernel32.GetLogicalDrives.argtypes = []
 kernel32.GetLogicalDrives.restype = DWORD
 
+kernel32.QueryDosDeviceW.argtypes = [LPCWSTR, LPWSTR, DWORD]
+kernel32.QueryDosDeviceW.restype = DWORD
+
 kernel32.GetDriveTypeW.argtypes = [LPCWSTR]
 kernel32.GetDriveTypeW.restype = UINT
 
@@ -784,6 +787,12 @@ def GetApplicationUserModelId(hProcess: int) -> str | None:
 
 def GetLogicalDrives() -> int:
     return kernel32.GetLogicalDrives()
+
+
+def QueryDosDevice(lpDeviceName: str) -> str | None:
+    r"""The device behind a drive such as C:, like \Device\HarddiskVolume3."""
+    buffer = create_unicode_buffer(260)
+    return buffer.value if kernel32.QueryDosDeviceW(lpDeviceName, buffer, len(buffer)) else None
 
 
 def GetDriveType(lpRootPathName: str) -> int:

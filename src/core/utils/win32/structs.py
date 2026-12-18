@@ -1133,6 +1133,32 @@ class SYSTEMTIME(ct.Structure):
     ]
 
 
+# The records of srumapi.dll, which no header declares
+class SRU_STATS_FIELD(ct.Structure):
+    _fields_ = [
+        ("Id", DWORD),
+        ("Type", DWORD),
+        ("Value", c_ulonglong),
+        ("Data", c_void_p),
+    ]
+
+
+class SRU_STATS_RECORD(ct.Structure):
+    _fields_ = [
+        ("TimeStamp", SYSTEMTIME),
+        ("Flags", DWORD),
+        ("AppId", wintypes.LPCWSTR),
+        ("UserIdLength", DWORD),
+        ("UserId", c_void_p),
+        ("FieldCount", DWORD),
+        ("Fields", POINTER(SRU_STATS_FIELD)),
+    ]
+
+
+class SRU_STATS_RECORD_SET(ct.Structure):
+    _fields_ = [("Count", DWORD), ("Records", POINTER(SRU_STATS_RECORD))]
+
+
 class BLUETOOTH_DEVICE_INFO(ct.Structure):
     _fields_ = [
         ("dwSize", DWORD),

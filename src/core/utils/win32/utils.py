@@ -245,6 +245,21 @@ def get_app_name_from_pid(pid: int) -> str | None:
     return None
 
 
+def get_package_app(family: str) -> tuple[str | None, str | None]:
+    """The name of an installed package, and the AUMID of its app unless it has none or several."""
+    try:
+        package = next(iter(PackageManager().find_packages_for_user("", family)), None)
+        if package is None:
+            return None, None
+        entries = list(package.get_app_list_entries())
+        if len(entries) == 1:
+            return _package_app_name(package), entries[0].app_user_model_id
+        return package.display_name, None
+    except Exception as e:
+        logging.warning("Failed to get the app of package %s: %s", family, e)
+        return None, None
+
+
 def get_app_name_from_aumid(aumid: str) -> str | None:
     """The Store app name of an AUMID, such as a Microsoft Store app or an Edge PWA."""
     family = aumid.split("!")[0]

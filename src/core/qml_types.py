@@ -11,6 +11,7 @@ from core.bar.graphics_memory import GraphicsMemory
 from core.bar.window import BarContext
 from core.services.active_window.tracker import ActiveWindowTracker
 from core.services.audio_visualizer.levels import AudioLevels
+from core.services.battery.history import BatteryHistory
 from core.services.battery.monitor import BatteryMonitor
 from core.services.bluetooth.monitor import BluetoothMonitor, DeviceList
 from core.services.brightness.control import DisplayBrightness, DisplayList
@@ -94,6 +95,7 @@ QML_TYPES: tuple[type[QObject], ...] = (
     WindowsTheme,
     SystrayModel,
     BatteryMonitor,
+    BatteryHistory,
     BluetoothMonitor,
     LogitechMonitor,
     DisplayBrightness,

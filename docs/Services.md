@@ -115,7 +115,7 @@ while it's needed.
 | --- | --- |
 | [Active window](./(Service)-ActiveWindow) | The window you're working in. |
 | [Audio visualizer](./(Service)-AudioVisualizer) | The level of each frequency band in the sound playing. |
-| [Battery](./(Service)-Battery) | The battery's charge, time left and health, and energy saver. |
+| [Battery](./(Service)-Battery) | The battery's charge, time left and health, its last week, and energy saver. |
 | [Bluetooth](./(Service)-Bluetooth) | The radio, and connecting your devices. |
 | [Brightness](./(Service)-Brightness) | The brightness and contrast of your screens. |
 | [Clock](./(Service)-Clock) | The time in any time zone, written your way, and alarms and timers. |
