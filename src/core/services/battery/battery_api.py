@@ -4,7 +4,7 @@ Windows Battery API
 
 import ctypes
 import logging
-from ctypes import byref, c_long, c_uint64, c_void_p, create_string_buffer, sizeof, wstring_at
+from ctypes import byref, c_long, c_void_p, create_string_buffer, sizeof, wstring_at
 from ctypes.wintypes import DWORD, ULONG
 from dataclasses import dataclass
 
@@ -13,12 +13,6 @@ from core.utils.win32.bindings.kernel32 import (
     CreateFile,
     DeviceIoControl,
     GetSystemPowerStatus,
-    LocalFree,
-)
-from core.utils.win32.bindings.ntdll import NtQueryWnfStateData, RtlPublishWnfStateData
-from core.utils.win32.bindings.powrprof import (
-    PowerGetActiveScheme,
-    PowerReadDCValueIndex,
 )
 from core.utils.win32.bindings.setupapi import (
     SetupDiDestroyDeviceInfoList,
@@ -40,15 +34,12 @@ from core.utils.win32.constants import (
     BATTERY_UNKNOWN_VOLTAGE,
     DIGCF_DEVICEINTERFACE,
     DIGCF_PRESENT,
-    ERROR_SUCCESS,
     FILE_ATTRIBUTE_NORMAL,
     FILE_SHARE_READ,
     FILE_SHARE_WRITE,
     GENERIC_READ,
     GENERIC_WRITE,
     GUID_DEVCLASS_BATTERY,
-    GUID_ENERGY_SAVER_BATTERY_THRESHOLD,
-    GUID_ENERGY_SAVER_SUBGROUP,
     INVALID_HANDLE_VALUE,
     IOCTL_BATTERY_QUERY_INFORMATION,
     IOCTL_BATTERY_QUERY_STATUS,
@@ -64,15 +55,6 @@ from core.utils.win32.structs import (
     SP_DEVICE_INTERFACE_DATA,
     SP_DEVICE_INTERFACE_DETAIL_DATA_W,
     SYSTEM_POWER_STATUS,
-)
-from core.utils.win32.undocumented import (
-    ENERGY_SAVER_OVERRIDE_AUTOMATIC,
-    ENERGY_SAVER_OVERRIDE_OFF,
-    ENERGY_SAVER_OVERRIDE_ON,
-    ENERGY_SAVER_STATE_ON,
-    WNF_PO_ENERGY_SAVER_OVERRIDE,
-    WNF_PO_ENERGY_SAVER_STATE,
-    WNF_PO_ENERGY_SAVER_STATE_V2,
 )
 
 # BatteryData.time_remaining when there is no estimate in seconds
@@ -375,65 +357,6 @@ class BatteryAPI:
             chemistry=extended.chemistry,
             health_percent=health_percent,
         )
-
-    @staticmethod
-    def _energy_saver_threshold() -> int:
-        """The charge, in percent, at which Windows turns energy saver on by itself."""
-        scheme = ctypes.POINTER(GUID)()
-        result = PowerGetActiveScheme(None, byref(scheme))
-        if result != ERROR_SUCCESS:
-            raise ctypes.WinError(result)
-        try:
-            threshold = DWORD()
-            result = PowerReadDCValueIndex(
-                None,
-                byref(scheme.contents),
-                byref(GUID_ENERGY_SAVER_SUBGROUP),
-                byref(GUID_ENERGY_SAVER_BATTERY_THRESHOLD),
-                byref(threshold),
-            )
-            if result != ERROR_SUCCESS:
-                raise ctypes.WinError(result)
-            return threshold.value
-        finally:
-            LocalFree(scheme)
-
-    @staticmethod
-    def _read_wnf_state(state_name: int) -> int | None:
-        """The first DWORD of a WNF state, or None when this Windows doesn't have it."""
-        data = (DWORD * 2)()
-        size = ULONG(sizeof(data))
-        result = NtQueryWnfStateData(byref(c_uint64(state_name)), None, None, byref(ULONG()), data, byref(size))
-        return data[0] if result == 0 and size.value >= sizeof(DWORD) else None
-
-    def is_energy_saver_on(self) -> bool:
-        """Check if energy saver is on, which was battery saver before Windows 11 24H2."""
-        # 24H2 has its own state, and can leave the old one at off while energy saver is on
-        state = self._read_wnf_state(WNF_PO_ENERGY_SAVER_STATE_V2)
-        if state is not None:
-            return state != 0
-        return bool((self._read_wnf_state(WNF_PO_ENERGY_SAVER_STATE) or 0) & ENERGY_SAVER_STATE_ON)
-
-    def set_energy_saver(self, on: bool) -> None:
-        """Ask Windows to turn energy saver on or off. Windows applies it a moment later."""
-        status = SYSTEM_POWER_STATUS()
-        if not GetSystemPowerStatus(byref(status)):
-            return
-
-        try:
-            on_battery = status.ACLineStatus != AC_LINE_ONLINE
-            automatic = on_battery and status.BatteryLifePercent <= self._energy_saver_threshold()
-            # Override Windows only when it would choose otherwise, or it would stop turning on at low charge
-            if on == automatic:
-                override = ENERGY_SAVER_OVERRIDE_AUTOMATIC
-            else:
-                override = ENERGY_SAVER_OVERRIDE_ON if on else ENERGY_SAVER_OVERRIDE_OFF
-            value = DWORD(override)
-            result = RtlPublishWnfStateData(WNF_PO_ENERGY_SAVER_OVERRIDE, None, byref(value), sizeof(value), None)
-            if result != 0:
-                logging.warning("Could not change energy saver, status: 0x%08X", result & 0xFFFFFFFF)
-        except OSError as e:
-            logging.warning("Could not change energy saver: %s", e)
 
     def is_available(self) -> bool:
         """Check if a battery is present in the system."""

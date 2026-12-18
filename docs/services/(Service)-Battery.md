@@ -3,10 +3,10 @@
 `import Yasb`
 
 Battery charge, charging state and time left, plus rate, voltage, capacity, temperature, cycle count and health
-where the battery reports them. Also Windows' energy saver (battery saver before Windows 11 24H2), with a function
-to switch it. Updated every `updateInterval`.
+where the battery reports them. Updated every `updateInterval`.
 
 [BatteryHistory](#batteryhistory) has the charge over the last hours or days and what used it, as in Windows Settings.
+Energy saver has [its own service](./(Service)-EnergySaver).
 
 ## BatteryMonitor
 
@@ -21,11 +21,6 @@ Default: `5000`
 #### available : bool `read-only`
 
 `true` when the PC has a battery. Without one, `data` holds zeros and nulls.
-
-#### energySaver : bool `read-only`
-
-`true` while energy saver is on, whether Windows or the user turned it on. From Windows 11 24H2 on, that can also be
-while plugged in or without a battery.
 
 #### data : object `read-only`
 
@@ -55,12 +50,6 @@ Keys from `rate` down are `null` when the battery doesn't report them.
 #### refresh()
 
 Reads the battery now.
-
-#### setEnergySaver(on: bool)
-
-Turns energy saver on or off. `energySaver` follows about half a second later, and keeps its value when Windows
-doesn't allow the change. Turning it off at or below the charge where Windows turns it on by itself keeps it off.
-Windows 10 only allows it on battery.
 
 ## BatteryHistory
 

@@ -1,7 +1,3 @@
-from ctypes import sizeof
-from ctypes.wintypes import DWORD
-from typing import Any
-
 import pytest
 from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QGuiApplication
@@ -9,11 +5,9 @@ from PyQt6.QtQml import QQmlComponent, QQmlEngine
 from PyQt6.QtQuick import QQuickItem
 
 from core.qml_types import register_qml_types
-from core.services.battery import battery_api as api_module
 from core.services.battery import monitor as monitor_module
-from core.services.battery.battery_api import POWER_TIME_UNLIMITED, BatteryAPI, BatteryData
+from core.services.battery.battery_api import POWER_TIME_UNLIMITED, BatteryData
 from core.services.battery.monitor import BatteryMonitor
-from core.utils.win32.undocumented import WNF_PO_ENERGY_SAVER_STATE, WNF_PO_ENERGY_SAVER_STATE_V2
 from core.widget_files import BUILTIN_WIDGETS_DIR
 from settings import QML_IMPORT_PATH
 from tests.support.bar import create_with_bar
@@ -40,16 +34,9 @@ CHARGING = BatteryData(8, True, True, POWER_TIME_UNLIMITED, None, None, None, No
 class FakeApi:
     def __init__(self) -> None:
         self.status: BatteryData | None = ON_BATTERY
-        self.energy_saver = False
 
     def get_status(self) -> BatteryData | None:
         return self.status
-
-    def is_energy_saver_on(self) -> bool:
-        return self.energy_saver
-
-    def set_energy_saver(self, on: bool) -> None:
-        self.energy_saver = on
 
 
 @pytest.fixture
@@ -95,87 +82,6 @@ def test_the_monitor_publishes_the_battery_status(api: FakeApi):
     api.status = None
     monitor.refresh()
     assert monitor.property("available") is False
-
-
-def test_the_monitor_switches_energy_saver_without_a_battery(api: FakeApi, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(monitor_module, "ENERGY_SAVER_DELAY_MS", 0)
-    api.status = None
-    monitor = BatteryMonitor()
-    wait(10)
-    assert monitor.property("energySaver") is False
-
-    monitor.setEnergySaver(True)
-    wait(10)
-    assert monitor.property("energySaver") is True
-
-
-@pytest.mark.parametrize(
-    ("on", "plugged_in", "percent", "published"),
-    [
-        (True, False, 60, 1),
-        (True, True, 60, 1),
-        # Back to automatic, so Windows still turns it on at 20%
-        (False, False, 60, 2),
-        (False, True, 10, 2),
-        # Windows would keep it on at this charge
-        (False, False, 20, 0),
-        (True, False, 10, 2),
-        # No battery reads as 255%
-        (False, True, 255, 2),
-    ],
-)
-def test_energy_saver_overrides_windows_only_when_needed(
-    monkeypatch: pytest.MonkeyPatch, on: bool, plugged_in: bool, percent: int, published: int
-):
-    writes: list[int] = []
-
-    def power_status(reference: Any) -> bool:
-        status = reference._obj
-        status.ACLineStatus = int(plugged_in)
-        status.BatteryLifePercent = percent
-        return True
-
-    def publish(_state: int, _type: None, buffer: Any, length: int, _scope: None) -> int:
-        assert length == sizeof(DWORD)
-        writes.append(buffer._obj.value)
-        return 0
-
-    monkeypatch.setattr(api_module, "GetSystemPowerStatus", power_status)
-    monkeypatch.setattr(api_module, "RtlPublishWnfStateData", publish)
-    monkeypatch.setattr(BatteryAPI, "_energy_saver_threshold", staticmethod(lambda: 20))
-    BatteryAPI().set_energy_saver(on)
-    assert writes == [published]
-
-
-@pytest.mark.parametrize(
-    ("new_state", "old_state", "on"),
-    [
-        # Windows 11 24H2, which can leave the old state at off
-        ([0], [1, 0xFFFFFFFF], False),
-        ([0x80], [1, 0xFFFFFFFF], True),
-        ([0xF0], [3, 0xFFFFFFFF], True),
-        # Older Windows, without the new state or with one never set
-        (None, [1, 0xFFFFFFFF], False),
-        (None, [3, 0xFFFFFFFF], True),
-        ([], [3, 0xFFFFFFFF], True),
-        (None, None, False),
-    ],
-)
-def test_energy_saver_is_read_on_old_and_new_windows(
-    monkeypatch: pytest.MonkeyPatch, new_state: list[int] | None, old_state: list[int] | None, on: bool
-):
-    states = {WNF_PO_ENERGY_SAVER_STATE_V2: new_state, WNF_PO_ENERGY_SAVER_STATE: old_state}
-
-    def query(name: Any, _type: None, _scope: None, _stamp: Any, data: Any, size: Any) -> int:
-        values = states[name._obj.value]
-        if values is None:
-            return -0x3FFFFFCC  # STATUS_OBJECT_NAME_NOT_FOUND
-        data[: len(values)] = values
-        size._obj.value = len(values) * sizeof(DWORD)
-        return 0
-
-    monkeypatch.setattr(api_module, "NtQueryWnfStateData", query)
-    assert BatteryAPI().is_energy_saver_on() is on
 
 
 def test_the_widget_fills_the_label_placeholders(api: FakeApi):

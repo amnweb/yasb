@@ -20,6 +20,7 @@ from core.services.clock.time_zones import TimeZones
 from core.services.cpu.monitor import CpuMonitor
 from core.services.disk.monitor import DiskMonitor
 from core.services.dnd.status import DoNotDisturb
+from core.services.energy_saver.energy_saver import EnergySaver
 from core.services.github.notifications import GitHubNotifications
 from core.services.glazewm.binding_mode import GlazewmBindingModes
 from core.services.glazewm.tiling_direction import GlazewmTiling
@@ -117,7 +118,15 @@ QML_TYPES: tuple[type[QObject], ...] = (
     WallpaperThumbnail,
 )
 
-QML_SINGLETONS: tuple[type[QObject], ...] = (Environment, FileStore, Notifier, PowerPlans, PowerModes, Markdown)
+QML_SINGLETONS: tuple[type[QObject], ...] = (
+    Environment,
+    FileStore,
+    Notifier,
+    PowerPlans,
+    PowerModes,
+    EnergySaver,
+    Markdown,
+)
 
 QML_UNCREATABLE_TYPES: tuple[type[QObject], ...] = (
     About,

@@ -8,8 +8,6 @@ from core.services.battery.battery_api import POWER_TIME_UNKNOWN, POWER_TIME_UNL
 
 MIN_INTERVAL_MS = 1000
 MAX_INTERVAL_MS = 60000
-# How long Windows gets to apply an energy saver change before it is read back
-ENERGY_SAVER_DELAY_MS = 500
 
 
 def time_left(seconds: int) -> tuple[str, str]:
@@ -56,7 +54,6 @@ class BatteryMonitor(QObject):
         self._update_interval = 5000
         self._available = False
         self._data = EMPTY
-        self._energy_saver = False
 
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.refresh)
@@ -76,10 +73,6 @@ class BatteryMonitor(QObject):
     def data(self) -> dict[str, Any]:
         return self._data
 
-    @pyqtProperty(bool, notify=dataChanged)
-    def energySaver(self) -> bool:
-        return self._energy_saver
-
     def _get_update_interval(self) -> int:
         return self._update_interval
 
@@ -98,20 +91,13 @@ class BatteryMonitor(QObject):
         self.refresh()
         self._timer.start(self._update_interval)
 
-    @pyqtSlot(bool)
-    def setEnergySaver(self, on: bool) -> None:
-        BatteryAPI.instance().set_energy_saver(on)
-        self._start_timer.start(ENERGY_SAVER_DELAY_MS)
-
     @pyqtSlot()
     def refresh(self) -> None:
         status = BatteryAPI.instance().get_status()
         available = status is not None
         data = battery_info(status) if status is not None else EMPTY
-        energy_saver = BatteryAPI.instance().is_energy_saver_on()
-        if (available, data, energy_saver) == (self._available, self._data, self._energy_saver):
+        if available == self._available and data == self._data:
             return
         self._available = available
         self._data = data
-        self._energy_saver = energy_saver
         self.dataChanged.emit()
