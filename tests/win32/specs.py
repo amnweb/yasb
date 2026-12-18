@@ -179,6 +179,7 @@ NOT_IN_SDK: dict[str, str] = {
     "Power?etUserConfigured?CPowerMode": "undocumented powrprof export",
     "Rtl*WnfStateChangeNotification": "undocumented ntdll export",
     "RtlPublishWnfStateData": "undocumented ntdll export",
+    "NtQueryWnfStateData": "undocumented ntdll export",
     "Sru*": "undocumented srumapi export",
 }
 

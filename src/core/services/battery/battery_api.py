@@ -2,13 +2,10 @@
 Windows Battery API
 """
 
-import atexit
 import ctypes
 import logging
-import sys
-import threading
-from ctypes import byref, c_long, c_void_p, create_string_buffer, sizeof, wstring_at
-from ctypes.wintypes import DWORD, HANDLE, ULONG
+from ctypes import byref, c_long, c_uint64, c_void_p, create_string_buffer, sizeof, wstring_at
+from ctypes.wintypes import DWORD, ULONG
 from dataclasses import dataclass
 
 from core.utils.win32.bindings.kernel32 import (
@@ -18,12 +15,10 @@ from core.utils.win32.bindings.kernel32 import (
     GetSystemPowerStatus,
     LocalFree,
 )
-from core.utils.win32.bindings.ntdll import RtlPublishWnfStateData
+from core.utils.win32.bindings.ntdll import NtQueryWnfStateData, RtlPublishWnfStateData
 from core.utils.win32.bindings.powrprof import (
     PowerGetActiveScheme,
     PowerReadDCValueIndex,
-    PowerSettingRegisterNotification,
-    PowerSettingUnregisterNotification,
 )
 from core.utils.win32.bindings.setupapi import (
     SetupDiDestroyDeviceInfoList,
@@ -43,7 +38,6 @@ from core.utils.win32.constants import (
     BATTERY_UNKNOWN_CAPACITY,
     BATTERY_UNKNOWN_RATE,
     BATTERY_UNKNOWN_VOLTAGE,
-    DEVICE_NOTIFY_CALLBACK,
     DIGCF_DEVICEINTERFACE,
     DIGCF_PRESENT,
     ERROR_SUCCESS,
@@ -54,42 +48,36 @@ from core.utils.win32.constants import (
     GENERIC_WRITE,
     GUID_DEVCLASS_BATTERY,
     GUID_ENERGY_SAVER_BATTERY_THRESHOLD,
-    GUID_ENERGY_SAVER_STATUS,
     GUID_ENERGY_SAVER_SUBGROUP,
     INVALID_HANDLE_VALUE,
     IOCTL_BATTERY_QUERY_INFORMATION,
     IOCTL_BATTERY_QUERY_STATUS,
     IOCTL_BATTERY_QUERY_TAG,
     OPEN_EXISTING,
-    SYSTEM_STATUS_FLAG_POWER_SAVING_ON,
 )
 from core.utils.win32.structs import (
     BATTERY_INFORMATION,
     BATTERY_QUERY_INFORMATION,
     BATTERY_STATUS,
     BATTERY_WAIT_STATUS,
-    DEVICE_NOTIFY_CALLBACK_ROUTINE,
-    DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS,
     GUID,
-    POWERBROADCAST_SETTING,
     SP_DEVICE_INTERFACE_DATA,
     SP_DEVICE_INTERFACE_DETAIL_DATA_W,
     SYSTEM_POWER_STATUS,
 )
-from core.utils.win32.typecheck import CPointer
 from core.utils.win32.undocumented import (
     ENERGY_SAVER_OVERRIDE_AUTOMATIC,
     ENERGY_SAVER_OVERRIDE_OFF,
     ENERGY_SAVER_OVERRIDE_ON,
+    ENERGY_SAVER_STATE_ON,
     WNF_PO_ENERGY_SAVER_OVERRIDE,
+    WNF_PO_ENERGY_SAVER_STATE,
+    WNF_PO_ENERGY_SAVER_STATE_V2,
 )
 
 # BatteryData.time_remaining when there is no estimate in seconds
 POWER_TIME_UNKNOWN = -1
 POWER_TIME_UNLIMITED = -2
-
-# Windows 11 24H2, the first with GUID_ENERGY_SAVER_STATUS
-ENERGY_SAVER_STATUS_BUILD = 26100
 
 
 @dataclass
@@ -153,11 +141,6 @@ class BatteryAPI:
 
         self._device_path: str | None = None
         self._last_error_logged: bool = False
-
-        self._energy_saver = False
-        self._energy_saver_known = threading.Event()
-        # Windows keeps calling this, so it lives as long as the service
-        self._energy_saver_subscription: DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS | None = None
 
     @classmethod
     def instance(cls) -> BatteryAPI:
@@ -415,40 +398,21 @@ class BatteryAPI:
         finally:
             LocalFree(scheme)
 
-    def _watch_energy_saver(self) -> None:
-        """Subscribe to the energy saver status. Windows sends the current one first, then every change."""
-        callback = DEVICE_NOTIFY_CALLBACK_ROUTINE(self._receive_energy_saver)
-        self._energy_saver_subscription = DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS(callback, None)
-        handle = HANDLE()
-        result = PowerSettingRegisterNotification(
-            byref(GUID_ENERGY_SAVER_STATUS),
-            DEVICE_NOTIFY_CALLBACK,
-            byref(self._energy_saver_subscription),
-            byref(handle),
-        )
-        if result != ERROR_SUCCESS:
-            logging.warning("Could not watch energy saver: %s", ctypes.FormatError(result).strip())
-            return
-        atexit.register(PowerSettingUnregisterNotification, handle)
-        self._energy_saver_known.wait(0.1)
-
-    def _receive_energy_saver(self, _context: int | None, _type: int, setting: CPointer[POWERBROADCAST_SETTING]) -> int:
-        # Runs on a Windows thread. 0 is off, 1 standard and 2 high savings
-        self._energy_saver = setting.contents.Data[0] != 0
-        self._energy_saver_known.set()
-        return ERROR_SUCCESS
+    @staticmethod
+    def _read_wnf_state(state_name: int) -> int | None:
+        """The first DWORD of a WNF state, or None when this Windows doesn't have it."""
+        data = (DWORD * 2)()
+        size = ULONG(sizeof(data))
+        result = NtQueryWnfStateData(byref(c_uint64(state_name)), None, None, byref(ULONG()), data, byref(size))
+        return data[0] if result == 0 and size.value >= sizeof(DWORD) else None
 
     def is_energy_saver_on(self) -> bool:
-        """Check if energy saver is on. Windows 11 24H2 and later also have it when plugged in or without a battery."""
-        if sys.getwindowsversion().build >= ENERGY_SAVER_STATUS_BUILD:
-            if self._energy_saver_subscription is None:
-                self._watch_energy_saver()
-            return self._energy_saver
-
-        status = SYSTEM_POWER_STATUS()
-        if not GetSystemPowerStatus(byref(status)):
-            return False
-        return status.SystemStatusFlag == SYSTEM_STATUS_FLAG_POWER_SAVING_ON
+        """Check if energy saver is on, which was battery saver before Windows 11 24H2."""
+        # 24H2 has its own state, and can leave the old one at off while energy saver is on
+        state = self._read_wnf_state(WNF_PO_ENERGY_SAVER_STATE_V2)
+        if state is not None:
+            return state != 0
+        return bool((self._read_wnf_state(WNF_PO_ENERGY_SAVER_STATE) or 0) & ENERGY_SAVER_STATE_ON)
 
     def set_energy_saver(self, on: bool) -> None:
         """Ask Windows to turn energy saver on or off. Windows applies it a moment later."""

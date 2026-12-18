@@ -1033,16 +1033,6 @@ class POWERBROADCAST_SETTING(ct.Structure):
     ]
 
 
-DEVICE_NOTIFY_CALLBACK_ROUTINE = WINFUNCTYPE(ULONG, c_void_p, ULONG, POINTER(POWERBROADCAST_SETTING))
-
-
-class DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS(ct.Structure):
-    _fields_ = [
-        ("Callback", DEVICE_NOTIFY_CALLBACK_ROUTINE),
-        ("Context", c_void_p),
-    ]
-
-
 # mmreg.h packs the wave format structs to 1 byte: WAVEFORMATEX is 18 bytes with no trailing padding
 class WAVEFORMATEX(ct.Structure):
     _pack_ = 1

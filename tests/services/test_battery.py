@@ -1,4 +1,4 @@
-from ctypes import pointer, sizeof
+from ctypes import sizeof
 from ctypes.wintypes import DWORD
 from typing import Any
 
@@ -13,8 +13,7 @@ from core.services.battery import battery_api as api_module
 from core.services.battery import monitor as monitor_module
 from core.services.battery.battery_api import POWER_TIME_UNLIMITED, BatteryAPI, BatteryData
 from core.services.battery.monitor import BatteryMonitor
-from core.utils.win32.constants import GUID_ENERGY_SAVER_STATUS, PBT_POWERSETTINGCHANGE
-from core.utils.win32.structs import POWERBROADCAST_SETTING
+from core.utils.win32.undocumented import WNF_PO_ENERGY_SAVER_STATE, WNF_PO_ENERGY_SAVER_STATE_V2
 from core.widget_files import BUILTIN_WIDGETS_DIR
 from settings import QML_IMPORT_PATH
 from tests.support.bar import create_with_bar
@@ -148,22 +147,34 @@ def test_energy_saver_overrides_windows_only_when_needed(
     assert writes == [published]
 
 
-@pytest.mark.parametrize(("status", "on"), [(0, False), (1, True), (2, True)])
-def test_energy_saver_is_read_from_its_own_status(monkeypatch: pytest.MonkeyPatch, status: int, on: bool):
-    # GetSystemPowerStatus leaves its flag at 0 while plugged in
-    monkeypatch.setattr(BatteryAPI, "_instance", None)
-    monkeypatch.setattr(BatteryAPI, "_initialized", False)
-    monkeypatch.setattr(api_module, "ENERGY_SAVER_STATUS_BUILD", 0)
+@pytest.mark.parametrize(
+    ("new_state", "old_state", "on"),
+    [
+        # Windows 11 24H2, which can leave the old state at off
+        ([0], [1, 0xFFFFFFFF], False),
+        ([0x80], [1, 0xFFFFFFFF], True),
+        ([0xF0], [3, 0xFFFFFFFF], True),
+        # Older Windows, without the new state or with one never set
+        (None, [1, 0xFFFFFFFF], False),
+        (None, [3, 0xFFFFFFFF], True),
+        ([], [3, 0xFFFFFFFF], True),
+        (None, None, False),
+    ],
+)
+def test_energy_saver_is_read_on_old_and_new_windows(
+    monkeypatch: pytest.MonkeyPatch, new_state: list[int] | None, old_state: list[int] | None, on: bool
+):
+    states = {WNF_PO_ENERGY_SAVER_STATE_V2: new_state, WNF_PO_ENERGY_SAVER_STATE: old_state}
 
-    def subscribe(_guid: Any, _flags: int, recipient: Any, _handle: Any) -> int:
-        setting = POWERBROADCAST_SETTING(GUID_ENERGY_SAVER_STATUS, 4, (status,))
-        return recipient._obj.Callback(None, PBT_POWERSETTINGCHANGE, pointer(setting))
+    def query(name: Any, _type: None, _scope: None, _stamp: Any, data: Any, size: Any) -> int:
+        values = states[name._obj.value]
+        if values is None:
+            return -0x3FFFFFCC  # STATUS_OBJECT_NAME_NOT_FOUND
+        data[: len(values)] = values
+        size._obj.value = len(values) * sizeof(DWORD)
+        return 0
 
-    def keep(_function: Any, _handle: Any) -> None:
-        pass
-
-    monkeypatch.setattr(api_module.atexit, "register", keep)
-    monkeypatch.setattr(api_module, "PowerSettingRegisterNotification", subscribe)
+    monkeypatch.setattr(api_module, "NtQueryWnfStateData", query)
     assert BatteryAPI().is_energy_saver_on() is on
 
 
