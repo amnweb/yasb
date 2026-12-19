@@ -118,7 +118,7 @@ while it's needed.
 | [Battery](./(Service)-Battery) | The battery's charge, time left and health. |
 | [Bluetooth](./(Service)-Bluetooth) | The radio, and connecting your devices. |
 | [Brightness](./(Service)-Brightness) | The brightness and contrast of your screens. |
-| [Clock](./(Service)-Clock) | The time in any time zone, written your way. |
+| [Clock](./(Service)-Clock) | The time in any time zone, written your way, and alarms and timers. |
 | [CPU](./(Service)-Cpu) | How busy the processor is, and how fast it runs. |
 | [Do not disturb](./(Service)-Dnd) | Windows' do not disturb, and changing it. |
 | [GitHub](./(Service)-Github) | Your GitHub notifications, and marking them read. |

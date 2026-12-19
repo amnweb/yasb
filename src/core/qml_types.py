@@ -14,6 +14,7 @@ from core.services.audio_visualizer.levels import AudioLevels
 from core.services.battery.monitor import BatteryMonitor
 from core.services.bluetooth.monitor import BluetoothMonitor, DeviceList
 from core.services.brightness.control import DisplayBrightness, DisplayList
+from core.services.clock.alarms import AlarmClock
 from core.services.clock.time_zones import TimeZones
 from core.services.cpu.monitor import CpuMonitor
 from core.services.dnd.status import DoNotDisturb
@@ -66,6 +67,7 @@ QML_TYPES: tuple[type[QObject], ...] = (
     Backdrop,
     GraphicsMemory,
     TimeZones,
+    AlarmClock,
     Hotkey,
     ActiveWindowTracker,
     CpuMonitor,
