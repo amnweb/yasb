@@ -1,7 +1,7 @@
 import base64
 
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QColor, QPainter, QPixmap
 from PyQt6.QtQuick import QQuickImageProvider
 
 from core.utils.icons.service import IconService
@@ -56,10 +56,18 @@ class IconImageProvider(QQuickImageProvider):
 
     def requestPixmap(self, id: str | None, requestedSize: QSize) -> tuple[QPixmap, QSize]:
         kind, _, rest = (id or "").partition("/")
-        source = _source(kind, rest.split("/", 1)[0])
+        value, _, revision = rest.partition("/")
+        _, _, tint = revision.partition("/tint/")
+        source = _source(kind, value)
         size = requestedSize.width() if requestedSize.width() > 0 else 16
         pixmap = IconService.instance().get_icon(source, size, 1.0) if source is not None else None
         if pixmap is None:
             pixmap = QPixmap(size, size)
             pixmap.fill(Qt.GlobalColor.transparent)
+        elif tint and not pixmap.isNull() and (color := QColor(f"#{tint}")).isValid():
+            pixmap = pixmap.copy()
+            painter = QPainter(pixmap)
+            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+            painter.fillRect(pixmap.rect(), color)
+            painter.end()
         return pixmap, pixmap.size()

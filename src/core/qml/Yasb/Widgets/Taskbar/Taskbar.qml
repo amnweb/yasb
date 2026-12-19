@@ -33,6 +33,8 @@ Item {
         property int animationDuration: 300
         // Icon size
         property int iconSize: 16
+        // A solid tint for icons from the icon provider. Transparent uses the app's colours.
+        property color iconTint: "transparent"
         // Only windows on the bar's own screen
         property bool onlyThisScreen: false
         // Leaves out cloaked windows, such as those on other virtual desktops
@@ -905,9 +907,11 @@ Item {
 
                 // The icon keeps its place at the button's start, and the title beside it shows as the button grows
                 Image {
+                    objectName: "taskbarIcon"
                     x: taskbar.vertical ? (parent.width - width) / 2 : taskbar.settings.buttonPadding
                     y: (parent.height - height) / 2
-                    source: button.icon
+                    source: taskbar.settings.iconTint.a > 0 && button.icon.startsWith("image://icon/")
+                        ? button.icon + "/tint/" + taskbar.settings.iconTint.toString().slice(1) : button.icon
                     width: taskbar.settings.iconSize
                     height: taskbar.settings.iconSize
                     sourceSize: Qt.size(taskbar.settings.iconSize, taskbar.settings.iconSize)
