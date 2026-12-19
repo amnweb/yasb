@@ -793,6 +793,56 @@ class SP_DEVICE_INTERFACE_DETAIL_DATA_W(ct.Structure):
     ]
 
 
+class HIDD_ATTRIBUTES(ct.Structure):
+    _fields_ = [
+        ("Size", ULONG),
+        ("VendorID", USHORT),
+        ("ProductID", USHORT),
+        ("VersionNumber", USHORT),
+    ]
+
+
+class HIDP_CAPS(ct.Structure):
+    _fields_ = [
+        ("Usage", USHORT),
+        ("UsagePage", USHORT),
+        ("InputReportByteLength", USHORT),
+        ("OutputReportByteLength", USHORT),
+        ("FeatureReportByteLength", USHORT),
+        ("Reserved", USHORT * 17),
+        ("NumberLinkCollectionNodes", USHORT),
+        ("NumberInputButtonCaps", USHORT),
+        ("NumberInputValueCaps", USHORT),
+        ("NumberInputDataIndices", USHORT),
+        ("NumberOutputButtonCaps", USHORT),
+        ("NumberOutputValueCaps", USHORT),
+        ("NumberOutputDataIndices", USHORT),
+        ("NumberFeatureButtonCaps", USHORT),
+        ("NumberFeatureValueCaps", USHORT),
+        ("NumberFeatureDataIndices", USHORT),
+    ]
+
+
+class CM_NOTIFY_FILTER_U(ct.Union):
+    """The union u of CM_NOTIFY_FILTER, with each one-member struct of the SDK's flattened into its member."""
+
+    _fields_ = [
+        ("ClassGuid", GUID),
+        ("hTarget", HANDLE),
+        ("InstanceId", WCHAR * 200),  # MAX_DEVICE_ID_LEN
+    ]
+
+
+class CM_NOTIFY_FILTER(ct.Structure):
+    _fields_ = [
+        ("cbSize", DWORD),
+        ("Flags", DWORD),
+        ("FilterType", INT),
+        ("Reserved", DWORD),
+        ("u", CM_NOTIFY_FILTER_U),
+    ]
+
+
 class PDH_FMT_COUNTERVALUE_LARGE(ct.Structure):
     """PDH counter value for large integer format."""
 

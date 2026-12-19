@@ -127,6 +127,7 @@ while it's needed.
 | [Keyboard language](./(Service)-Language) | The keyboard language and layout, caps lock, and switching layouts. |
 | [Komorebi](./(Service)-Komorebi) | Komorebi's workspaces on the bar's monitor, and switching them. |
 | [Launchpad](./(Service)-Launchpad) | Your apps in your own order, with groups, and starting them. |
+| [Logitech](./(Service)-Logitech) | The battery of your Logitech devices. |
 | [Media](./(Service)-Media) | What's playing on your PC, and controlling it. |
 | [Memory](./(Service)-Memory) | The memory in use and free, the cache, and the page file. |
 | [Microphone](./(Service)-Microphone) | Your microphones, their level and muting them. |

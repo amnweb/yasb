@@ -162,6 +162,13 @@
       "released": "2026-11-21"
     },
     {
+      "id": "Logitech",
+      "title": "Logitech",
+      "description": "The battery of your Logitech devices",
+      "version": 1,
+      "released": "2026-12-17"
+    },
+    {
       "id": "QuickLaunch",
       "title": "Quick Launch",
       "description": "A search launcher for your apps, files and more",
