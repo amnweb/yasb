@@ -39,6 +39,10 @@ def _external_warning(repository: str, manifest: dict[str, Any]) -> str:
     """)
 
 
+def _issue_url(release: dict[str, Any]) -> str | None:
+    return f"{YASB_ADDONS}/issues/{release['issue']}" if "issue" in release else None
+
+
 def _statistics_notice() -> None:
     """Says once that install statistics are sent."""
     settings = addon_settings.load()
@@ -205,6 +209,7 @@ class CLIAddonsHandler:
             ("Released", newest.get("released")),
             ("Installed", (operations.read_manifest(copy) or {}).get("version", "Yes") if copy else None),
             ("Disabled", entry.get("disabled")),
+            ("Known Problems", _issue_url(newest)),
         ]
         for label, value in details:
             if value is not None:
@@ -227,6 +232,8 @@ class CLIAddonsHandler:
         title = f"{entry['title']} v{release['version']}"
         unpack = partial(operations.install_release, entry, release)
         _statistics_notice()
+        if url := _issue_url(release):
+            print(f"{title} has known problems. Some parts may not work with the newest YASB: {url}")
         return self._install_files(entry["id"], entry["type"], title, unpack, force)
 
     def _install_from_github(self, link: str, force: bool) -> int:

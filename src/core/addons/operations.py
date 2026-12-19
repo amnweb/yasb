@@ -201,6 +201,15 @@ def release(entry: dict[str, Any], number: int | None = None) -> dict[str, Any]:
     return max(versions, key=lambda version: version["version"])
 
 
+def known_problems(data: dict[str, Any]) -> bool:
+    """Whether yasb-addons has an open issue about the installed version."""
+    addon_id = str(data.get("id")).casefold()
+    if "source" in data or "." not in addon_id:
+        return False
+    versions = addons_index().get(addon_id, {}).get("versions", [])
+    return any(version["version"] == data.get("version") and "issue" in version for version in versions)
+
+
 def install_release(entry: dict[str, Any], chosen: dict[str, Any], folder: Path) -> None:
     """Downloads the version's ZIP file, checks it against index.json, unpacks it and counts the install."""
     login, _, name = entry["id"].partition(".")

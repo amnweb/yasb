@@ -70,8 +70,20 @@ def test_a_disabled_addon_or_version_shows_why_as_a_warning(tmp_path: Path, monk
         return why
 
     monkeypatch.setattr(operations, "newer", newer)
+    monkeypatch.setattr(operations, "addons_index", dict)
     row = _installed_row("john.dark", "theme", tmp_path)
     assert (row["update"], row["note"], row["problem"]) == (0, "disabled", why)
+
+
+def test_an_installed_version_with_known_problems_shows_a_warning(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    versions = [{"version": 1}, {"version": 2, "issue": 88}]
+    index = {"john.dark": {"id": "john.dark", "versions": versions}}
+    monkeypatch.setattr(operations, "addons_index", lambda: index)
+    problems: list[str] = []
+    for version in (1, 2):
+        (tmp_path / "manifest.json").write_text(json.dumps({"id": "john.dark", "version": version}), encoding="utf-8")
+        problems.append(_installed_row("john.dark", "theme", tmp_path)["problem"])
+    assert problems == ["", "Known problems: some parts may not work with the newest YASB"]
 
 
 def test_the_settings_are_saved_and_a_broken_file_gives_the_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -249,6 +261,7 @@ def test_the_addons_window_loads_every_page(qapp: QGuiApplication, monkeypatch: 
             "version": 1,
             "first": 1,
             "released": "2026-12-01",
+            "broken": True,
             "cover": "",
             "previews": [],
             "authorUrl": "",
@@ -289,6 +302,8 @@ def test_the_addons_window_loads_every_page(qapp: QGuiApplication, monkeypatch: 
                 break
             wait(20)
         assert readme
+        warning = window.findChild(QObject, "knownProblems")
+        assert warning is not None and warning.property("visible") is True
     finally:
         qInstallMessageHandler(previous)
     window.deleteLater()

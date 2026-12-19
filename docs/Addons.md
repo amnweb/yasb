@@ -126,6 +126,12 @@ offer or install it. What you have installed stays: `yasbc addons update` and th
 An update never goes back to an older version: to leave a disabled version, install an older one yourself, or wait for
 a newer one.
 
+### Addons with known problems
+
+Every addon is checked against the newest YASB. When a version has problems, its author is told, and the Addons window
+and `yasbc addons install` warn you. You can still install it, but some parts may not work. `yasbc addons show` gives a
+link to the problems.
+
 ## From a GitHub link
 
 An addon that isn't in yasb-addons can be installed from its GitHub repository:

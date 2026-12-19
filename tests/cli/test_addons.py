@@ -501,6 +501,28 @@ def test_a_disabled_addon_cant_be_found_or_installed_and_update_says_why(
     assert (user_widgets / "someone.note" / "Note.qml").read_text(encoding="utf-8") == "// v1\n"
 
 
+def test_a_version_with_known_problems_is_installed_with_a_warning(
+    user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
+):
+    _publish(repository, "someone.note", "widget", 1, 2)
+    repository[f"{ADDONS_RAW}/widgets/someone/note/2/changes.txt"] = b"Faster.\n"
+    index = json.loads(repository[f"{ADDONS_RAW}/index.json"])
+    index["addons"][0]["versions"][1]["issue"] = 88
+    repository[f"{ADDONS_RAW}/index.json"] = json.dumps(index).encode()
+    issue = f"{YASB_ADDONS}/issues/88"
+    warning = f"note v2 has known problems. Some parts may not work with the newest YASB: {issue}\n"
+    handler = CLIAddonsHandler()
+    assert handler.show("someone.note") == 0
+    assert f"Known Problems: {issue}\n" in capsys.readouterr().out
+    assert handler.install("someone.note") == 0
+    assert warning in capsys.readouterr().out
+    assert operations.known_problems({"id": "someone.note", "version": 2})
+    assert not operations.known_problems({"id": "someone.note", "version": 2, "source": "https://github.com/a/b"})
+    assert handler.install("someone.note", version=1, force=True) == 0
+    assert "known problems" not in capsys.readouterr().out
+    assert not operations.known_problems({"id": "someone.note", "version": 1})
+
+
 def test_with_every_addon_disabled_nothing_is_found_installed_or_updated(
     user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
 ):

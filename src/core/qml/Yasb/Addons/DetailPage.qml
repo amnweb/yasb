@@ -304,6 +304,39 @@ Item {
                     Layout.alignment: Qt.AlignTop
                     spacing: 12
 
+                    Rectangle {
+                        objectName: "knownProblems"
+                        Layout.fillWidth: true
+                        implicitHeight: problemsText.implicitHeight + 24
+                        visible: page.ready && page.addon.broken
+                        radius: 8
+                        color: page.host.cautionBackground
+                        border.color: Colors.cardStroke
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 10
+
+                            Glyph {
+                                Layout.alignment: Qt.AlignTop
+                                Layout.topMargin: 2
+                                text: "\uE7BA"
+                                color: Colors.cautionText
+                            }
+
+                            Label {
+                                id: problemsText
+
+                                Layout.fillWidth: true
+                                text: qsTr("<b>This addon has known problems.</b> Some parts may not work with the newest "
+                                    + "YASB. Its author has been told.")
+                                textFormat: Text.StyledText
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                    }
+
                     Card {
                         visible: page.gallery.length > 0
                         heading: qsTr("Images")

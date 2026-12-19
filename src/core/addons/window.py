@@ -50,6 +50,7 @@ def _entry_row(entry: dict[str, Any]) -> dict[str, Any]:
         "version": latest["version"],
         "first": entry["versions"][0]["version"],
         "released": latest["released"],
+        "broken": "issue" in latest,
         "cover": f"{assets}/{entry['cover']}" if entry.get("cover") else "",
         "previews": [f"{assets}/{preview}" for preview in entry.get("previews", [])],
         "authorUrl": f"{operations.GITHUB}{entry['author']}",
@@ -59,12 +60,13 @@ def _entry_row(entry: dict[str, Any]) -> dict[str, Any]:
 
 def _installed_row(addon_id: str, kind: str, folder: Path) -> dict[str, Any]:
     data = operations.read_manifest(folder)
-    update, note = 0, ""
+    update, note, broken = 0, "", False
     if data is None:
         note = "no manifest.json"
     else:
         try:
             newer = operations.newer(folder, data)
+            broken = operations.known_problems(data)
         except _FAILED as e:
             newer = f"could not check for an update: {e}"
         update, note = (newer, "") if isinstance(newer, int) else (0, newer)
@@ -72,6 +74,8 @@ def _installed_row(addon_id: str, kind: str, folder: Path) -> dict[str, Any]:
     # Shown as a warning, as a problem is
     if operations.DISABLED in note:
         problem, note = note, "disabled"
+    elif broken and not problem:
+        problem = "Known problems: some parts may not work with the newest YASB"
     version = data.get("version") if data else None
     return {
         "id": addon_id,
