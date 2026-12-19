@@ -26,41 +26,42 @@ QtObject {
     property bool updateCheck: true
     property bool autostart: false
 
-    // name, icon, position, on the bar by default
+    // name, icon, and the side it starts on, if any
     readonly property var offered: [
-        ["KomorebiWorkspaces", "\uECA5", "left", false],
-        ["GlazewmWorkspaces", "\uECA5", "left", false],
-        ["WindowsDesktops", "\uE7C4", "left", false],
-        ["Taskbar", "\uE90E", "left", false],
-        ["ActiveWindow", "\uECAA", "left", true],
-        ["Clock", "\uEC92", "center", true],
-        ["Weather", "\uE753", "center", false],
-        ["Media", "\uE8D6", "right", true],
-        ["AudioVisualizer", "\uE9E9", "right", false],
-        ["Cpu", "\uEEA1", "right", false],
-        ["Memory", "\uEEA0", "right", false],
-        ["Gpu", "\uF211", "right", false],
-        ["NetworkTraffic", "\uEDA3", "right", false],
-        ["Systray", "\uE70E", "right", true],
-        ["Language", "\uE765", "right", false],
-        ["Bluetooth", "\uE702", "right", false],
-        ["Network", "\uE701", "right", true],
-        ["Volume", "\uE767", "right", true],
-        ["Microphone", "\uE720", "right", false],
-        ["Brightness", "\uE706", "right", false],
-        ["Battery", "\ueba6", "right", false],
-        ["PowerPlan", "\uE945", "right", false],
-        ["Updates", "\uE896", "right", false],
-        ["Github", "\uE943", "right", false],
-        ["ServerMonitor", "\uf760", "right", false],
-        ["Obs", "\uE7C8", "right", false],
-        ["Wallpapers", "\uE91B", "right", false],
-        ["WindowSwitcher", "\uf156", "right", false],
-        ["Launchpad", "\ue8a9", "right", false],
-        ["QuickLaunch", "\uE721", "right", false],
-        ["Dnd", "\uE708", "right", false],
-        ["Notifications", "\uE7E7", "right", true],
-        ["PowerMenu", "\uE7E8", "right", true]
+        ["KomorebiWorkspaces", "\uECA5"],
+        ["GlazewmWorkspaces", "\uECA5"],
+        ["WindowsDesktops", "\uE7C4"],
+        ["Taskbar", "\uE90E"],
+        ["ActiveWindow", "\uECAA", "left"],
+        ["Clock", "\uEC92", "center"],
+        ["Weather", "\uE753"],
+        ["Media", "\uE8D6", "right"],
+        ["AudioVisualizer", "\uE9E9"],
+        ["Cpu", "\uEEA1"],
+        ["Memory", "\uEEA0"],
+        ["Gpu", "\uF211"],
+        ["NetworkTraffic", "\uEDA3"],
+        ["Systray", "\uE70E", "right"],
+        ["Language", "\uE765"],
+        ["Bluetooth", "\uE702"],
+        ["Logitech", "\uE962"],
+        ["Network", "\uE701", "right"],
+        ["Volume", "\uE767", "right"],
+        ["Microphone", "\uE720"],
+        ["Brightness", "\uE706"],
+        ["Battery", "\ueba6"],
+        ["PowerPlan", "\uE945"],
+        ["Updates", "\uE896"],
+        ["Github", "\uE943"],
+        ["ServerMonitor", "\uf760"],
+        ["Obs", "\uE7C8"],
+        ["Wallpapers", "\uE91B"],
+        ["WindowSwitcher", "\uf156"],
+        ["Launchpad", "\ue8a9"],
+        ["QuickLaunch", "\uE721"],
+        ["Dnd", "\uE708"],
+        ["Notifications", "\uE7E7", "right"],
+        ["PowerMenu", "\uE7E8", "right"]
     ]
 
     // A header row for each position, followed by its widgets
@@ -130,7 +131,7 @@ QtObject {
         for (const [position, heading] of positions) {
             widgets.append({ header: true, name: position, title: heading, description: "", icon: "" })
             for (const widget of offered) {
-                if (widget[2] === position && widget[3])
+                if (widget[2] === position)
                     widgets.append(widgetRow(widget))
             }
         }

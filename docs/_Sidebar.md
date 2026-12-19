@@ -32,6 +32,7 @@
     - [Keyboard language](./(Service)-Language)
     - [Komorebi](./(Service)-Komorebi)
     - [Launchpad](./(Service)-Launchpad)
+    - [Logitech](./(Service)-Logitech)
     - [Media](./(Service)-Media)
     - [Memory](./(Service)-Memory)
     - [Microphone](./(Service)-Microphone)

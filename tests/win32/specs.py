@@ -62,6 +62,7 @@ STRUCTS: dict[str, Sdk | Vendored] = {
     "core.utils.win32.structs.INPUT_UNION": Vendored("INPUT_UNION"),
     "core.utils.win32.structs.PROPVARIANT": Sdk(fields=_map(data=Offset("pwszVal"))),
     "core.utils.win32.structs.PROPVARIANT_UNION": Vendored("PROPVARIANT_UNION"),
+    "core.utils.win32.structs.CM_NOTIFY_FILTER_U": Vendored("CM_NOTIFY_FILTER_U"),
     "core.utils.win32.structs.WAVEFORMATEXTENSIBLE": Sdk(
         fields=_map(wValidBitsPerSample="Samples.wValidBitsPerSample")
     ),
@@ -124,6 +125,8 @@ struct WINNOTIFYICONIDENTIFIER {
 // that the Python code uses.
 union PROPVARIANT_UNION { LPWSTR pwszVal; LPSTR pszVal; ULONG ulVal; ULARGE_INTEGER uhVal; VARIANT_BOOL boolVal; CLSID *puuid; BLOB blob; };
 union INPUT_UNION { MOUSEINPUT mi; KEYBDINPUT ki; HARDWAREINPUT hi; };
+// The union u of cfgmgr32.h's CM_NOTIFY_FILTER, each one-member struct flattened into its member.
+union CM_NOTIFY_FILTER_U { GUID ClassGuid; HANDLE hTarget; WCHAR InstanceId[MAX_DEVICE_ID_LEN]; };
 
 // adl_structures.h, AMD Display Library SDK.
 typedef struct ADLTemperature { int iSize; int iTemperature; } ADLTemperature;
