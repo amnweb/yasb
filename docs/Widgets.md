@@ -19,6 +19,7 @@ YASB comes with these widgets. Put a widget on a bar by its id, as
 | Keyboard language | `Language` | Your keyboard layout. |
 | Komorebi workspaces | `KomorebiWorkspaces` | Workspaces of the Komorebi tiling window manager. |
 | Launchpad | `Launchpad` | All your apps in one grid, with your own groups. |
+| Logitech | `Logitech` | The battery of your Logitech devices. |
 | Media | `Media` | What's playing on your PC. |
 | Memory | `Memory` | Your memory usage. |
 | Microphone | `Microphone` | Your microphone. |

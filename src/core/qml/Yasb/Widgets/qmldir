@@ -23,6 +23,7 @@ Github 1.0 Github/Github.qml
 GlazewmWorkspaces 1.0 GlazewmWorkspaces/GlazewmWorkspaces.qml
 KomorebiWorkspaces 1.0 KomorebiWorkspaces/KomorebiWorkspaces.qml
 Launchpad 1.0 Launchpad/Launchpad.qml
+Logitech 1.0 Logitech/Logitech.qml
 QuickLaunch 1.0 QuickLaunch/QuickLaunch.qml
 ServerMonitor 1.0 ServerMonitor/ServerMonitor.qml
 Systray 1.0 Systray/Systray.qml

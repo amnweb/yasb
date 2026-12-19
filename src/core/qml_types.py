@@ -26,6 +26,7 @@ from core.services.gpu.monitor import GpuMonitor
 from core.services.komorebi.workspaces import KomorebiWorkspacesModel
 from core.services.language.keyboard import KeyboardLanguage
 from core.services.launchpad.apps import LaunchpadApps, LaunchpadLayout
+from core.services.logitech.monitor import LogitechDeviceList, LogitechMonitor
 from core.services.media.now_playing import NowPlaying
 from core.services.memory.monitor import MemoryMonitor
 from core.services.microphone.input import AudioInput
@@ -92,6 +93,7 @@ QML_TYPES: tuple[type[QObject], ...] = (
     SystrayModel,
     BatteryMonitor,
     BluetoothMonitor,
+    LogitechMonitor,
     DisplayBrightness,
     NetworkConnections,
     WifiNetworks,
@@ -118,6 +120,7 @@ QML_UNCREATABLE_TYPES: tuple[type[QObject], ...] = (
     Updater,
     BarContext,
     DeviceList,
+    LogitechDeviceList,
     DisplayList,
     IconList,
     WifiNetworkList,

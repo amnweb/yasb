@@ -28,6 +28,7 @@ HEADERS = (
     "wlanapi.h",
     "windot11.h",
     "setupapi.h",
+    "hidsdi.h",
     "cfgmgr32.h",
     "devpropdef.h",
     "powrprof.h",
