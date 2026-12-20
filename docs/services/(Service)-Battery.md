@@ -137,4 +137,4 @@ Reads again. Ignored while `loading`.
 
 ## Used by
 
-BatteryMonitor: YASB's own Battery widget, listed in [Widgets](./Widgets). No YASB widget uses BatteryHistory.
+YASB's own Battery widget, listed in [Widgets](./Widgets).
