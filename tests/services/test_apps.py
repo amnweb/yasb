@@ -44,3 +44,37 @@ def test_one_change_comes_after_an_install_and_its_new_folder_is_watched(
     (programs / "App" / "Help.lnk").unlink()
     assert until(lambda: len(changes) == 2)
     watch.stop()
+
+
+class FakePackage:
+    def __init__(self, is_framework: bool) -> None:
+        self.is_framework = is_framework
+
+
+class FakeRemoval:
+    is_complete = True
+
+    def __init__(self, is_framework: bool) -> None:
+        self.package = FakePackage(is_framework)
+
+
+class FakeUpdate:
+    is_complete = True
+
+    def __init__(self, is_framework: bool) -> None:
+        self.target_package = FakePackage(is_framework)
+
+
+def test_framework_packages_change_no_apps(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(watcher_module, "SETTLE_MS", 50)
+    watch = AppChanges()
+    changes: list[None] = []
+    watch.changed.connect(lambda: changes.append(None))
+
+    watch._on_package(None, FakeRemoval(is_framework=True))  # pyright: ignore[reportPrivateUsage]
+    watch._on_package(None, FakeUpdate(is_framework=True))  # pyright: ignore[reportPrivateUsage]
+    wait(200)
+    assert changes == []
+    watch._on_package(None, FakeUpdate(is_framework=False))  # pyright: ignore[reportPrivateUsage]
+    assert until(lambda: len(changes) == 1)
+    watch.stop()
