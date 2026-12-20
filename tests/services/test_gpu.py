@@ -1,13 +1,15 @@
 import pytest
+from PyQt6 import sip
 from PyQt6.QtCore import QObject, QUrl, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
 from PyQt6.QtQuick import QQuickItem
 
 from core.qml_types import register_qml_types
+from core.services.gpu import gpu_api
 from core.services.gpu import monitor as monitor_module
-from core.services.gpu.gpu_api import GpuData
-from core.services.gpu.monitor import GpuMonitor
+from core.services.gpu.gpu_api import GpuData, GpuWorker
+from core.services.gpu.monitor import GpuMonitor, gpu_info
 from core.widget_files import BUILTIN_WIDGETS_DIR
 from settings import QML_IMPORT_PATH
 from tests.support.bar import create_with_bar
@@ -26,6 +28,7 @@ class FakeWorker(QObject):
     def __init__(self) -> None:
         super().__init__()
         self.interval = 0
+        self.last: list[GpuData] | None = None
         self.watched: list[int] = []
 
     def set_update_interval(self, update_interval: int) -> None:
@@ -33,6 +36,9 @@ class FakeWorker(QObject):
 
     def watch(self, index: int) -> None:
         self.watched.append(index)
+
+    def release(self) -> None:
+        pass
 
 
 @pytest.fixture
@@ -85,3 +91,36 @@ def test_the_widget_shows_usage_and_memory(worker: FakeWorker):
         "alternateLabel", "{info[name]} {info[mem_free]} {info[utilization]} {info[mem_total]:.0f} {info[x]}"
     )
     assert label.property("text") == "GPU 0 7.0G 12.5 8G {info[x]}"
+
+
+class FakeApi:
+    def __init__(self, _indices: set[int]) -> None:
+        pass
+
+    def prime(self) -> None:
+        pass
+
+    def available_indices(self) -> set[int]:
+        return {0}
+
+    def collect(self) -> list[GpuData]:
+        return [_gpu(0, 10.0)]
+
+    def close(self) -> None:
+        pass
+
+
+def test_the_reader_serves_every_widget_and_stops_with_the_last(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(gpu_api, "GpuApi", FakeApi)
+    first = GpuMonitor()
+    wait(100)
+    second = GpuMonitor()
+    wait(10)
+    assert first.property("data") == second.property("data") == gpu_info(_gpu(0, 10.0))
+
+    worker = GpuWorker.get_instance(2000)
+    worker.release()
+    sip.delete(first)
+    assert worker.isRunning()
+    sip.delete(second)
+    assert worker.isFinished()
