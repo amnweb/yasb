@@ -27,6 +27,7 @@
     - [CPU](./(Service)-Cpu)
     - [Disk](./(Service)-Disk)
     - [Do not disturb](./(Service)-Dnd)
+    - [Energy saver](./(Service)-EnergySaver)
     - [GitHub](./(Service)-Github)
     - [GlazeWM](./(Service)-Glazewm)
     - [GPU](./(Service)-Gpu)

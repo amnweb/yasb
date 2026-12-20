@@ -5,6 +5,9 @@
 Battery charge, charging state and time left, plus rate, voltage, capacity, temperature, cycle count and health
 where the battery reports them. Updated every `updateInterval`.
 
+[BatteryHistory](#batteryhistory) has the charge over the last hours or days and what used it, as in Windows Settings.
+Energy saver has [its own service](./(Service)-EnergySaver).
+
 ## BatteryMonitor
 
 ### Properties
@@ -47,6 +50,90 @@ Keys from `rate` down are `null` when the battery doesn't report them.
 #### refresh()
 
 Reads the battery now.
+
+## BatteryHistory
+
+Windows' own record of the battery, up to 7 days back. Read in the background when the object is created, when `hours`
+or `includePluggedIn` changes and on `refresh()`, not by itself after that. Create it where it's shown, such as in a
+popup's content. Reading a week takes about a second the first time. After that, what was read last shows at once, until
+the new values replace it:
+
+```qml
+BatteryHistory {
+    id: history
+    hours: 24
+}
+
+Repeater {
+    model: history.apps
+
+    Row {
+        required property var modelData
+
+        Image {
+            source: modelData.icon.replace(/\/\d+$/, "/" + history.iconRevision)
+            sourceSize: Qt.size(16, 16)
+        }
+        Text {
+            text: `${modelData.name} ${modelData.percent}%`
+        }
+    }
+}
+```
+
+### Properties
+
+#### hours : int
+
+How far back to read, 1 to 168.
+
+Default: `24`
+
+#### includePluggedIn : bool
+
+`true` makes `apps` also count the energy used while the PC was plugged in. `false` counts only what was used on
+battery, as Windows Settings does. `levels` is the same either way.
+
+Default: `false`
+
+#### levels : list&lt;object&gt; `read-only`
+
+The charge each time Windows recorded it, oldest first. While the PC runs that is at least once an hour, and when it's
+plugged in, unplugged, or goes to standby and back. The first can be a little older than `hours`.
+
+- `stamp` : int, when it was recorded, in milliseconds since 1970.
+- `percent` : int, charge, 0 to 100.
+- `pluggedIn` : bool, `true` while on power.
+- `state` : string, what the PC did from then until the next one: `active`, `standby` (screen off, still connected) or
+  `off` (off, asleep or hibernating).
+
+#### apps : list&lt;object&gt; `read-only`
+
+The apps that used energy, the biggest first. Empty when the PC was plugged in all the time, unless `includePluggedIn`
+is `true`.
+
+- `name` : string, app name, or its file name when it has none.
+- `percent` : real, share of the energy all apps used, one decimal. Apps that would show as `0.0` are left out.
+- `icon` : string, image URL of the icon, `""` when there is none. It ends with `/` and a number. Replace that number
+  with `iconRevision`, as in the example, so the icon reloads once it's ready.
+
+#### iconRevision : int `read-only`
+
+Increases as icons finish loading. See `icon` in `apps`.
+
+#### loading : bool `read-only`
+
+`true` while reading, also while `levels` and `apps` still show the values read before. `levels` usually arrives first.
+
+#### error : string `read-only`
+
+`"Could not read the battery history."` when the last reading failed, otherwise `""`.
+
+### Functions
+
+#### refresh()
+
+Reads again. Ignored while `loading`.
 
 ## Used by
 

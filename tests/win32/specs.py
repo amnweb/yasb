@@ -66,6 +66,9 @@ STRUCTS: dict[str, Sdk | Vendored] = {
     "core.utils.win32.structs.WAVEFORMATEXTENSIBLE": Sdk(
         fields=_map(wValidBitsPerSample="Samples.wValidBitsPerSample")
     ),
+    "core.utils.win32.structs.SRU_STATS_FIELD": Vendored("SRU_STATS_FIELD"),
+    "core.utils.win32.structs.SRU_STATS_RECORD": Vendored("SRU_STATS_RECORD"),
+    "core.utils.win32.structs.SRU_STATS_RECORD_SET": Vendored("SRU_STATS_RECORD_SET"),
     "core.utils.win32.bindings.adl.ADLTemperature": Vendored("ADLTemperature"),
     "core.utils.win32.bindings.adl.ADLFanSpeedValue": Vendored("ADLFanSpeedValue"),
     "core.utils.win32.bindings.adl.ADLODNFanControl": Vendored("ADLODNFanControl"),
@@ -128,6 +131,19 @@ union INPUT_UNION { MOUSEINPUT mi; KEYBDINPUT ki; HARDWAREINPUT hi; };
 // The union u of cfgmgr32.h's CM_NOTIFY_FILTER, each one-member struct flattened into its member.
 union CM_NOTIFY_FILTER_U { GUID ClassGuid; HANDLE hTarget; WCHAR InstanceId[MAX_DEVICE_ID_LEN]; };
 
+// srumapi.dll, read from how Windows Settings (SettingsHandlers_BatteryUsage.dll) uses it.
+struct SRU_STATS_FIELD { DWORD Id; DWORD Type; ULONGLONG Value; void *Data; };
+struct SRU_STATS_RECORD {
+    SYSTEMTIME TimeStamp;
+    DWORD Flags;
+    LPCWSTR AppId;
+    DWORD UserIdLength;
+    void *UserId;
+    DWORD FieldCount;
+    SRU_STATS_FIELD *Fields;
+};
+struct SRU_STATS_RECORD_SET { DWORD Count; SRU_STATS_RECORD *Records; };
+
 // adl_structures.h, AMD Display Library SDK.
 typedef struct ADLTemperature { int iSize; int iTemperature; } ADLTemperature;
 typedef struct ADLFanSpeedValue { int iSize; int iSpeedType; int iFanSpeed; int iFlags; } ADLFanSpeedValue;
@@ -162,6 +178,9 @@ NOT_IN_SDK: dict[str, str] = {
     "SetTaskmanWindow": "undocumented user32 export",
     "Power?etUserConfigured?CPowerMode": "undocumented powrprof export",
     "Rtl*WnfStateChangeNotification": "undocumented ntdll export",
+    "RtlPublishWnfStateData": "undocumented ntdll export",
+    "NtQueryWnfStateData": "undocumented ntdll export",
+    "Sru*": "undocumented srumapi export",
 }
 
 

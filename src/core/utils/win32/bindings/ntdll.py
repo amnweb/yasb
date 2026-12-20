@@ -1,7 +1,7 @@
 """Wrappers for ntdll win32 API functions"""
 
-from ctypes import POINTER, WINFUNCTYPE, WinDLL, c_long, c_uint64, c_ulong, c_void_p
-from ctypes.wintypes import HANDLE, LONG, ULONG
+from ctypes import POINTER, WINFUNCTYPE, Array, WinDLL, c_long, c_uint64, c_ulong, c_void_p
+from ctypes.wintypes import DWORD, HANDLE, LONG, ULONG
 
 from core.utils.win32.typecheck import CArgObject, CFunctionType
 
@@ -26,7 +26,7 @@ ntdll.NtQuerySystemInformation.argtypes = [
 ]
 ntdll.NtQuerySystemInformation.restype = LONG
 
-# WNF (Windows Notification Facility) state change notifications. Undocumented, so check they exist.
+# WNF (Windows Notification Facility) state changes. Undocumented, so check they exist.
 WnfCallbackType = WINFUNCTYPE(
     c_long,  # NTSTATUS
     c_uint64,  # StateName
@@ -37,8 +37,14 @@ WnfCallbackType = WINFUNCTYPE(
     c_ulong,  # BufferSize
 )
 
-WNF_SUPPORTED = hasattr(ntdll, "RtlSubscribeWnfStateChangeNotification") and hasattr(
-    ntdll, "RtlUnsubscribeWnfStateChangeNotification"
+WNF_SUPPORTED = all(
+    hasattr(ntdll, name)
+    for name in (
+        "RtlSubscribeWnfStateChangeNotification",
+        "RtlUnsubscribeWnfStateChangeNotification",
+        "RtlPublishWnfStateData",
+        "NtQueryWnfStateData",
+    )
 )
 
 if WNF_SUPPORTED:
@@ -56,6 +62,25 @@ if WNF_SUPPORTED:
 
     ntdll.RtlUnsubscribeWnfStateChangeNotification.argtypes = [c_void_p]
     ntdll.RtlUnsubscribeWnfStateChangeNotification.restype = c_long
+
+    ntdll.RtlPublishWnfStateData.argtypes = [
+        c_uint64,  # StateName
+        c_void_p,  # TypeId
+        c_void_p,  # Buffer
+        c_ulong,  # Length
+        c_void_p,  # ExplicitScope
+    ]
+    ntdll.RtlPublishWnfStateData.restype = c_long
+
+    ntdll.NtQueryWnfStateData.argtypes = [
+        POINTER(c_uint64),  # StateName
+        c_void_p,  # TypeId
+        c_void_p,  # ExplicitScope
+        POINTER(c_ulong),  # ChangeStamp
+        c_void_p,  # Buffer
+        POINTER(c_ulong),  # BufferSize, in and out
+    ]
+    ntdll.NtQueryWnfStateData.restype = c_long
 
 
 def RtlSubscribeWnfStateChangeNotification(
@@ -75,6 +100,23 @@ def RtlSubscribeWnfStateChangeNotification(
 
 def RtlUnsubscribeWnfStateChangeNotification(subscription: c_void_p) -> int:
     return ntdll.RtlUnsubscribeWnfStateChangeNotification(subscription)
+
+
+def RtlPublishWnfStateData(
+    state_name: int, type_id: int | None, buffer: CArgObject, length: int, explicit_scope: int | None
+) -> int:
+    return ntdll.RtlPublishWnfStateData(state_name, type_id, buffer, length, explicit_scope)
+
+
+def NtQueryWnfStateData(
+    state_name: CArgObject,
+    type_id: int | None,
+    explicit_scope: int | None,
+    change_stamp: CArgObject,
+    buffer: Array[DWORD],
+    buffer_size: CArgObject,
+) -> int:
+    return ntdll.NtQueryWnfStateData(state_name, type_id, explicit_scope, change_stamp, buffer, buffer_size)
 
 
 # Process information class constants

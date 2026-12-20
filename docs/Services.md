@@ -115,13 +115,14 @@ while it's needed.
 | --- | --- |
 | [Active window](./(Service)-ActiveWindow) | The window you're working in. |
 | [Audio visualizer](./(Service)-AudioVisualizer) | The level of each frequency band in the sound playing. |
-| [Battery](./(Service)-Battery) | The battery's charge, time left and health. |
+| [Battery](./(Service)-Battery) | The battery's charge, time left and health, and its last week. |
 | [Bluetooth](./(Service)-Bluetooth) | The radio, and connecting your devices. |
 | [Brightness](./(Service)-Brightness) | The brightness and contrast of your screens. |
 | [Clock](./(Service)-Clock) | The time in any time zone, written your way, and alarms and timers. |
 | [CPU](./(Service)-Cpu) | How busy the processor is, and how fast it runs. |
 | [Disk](./(Service)-Disk) | The space on your drives, their speed, temperature and health. |
 | [Do not disturb](./(Service)-Dnd) | Windows' do not disturb, and changing it. |
+| [Energy saver](./(Service)-EnergySaver) | Windows' energy saver, and switching it. |
 | [GitHub](./(Service)-Github) | Your GitHub notifications, and marking them read. |
 | [GlazeWM](./(Service)-Glazewm) | GlazeWM's workspaces, tiling direction and binding modes. |
 | [GPU](./(Service)-Gpu) | How busy a graphics card is, its memory, temperature, fan and power. |

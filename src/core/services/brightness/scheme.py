@@ -1,7 +1,7 @@
 import logging
 from ctypes import POINTER, byref, wintypes
 
-from core.utils.win32.bindings.kernel32 import kernel32
+from core.utils.win32.bindings.kernel32 import GetSystemPowerStatus, kernel32
 from core.utils.win32.bindings.powrprof import powrprof
 from core.utils.win32.constants import (
     AC_LINE_OFFLINE,
@@ -15,7 +15,7 @@ from core.utils.win32.structs import GUID, SYSTEM_POWER_STATUS
 
 def _is_online() -> bool | None:
     status = SYSTEM_POWER_STATUS()
-    if not kernel32.GetSystemPowerStatus(byref(status)):
+    if not GetSystemPowerStatus(byref(status)):
         return None
     if status.ACLineStatus == AC_LINE_ONLINE:
         return True
