@@ -246,7 +246,7 @@ def get_app_name_from_pid(pid: int) -> str | None:
 
 
 def get_package_app(family: str) -> tuple[str | None, str | None]:
-    """The name of an installed package, and the AUMID of its app unless it has none or several."""
+    """The name of an installed package, and the AUMID of its only app, or of the one named like the package."""
     try:
         package = next(iter(PackageManager().find_packages_for_user("", family)), None)
         if package is None:
@@ -254,7 +254,10 @@ def get_package_app(family: str) -> tuple[str | None, str | None]:
         entries = list(package.get_app_list_entries())
         if len(entries) == 1:
             return _package_app_name(package), entries[0].app_user_model_id
-        return package.display_name, None
+        name = package.display_name
+        return name, next(
+            (entry.app_user_model_id for entry in entries if entry.display_info.display_name == name), None
+        )
     except Exception as e:
         logging.warning("Failed to get the app of package %s: %s", family, e)
         return None, None

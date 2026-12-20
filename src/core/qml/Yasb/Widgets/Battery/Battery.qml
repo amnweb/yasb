@@ -68,7 +68,6 @@ Item {
         // The charge indicator and history chart
         property color onBatteryColor: theme.colors.accent
         property color pluggedInColor: theme.colors.success
-        property color pulseColor: Qt.lighter(pluggedInColor, 1.8)
         property color errorColor: theme.colors.critical
         property color activeColor: theme.colors.accent
         // The popup: the theme's, unless set here
@@ -527,6 +526,7 @@ Item {
                         Shape {
                             id: pulse
 
+                            readonly property color pulseColor: Qt.lighter(popup.chargeColor, 1.8)
                             property real progress: 0
 
                             anchors.fill: parent
@@ -552,8 +552,8 @@ Item {
                                     angle: 90 - pulse.progress * chargeArc.sweepAngle - 18
 
                                     GradientStop { position: 0; color: "transparent" }
-                                    GradientStop { position: 0.05; color: battery.settings.pulseColor }
-                                    GradientStop { position: 0.10; color: Qt.alpha(battery.settings.pulseColor, 0.55) }
+                                    GradientStop { position: 0.05; color: pulse.pulseColor }
+                                    GradientStop { position: 0.10; color: Qt.alpha(pulse.pulseColor, 0.55) }
                                     GradientStop { position: 0.23; color: "transparent" }
                                     GradientStop { position: 1; color: "transparent" }
                                 }

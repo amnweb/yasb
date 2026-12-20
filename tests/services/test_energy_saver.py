@@ -11,7 +11,7 @@ from core.qml_types import register_qml_types
 from core.services.energy_saver import energy_saver as service
 from core.services.energy_saver.energy_saver import EnergySaver
 from core.utils.win32.undocumented import WNF_PO_ENERGY_SAVER_STATE, WNF_PO_ENERGY_SAVER_STATE_V2
-from tests.support.qt import wait
+from tests.support.qt import renew_singleton, wait
 
 
 def test_qml_switches_it_and_follows_windows(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
@@ -29,6 +29,7 @@ def test_qml_switches_it_and_follows_windows(qapp: QGuiApplication, monkeypatch:
     monkeypatch.setattr(EnergySaver, "_is_on", is_on)
     monkeypatch.setattr(EnergySaver, "_switch", switch)
     register_qml_types()
+    renew_singleton(EnergySaver)
     engine = QQmlEngine()
     component = QQmlComponent(engine)
     component.setData(

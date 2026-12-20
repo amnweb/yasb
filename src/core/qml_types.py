@@ -154,5 +154,5 @@ def register_qml_types() -> None:
 
 
 def _singleton(typ: type[QObject]) -> Callable[[QQmlEngine, QJSEngine], QObject]:
-    # Each engine makes its own and owns it
+    # PyQt calls this only for the first engine that uses the singleton; in any other engine it is null
     return lambda _engine, _script_engine: typ()
