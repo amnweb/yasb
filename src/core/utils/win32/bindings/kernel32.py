@@ -320,6 +320,12 @@ kernel32.GetDiskFreeSpaceExW.restype = BOOL
 kernel32.GetVolumeInformationW.argtypes = [LPCWSTR, LPWSTR, DWORD, LPDWORD, LPDWORD, LPDWORD, LPWSTR, DWORD]
 kernel32.GetVolumeInformationW.restype = BOOL
 
+kernel32.GetDevicePowerState.argtypes = [HANDLE, POINTER(BOOL)]
+kernel32.GetDevicePowerState.restype = BOOL
+
+kernel32.SetThreadErrorMode.argtypes = [DWORD, LPDWORD]
+kernel32.SetThreadErrorMode.restype = BOOL
+
 kernel32.FindFirstFileExW.argtypes = [LPCWSTR, c_int, POINTER(WIN32_FIND_DATAW), c_int, LPVOID, DWORD]
 kernel32.FindFirstFileExW.restype = HANDLE
 

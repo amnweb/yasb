@@ -120,6 +120,7 @@ while it's needed.
 | [Brightness](./(Service)-Brightness) | The brightness and contrast of your screens. |
 | [Clock](./(Service)-Clock) | The time in any time zone, written your way, and alarms and timers. |
 | [CPU](./(Service)-Cpu) | How busy the processor is, and how fast it runs. |
+| [Disk](./(Service)-Disk) | The space on your drives, their speed, temperature and health. |
 | [Do not disturb](./(Service)-Dnd) | Windows' do not disturb, and changing it. |
 | [GitHub](./(Service)-Github) | Your GitHub notifications, and marking them read. |
 | [GlazeWM](./(Service)-Glazewm) | GlazeWM's workspaces, tiling direction and binding modes. |

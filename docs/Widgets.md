@@ -12,6 +12,7 @@ YASB comes with these widgets. Put a widget on a bar by its id, as
 | Brightness | `Brightness` | Your screen brightness. |
 | Clock | `Clock` | The time and date, with a calendar, alarms and timers. |
 | CPU | `Cpu` | Your processor usage. |
+| Disk | `Disk` | Your disk space, speed, temperature and health. |
 | Do not disturb | `Dnd` | Windows' do not disturb mode: off, priority only or alarms only. |
 | GitHub | `Github` | Your GitHub notifications. |
 | GlazeWM workspaces | `GlazewmWorkspaces` | Workspaces of the GlazeWM tiling window manager. |

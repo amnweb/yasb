@@ -11,6 +11,7 @@ HEADERS = (
     "windows.h",
     "winternl.h",
     "winioctl.h",
+    "nvme.h",
     "shellapi.h",
     "shlobj.h",
     "shobjidl.h",

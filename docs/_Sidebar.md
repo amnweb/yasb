@@ -25,6 +25,7 @@
     - [Brightness](./(Service)-Brightness)
     - [Clock](./(Service)-Clock)
     - [CPU](./(Service)-Cpu)
+    - [Disk](./(Service)-Disk)
     - [Do not disturb](./(Service)-Dnd)
     - [GitHub](./(Service)-Github)
     - [GlazeWM](./(Service)-Glazewm)

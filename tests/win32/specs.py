@@ -223,6 +223,18 @@ CONSTANT_ALIASES: dict[str, str] = {
     "TOKEN_INFORMATION_GROUPS": "TokenGroups",
     "NAME_DISPLAY": "NameDisplay",
     "NAME_USER_PRINCIPAL": "NameUserPrincipal",
+    "STORAGE_PROPERTY_DEVICE": "StorageDeviceProperty",
+    "STORAGE_PROPERTY_SEEK_PENALTY": "StorageDeviceSeekPenaltyProperty",
+    "STORAGE_PROPERTY_PROTOCOL_SPECIFIC": "StorageDeviceProtocolSpecificProperty",
+    "STORAGE_PROPERTY_TEMPERATURE": "StorageDeviceTemperatureProperty",
+    "BUS_TYPE_USB": "BusTypeUsb",
+    "BUS_TYPE_SD": "BusTypeSd",
+    "BUS_TYPE_MMC": "BusTypeMmc",
+    "BUS_TYPE_NVME": "BusTypeNvme",
+    "PROTOCOL_TYPE_ATA": "ProtocolTypeAta",
+    "PROTOCOL_TYPE_NVME": "ProtocolTypeNvme",
+    "ATA_DATA_TYPE_LOG_PAGE": "AtaDataTypeLogPage",
+    "NVME_DATA_TYPE_LOG_PAGE": "NVMeDataTypeLogPage",
 }
 
 # Struct fields whose sign differs from the SDK header on purpose, as "<struct>.<field>": reason.

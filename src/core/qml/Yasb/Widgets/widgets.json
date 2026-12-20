@@ -50,6 +50,13 @@
       "released": "2026-11-21"
     },
     {
+      "id": "Disk",
+      "title": "Disk",
+      "description": "Your disk space, speed, temperature and health",
+      "version": 1,
+      "released": "2026-12-20"
+    },
+    {
       "id": "Dnd",
       "title": "Do not disturb",
       "description": "Windows' do not disturb, off, priority only or alarms only",

@@ -1160,3 +1160,83 @@ class DEVPROPKEY(ct.Structure):
 
 class KSPROPERTY(ct.Structure):
     _fields_ = [("Set", GUID), ("Id", ULONG), ("Flags", ULONG)]
+
+
+class STORAGE_DEVICE_NUMBER(ct.Structure):
+    _fields_ = [("DeviceType", DWORD), ("DeviceNumber", DWORD), ("PartitionNumber", DWORD)]
+
+
+class STORAGE_PREDICT_FAILURE(ct.Structure):
+    _fields_ = [("PredictFailure", DWORD), ("VendorSpecific", BYTE * 512)]
+
+
+class STORAGE_PROPERTY_QUERY(ct.Structure):
+    _fields_ = [("PropertyId", ct.c_int), ("QueryType", ct.c_int), ("AdditionalParameters", BYTE * 1)]
+
+
+class STORAGE_DEVICE_DESCRIPTOR(ct.Structure):
+    _fields_ = [
+        ("Version", DWORD),
+        ("Size", DWORD),
+        ("DeviceType", BYTE),
+        ("DeviceTypeModifier", BYTE),
+        ("RemovableMedia", ct.c_ubyte),
+        ("CommandQueueing", ct.c_ubyte),
+        ("VendorIdOffset", DWORD),
+        ("ProductIdOffset", DWORD),
+        ("ProductRevisionOffset", DWORD),
+        ("SerialNumberOffset", DWORD),
+        ("BusType", ct.c_int),
+        ("RawPropertiesLength", DWORD),
+        ("RawDeviceProperties", BYTE * 1),
+    ]
+
+
+class DEVICE_SEEK_PENALTY_DESCRIPTOR(ct.Structure):
+    _fields_ = [("Version", DWORD), ("Size", DWORD), ("IncursSeekPenalty", ct.c_ubyte)]
+
+
+class STORAGE_TEMPERATURE_INFO(ct.Structure):
+    _fields_ = [
+        ("Index", WORD),
+        ("Temperature", ct.c_short),
+        ("OverThreshold", ct.c_short),
+        ("UnderThreshold", ct.c_short),
+        ("OverThresholdChangable", ct.c_ubyte),
+        ("UnderThresholdChangable", ct.c_ubyte),
+        ("EventGenerated", ct.c_ubyte),
+        ("Reserved0", BYTE),
+        ("Reserved1", DWORD),
+    ]
+
+
+class STORAGE_TEMPERATURE_DATA_DESCRIPTOR(ct.Structure):
+    _fields_ = [
+        ("Version", DWORD),
+        ("Size", DWORD),
+        ("CriticalTemperature", ct.c_short),
+        ("WarningTemperature", ct.c_short),
+        ("InfoCount", WORD),
+        ("Reserved0", BYTE * 2),
+        ("Reserved1", DWORD * 2),
+        ("TemperatureInfo", STORAGE_TEMPERATURE_INFO * 1),
+    ]
+
+
+class STORAGE_PROTOCOL_SPECIFIC_DATA(ct.Structure):
+    _fields_ = [
+        ("ProtocolType", ct.c_int),
+        ("DataType", DWORD),
+        ("ProtocolDataRequestValue", DWORD),
+        ("ProtocolDataRequestSubValue", DWORD),
+        ("ProtocolDataOffset", DWORD),
+        ("ProtocolDataLength", DWORD),
+        ("FixedProtocolReturnData", DWORD),
+        ("ProtocolDataRequestSubValue2", DWORD),
+        ("ProtocolDataRequestSubValue3", DWORD),
+        ("ProtocolDataRequestSubValue4", DWORD),
+    ]
+
+
+class STORAGE_PROTOCOL_DATA_DESCRIPTOR(ct.Structure):
+    _fields_ = [("Version", DWORD), ("Size", DWORD), ("ProtocolSpecificData", STORAGE_PROTOCOL_SPECIFIC_DATA)]

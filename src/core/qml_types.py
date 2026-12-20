@@ -17,6 +17,7 @@ from core.services.brightness.control import DisplayBrightness, DisplayList
 from core.services.clock.alarms import AlarmClock
 from core.services.clock.time_zones import TimeZones
 from core.services.cpu.monitor import CpuMonitor
+from core.services.disk.monitor import DiskMonitor
 from core.services.dnd.status import DoNotDisturb
 from core.services.github.notifications import GitHubNotifications
 from core.services.glazewm.binding_mode import GlazewmBindingModes
@@ -74,6 +75,7 @@ QML_TYPES: tuple[type[QObject], ...] = (
     CpuMonitor,
     GpuMonitor,
     MemoryMonitor,
+    DiskMonitor,
     NetworkTrafficMonitor,
     ServerChecks,
     GitHubNotifications,

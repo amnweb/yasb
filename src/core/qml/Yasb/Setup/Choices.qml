@@ -40,6 +40,7 @@ QtObject {
         ["Cpu", "\uEEA1"],
         ["Memory", "\uEEA0"],
         ["Gpu", "\uF211"],
+        ["Disk", "\uEDA2"],
         ["NetworkTraffic", "\uEDA3"],
         ["Systray", "\uE70E", "right"],
         ["Language", "\uE765"],
