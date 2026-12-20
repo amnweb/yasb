@@ -795,24 +795,40 @@ Item {
                 }
             }
 
-            // The charge over time, with nothing drawn while the PC was off
+            // The charge over the time the PC was on, joined where it was off
             Item {
                 id: chart
 
                 // When the popup opened
                 readonly property real end: Date.now()
                 readonly property real start: end - history.hours * 3600000
-                // Stretches on the same power, each with the points of its line
+                // The times the PC was on, each with the time it was on before that
+                readonly property var runs: {
+                    const found = []
+                    let run = null
+                    const levels = history.levels
+                    levels.forEach((level, index) => {
+                        if (level.state === "off") {
+                            run = null
+                            return
+                        }
+                        if (!run) {
+                            const last = found[found.length - 1]
+                            run = { from: Math.max(start, level.stamp), before: last ? last.before + last.to - last.from : 0 }
+                            found.push(run)
+                        }
+                        run.to = Math.max(run.from, levels[index + 1]?.stamp ?? end)
+                    })
+                    return found.length > 0 ? found : [{ from: start, to: end, before: 0 }]
+                }
+                // Stretches on the same power, each with the points of its line. Time off has no width, so a charge that
+                // changed meanwhile is a step
                 readonly property var stretches: {
                     const found = []
                     let stretch = null
                     // A direct history.levels lookup per point converts the whole Python list each time.
                     const levels = history.levels
                     levels.forEach((level, index) => {
-                        if (level.state === "off") {
-                            stretch = null
-                            return
-                        }
                         if (stretch?.pluggedIn !== level.pluggedIn) {
                             stretch = { pluggedIn: level.pluggedIn, points: [position(level.stamp, level.percent)] }
                             found.push(stretch)
@@ -822,22 +838,38 @@ Item {
                     })
                     return found
                 }
-                // Every six hours, or the middle of each day
+                // All the time the PC was on
+                readonly property real onTime: {
+                    const last = runs[runs.length - 1]
+                    return last.before + last.to - last.from
+                }
+                // Each day in the middle of its time, or the hours while the PC was on, as close as there is room
                 readonly property var ticks: {
                     const week = history.hours > 24
+                    const step = week ? 24 : [1, 2, 3].find(hours => hours * 3600000 / onTime * plot.width >= 56) ?? 6
                     const found = []
                     const at = new Date(start)
-                    at.setHours(week ? 12 : 0, 0, 0, 0)
-                    for (; at.getTime() <= end; at.setHours(at.getHours() + (week ? 24 : 6))) {
-                        if (at.getTime() >= start)
-                            found.push([timeX(at.getTime()), week ? Qt.locale().dayName(at.getDay(), Locale.ShortFormat)
-                                : at.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)])
+                    at.setHours(0, 0, 0, 0)
+                    for (let from = at.getTime(); from < end; from = at.getTime()) {
+                        const name = week ? Qt.locale().dayName(at.getDay(), Locale.ShortFormat)
+                            : at.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)
+                        at.setHours(at.getHours() + step)
+                        const left = timeX(Math.max(start, from))
+                        if (week) {
+                            const right = timeX(Math.min(end, at.getTime()))
+                            if (right - left >= 28)
+                                found.push([(left + right) / 2, name])
+                        } else if (runs.some(run => run.from <= from && from <= run.to)
+                                && !(left - found[found.length - 1]?.[0] < 56)) {
+                            found.push([left, name])
+                        }
                     }
                     return found
                 }
 
                 function timeX(stamp: real): real {
-                    return (stamp - start) / (end - start) * plot.width
+                    const run = runs.filter(run => run.from <= stamp).pop() ?? runs[0]
+                    return (run.before + Math.min(stamp, run.to) - run.from) / onTime * plot.width
                 }
 
                 // Keeps the line's whole width inside the plot
