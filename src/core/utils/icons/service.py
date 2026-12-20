@@ -23,6 +23,7 @@ from PIL import Image
 from PyQt6.QtCore import QCoreApplication, QObject, pyqtSignal
 from PyQt6.QtGui import QImage, QPixmap
 
+from core.services.theme.mode import WindowsTheme
 from core.utils.icons.sources import AppIcon, FileIcon, IconSource, ProcessIcon, WindowIcon, load_icon
 from core.utils.win32.bindings.ole32 import CoInitialize
 from core.utils.win32.bindings.user32 import GetClassName, GetWindowThreadProcessId, InternalGetWindowText, IsWindow
@@ -95,6 +96,10 @@ class IconService(QObject):
         self.revision = 0
         self.icons_changed.connect(self._next_revision)
         self._icon_loaded.connect(self._on_icon_loaded)
+
+        # apps change their icons with the mode
+        self._theme = WindowsTheme(self)
+        self._theme.darkChanged.connect(self._reload_all)
 
         threading.Thread(target=self._run_icon_thread, daemon=True, name="IconService").start()
 
@@ -177,6 +182,12 @@ class IconService(QObject):
             self._change_pending = False
         self.icons_changed.emit()
 
+    def _reload_all(self) -> None:
+        with self._lock:
+            self._cache.clear()
+            self._cache_bytes = 0
+        self.icons_changed.emit()
+
     def _run_icon_thread(self) -> None:
         CoInitialize()
         while (key := self._load_queue.get()[2]) is not None:
@@ -214,7 +225,7 @@ class IconService(QObject):
                 self._icon_loaded.emit()
 
     def _enforce_cache_limit(self) -> None:
-        # Owners are checked without the lock, only this thread adds or removes entries.
+        # Owners are checked without the lock, the cache may be cleared meanwhile.
         with self._lock:
             owners = [
                 (k, icon.owner) for k, icon in self._cache.items() if isinstance(k.source, WindowIcon | ProcessIcon)
@@ -222,7 +233,8 @@ class IconService(QObject):
         closed = [key for key, owner in owners if _owner_and_title(key.source)[0] != owner]
         with self._lock:
             for key in closed:
-                self._evict(key)
+                if key in self._cache:
+                    self._evict(key)
             preloads = [k for k in self._cache if k not in self._shown]
             while self._cache_bytes > CACHE_LIMIT_BYTES and preloads:
                 self._evict(preloads.pop(0))
