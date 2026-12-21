@@ -74,7 +74,7 @@ test = [
     "pytest==9.2.0",
 ]
 packaging = [
-    "cx-freeze==8.7.4"
+    "cx-freeze==8.8.0"
 ]
 [tool.hatch.metadata]
 allow-direct-references = true
