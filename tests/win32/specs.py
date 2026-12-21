@@ -247,6 +247,7 @@ CONSTANT_ALIASES: dict[str, str] = {
     "STORAGE_PROPERTY_PROTOCOL_SPECIFIC": "StorageDeviceProtocolSpecificProperty",
     "STORAGE_PROPERTY_TEMPERATURE": "StorageDeviceTemperatureProperty",
     "BUS_TYPE_USB": "BusTypeUsb",
+    "BUS_TYPE_SATA": "BusTypeSata",
     "BUS_TYPE_SD": "BusTypeSd",
     "BUS_TYPE_MMC": "BusTypeMmc",
     "BUS_TYPE_NVME": "BusTypeNvme",

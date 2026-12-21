@@ -2,7 +2,8 @@
 
 `import Yasb`
 
-Your drives with their space, read and write speed, temperature and health. Updated every `updateInterval`.
+Your drives with their space, read and write speed, temperature, health, total written and power-on time.
+Updated every `updateInterval`.
 
 All DiskMonitor objects share one reader, so the `updateInterval` set last applies to all of them.
 
@@ -12,7 +13,8 @@ All DiskMonitor objects share one reader, so the `updateInterval` set last appli
 
 #### updateInterval : int
 
-Milliseconds between readings, 1000 to 60000. Temperature and health update once a minute.
+Milliseconds between readings, 1000 to 60000. Temperature, health, total written and power-on time
+update once a minute.
 
 Default: `2000`
 
@@ -34,8 +36,10 @@ Your drives, by letter, without network and CD drives. Empty before the first re
 - `temperature` : int, temperature, in °C.
 - `temperature_limit` : int, temperature the disk warns at, in °C.
 - `health` : int, SSD health, 0 to 100. A new SSD has `100`.
+- `written` : int, all the disk has written so far, in bytes. Only for NVMe and SATA disks.
+- `power_on` : int, how long the disk has been on, in hours. Only for NVMe and SATA disks.
 
-`temperature`, `temperature_limit` and `health` are `-1` when the disk doesn't report them.
+`temperature`, `temperature_limit`, `health`, `written` and `power_on` are `-1` when unknown.
 
 No functions or signals.
 

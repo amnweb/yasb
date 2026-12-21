@@ -82,34 +82,54 @@ Item {
         property string label
         property string value
         property color valueColor: disk.settings.popupTextColor
-        // The dot of its line in the graph, none when transparent
-        property color dotColor: "transparent"
+        // An unknown value keeps its place, so the popup stays the same for every drive
+        property bool known: true
 
+        opacity: known ? 1 : 0
         width: (parent?.width ?? 0) / 4
         spacing: 2
 
         Text {
-            leftPadding: dot.visible ? 12 : 0
             text: fact.label
             color: disk.settings.popupTertiaryTextColor
             font: disk.settings.popupSmallFont
-
-            Rectangle {
-                id: dot
-
-                anchors.verticalCenter: parent.verticalCenter
-                width: 6
-                height: 6
-                radius: 3
-                visible: fact.dotColor.a > 0
-                color: fact.dotColor
-            }
         }
 
         Text {
             text: fact.value
             color: fact.valueColor
             font: disk.settings.popupFont
+        }
+    }
+
+    // Names a line of the graph, by its dot
+    component Speed: Row {
+        id: speed
+
+        property string label
+        property string value
+        property color dotColor
+
+        spacing: 6
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 6
+            height: 6
+            radius: 3
+            color: speed.dotColor
+        }
+
+        Text {
+            text: speed.label
+            color: disk.settings.popupTertiaryTextColor
+            font: disk.settings.popupSmallFont
+        }
+
+        Text {
+            text: speed.value
+            color: disk.settings.popupTextColor
+            font: disk.settings.popupSmallFont
         }
     }
 
@@ -132,8 +152,10 @@ Item {
         // The drive on the bar, and at the top of the popup
         property string drive: "C"
         // Label placeholders: {letter} {name} {model} {type}; {percent} used, in %; sizes such as 8.0G: {used} {free}
-        // {total}; speeds such as 1.5M: {read} {write}; {temperature} in °C and {health} in %, ? when unknown. :.0f after
-        // a number sets the decimals, as {percent:.0f}. Right-click shows the alternate label.
+        // {total}, and {written}, all the disk has written so far; speeds such as 1.5M: {read} {write}; {temperature} in
+        // °C, {health} in % and {power_on}, how long the disk has been on, in days such as 503d. The last three and
+        // {written} are ? when unknown. :.0f after a number sets the decimals, as {percent:.0f}. Right-click shows the
+        // alternate label.
         property string label: "{percent:.0f}%"
         property string alternateLabel: "{used}/{total}"
         property int updateInterval: 2000
@@ -271,6 +293,10 @@ Item {
             const places = decimals === undefined ? 1 : Number(decimals)
             if (["used", "free", "total", "read", "write"].includes(name))
                 return size(value, places, "", "")
+            if (name === "written")
+                return value < 0 ? "?" : size(value, places, "", "")
+            if (name === "power_on")
+                return value < 0 ? "?" : `${(value / 24).toFixed(decimals ?? 0)}d`
             if (name === "temperature" || name === "health")
                 return value < 0 ? "?" : String(value)
             if (name === "percent")
@@ -566,6 +592,23 @@ Item {
                             usedColor: disk.usedColor(main.percent, disk.settings.usageColor)
                         }
 
+                        Row {
+                            Layout.topMargin: 6
+                            spacing: 20
+
+                            Speed {
+                                label: qsTr("Read")
+                                dotColor: disk.settings.readColor
+                                value: `${disk.popupSize(main.drive?.read ?? 0)}/s`
+                            }
+
+                            Speed {
+                                label: qsTr("Write")
+                                dotColor: disk.settings.writeColor
+                                value: `${disk.popupSize(main.drive?.write ?? 0)}/s`
+                            }
+                        }
+
                         Item {
                             id: graph
 
@@ -590,8 +633,7 @@ Item {
 
                             objectName: "graph"
                             Layout.fillWidth: true
-                            Layout.topMargin: 6
-                            implicitHeight: 64
+                            implicitHeight: 48
 
                             Shape {
                                 anchors.fill: parent
@@ -625,20 +667,8 @@ Item {
                             Layout.fillWidth: true
 
                             MainFact {
-                                label: qsTr("Read")
-                                dotColor: disk.settings.readColor
-                                value: `${disk.popupSize(main.drive?.read ?? 0)}/s`
-                            }
-
-                            MainFact {
-                                label: qsTr("Write")
-                                dotColor: disk.settings.writeColor
-                                value: `${disk.popupSize(main.drive?.write ?? 0)}/s`
-                            }
-
-                            MainFact {
                                 objectName: "mainTemperature"
-                                visible: (main.drive?.temperature ?? -1) >= 0
+                                known: (main.drive?.temperature ?? -1) >= 0
                                 label: qsTr("Temperature")
                                 value: `${main.drive?.temperature ?? 0}°C`
                                 valueColor: main.drive && disk.isHot(main.drive) ? disk.settings.hotColor : disk.settings.popupTextColor
@@ -646,9 +676,23 @@ Item {
 
                             MainFact {
                                 objectName: "mainHealth"
-                                visible: (main.drive?.health ?? -1) >= 0
+                                known: (main.drive?.health ?? -1) >= 0
                                 label: qsTr("Health")
                                 value: `${main.drive?.health ?? 0}%`
+                            }
+
+                            MainFact {
+                                objectName: "mainWritten"
+                                known: (main.drive?.written ?? -1) >= 0
+                                label: qsTr("Written")
+                                value: disk.popupSize(main.drive?.written ?? 0)
+                            }
+
+                            MainFact {
+                                objectName: "mainPowerOn"
+                                known: (main.drive?.power_on ?? -1) >= 0
+                                label: qsTr("Power on")
+                                value: qsTr("%1 days").arg(Math.round((main.drive?.power_on ?? 0) / 24))
                             }
                         }
                     }
@@ -702,7 +746,7 @@ Item {
                                 readonly property bool current: drive !== null && drive.letter === disk.mainDrive?.letter
 
                                 width: parent?.width ?? 0
-                                implicitHeight: 50
+                                implicitHeight: 36
                                 radius: 4
                                 color: current ? disk.settings.popupSelectedColor
                                     : area.containsMouse ? disk.settings.popupHoverColor : "transparent"
@@ -730,51 +774,35 @@ Item {
                                         drive: entry.drive
                                     }
 
-                                    ColumnLayout {
-                                        spacing: 7
+                                    Text {
+                                        id: name
 
-                                        RowLayout {
-                                            spacing: 0
+                                        objectName: "name"
+                                        Layout.fillWidth: true
+                                        text: entry.drive ? disk.driveName(entry.drive) : ""
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: disk.settings.popupTextColor
+                                        font: disk.settings.popupFont
+                                    }
 
-                                            Text {
-                                                id: name
+                                    Meter {
+                                        implicitWidth: 72
+                                        implicitHeight: 4
+                                        color: disk.settings.popupDividerColor
+                                        percent: entry.percent
+                                        usedColor: disk.usedColor(entry.percent, disk.settings.usageColor)
+                                    }
 
-                                                objectName: "name"
-                                                Layout.fillWidth: true
-                                                text: entry.drive ? disk.driveName(entry.drive) : ""
-                                                textFormat: Text.PlainText
-                                                elide: Text.ElideRight
-                                                color: disk.settings.popupTextColor
-                                                font: disk.settings.popupFont
-                                            }
+                                    Text {
+                                        id: space
 
-                                            Text {
-                                                id: space
-
-                                                objectName: "space"
-                                                Layout.leftMargin: 10
-                                                text: qsTr("%1 free").arg(disk.popupSize(entry.drive?.free ?? 0))
-                                                color: disk.usedColor(entry.percent, disk.settings.popupSecondaryTextColor)
-                                                font: disk.settings.popupSmallFont
-                                            }
-
-                                            Text {
-                                                objectName: "temperature"
-                                                Layout.preferredWidth: 42
-                                                horizontalAlignment: Text.AlignRight
-                                                text: (entry.drive?.temperature ?? -1) >= 0 ? `${entry.drive.temperature}°C` : ""
-                                                color: entry.drive && disk.isHot(entry.drive) ? disk.settings.hotColor : disk.settings.popupSecondaryTextColor
-                                                font: disk.settings.popupSmallFont
-                                            }
-                                        }
-
-                                        Meter {
-                                            Layout.fillWidth: true
-                                            implicitHeight: 4
-                                            color: disk.settings.popupDividerColor
-                                            percent: entry.percent
-                                            usedColor: disk.usedColor(entry.percent, disk.settings.usageColor)
-                                        }
+                                        objectName: "space"
+                                        Layout.preferredWidth: 72
+                                        horizontalAlignment: Text.AlignRight
+                                        text: qsTr("%1 free").arg(disk.popupSize(entry.drive?.free ?? 0))
+                                        color: disk.usedColor(entry.percent, disk.settings.popupSecondaryTextColor)
+                                        font: disk.settings.popupSmallFont
                                     }
                                 }
 

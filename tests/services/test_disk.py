@@ -36,7 +36,9 @@ SYSTEM = Drive(
     percent=50.0,
     read=1.5 * 1024**2,
     write=0.0,
-    disk=Disk("Fast 1000", "NVMe", Sensors(temperature=38, temperature_limit=75, health=96)),
+    disk=Disk(
+        "Fast 1000", "NVMe", Sensors(temperature=38, temperature_limit=75, health=96, written=2 * GIB, power_on=12064)
+    ),
 )
 STICK = Drive(
     letter="E",
@@ -85,11 +87,45 @@ def test_the_temperature_comes_from_smart():
     table[14] = 194
     table[19] = 26
     table[511] = -sum(table) & 0xFF
-    assert disk_api.parse_smart_temperature(bytes(table)) == 26
+    assert disk_api.parse_smart_temperature(disk_api.parse_smart(bytes(table))) == 26
     table[19] = 27
-    assert disk_api.parse_smart_temperature(bytes(table)) == -1
-    assert disk_api.parse_smart_temperature(bytes(512)) == -1
-    assert disk_api.parse_smart_temperature(b"") == -1
+    assert disk_api.parse_smart(bytes(table)) == {}
+    assert disk_api.parse_smart(b"") == {}
+    assert disk_api.parse_smart_temperature({}) == -1
+
+
+def written(attributes: dict[int, int], sectors: int, flags: int = 0xC0) -> int:
+    page = bytearray(512)
+    page[2] = 1
+    page[24:30] = sectors.to_bytes(6, "little")
+    page[31] = flags
+    smart = {attribute: count.to_bytes(6, "little") for attribute, count in attributes.items()}
+    return disk_api.parse_ata_written(smart, bytes(page))
+
+
+def test_the_total_written_is_in_the_unit_that_agrees_with_the_log():
+    # A Kingston A400, whose log started over at 2 TB, and a HyperX 3K
+    assert written({241: 3857, 246: 27483}, 3794503263) == 3857 * GIB
+    assert written({241: 69507}, 145767239648) == 69507 * GIB
+
+    sectors = 5000 * GIB // 512
+    assert written({241: 5000 * 32}, sectors) == 5000 * GIB
+    assert written({241: sectors}, sectors + 2048) == 5000 * GIB
+    assert written({246: sectors}, sectors % 2**32) == 5000 * GIB
+
+
+def test_the_total_written_is_unknown_when_the_counters_disagree():
+    assert written({241: 3000}, 3794503263) == -1
+    assert written({9: 12064}, 3794503263) == -1
+    assert written({241: 3857}, 3794503263, flags=0x80) == -1
+    assert disk_api.parse_ata_written({241: bytes(6)}, b"") == -1
+
+
+def test_the_total_written_of_an_nvme_disk_is_in_512000_bytes():
+    log = bytearray(512)
+    log[48:64] = (1000).to_bytes(16, "little")
+    assert disk_api.parse_nvme_written(bytes(log)) == 512_000_000
+    assert disk_api.parse_nvme_written(b"") == -1
 
 
 def test_the_health_is_unknown_when_not_reported():
@@ -102,6 +138,22 @@ def test_the_health_is_unknown_when_not_reported():
     assert disk_api.parse_ata_health((page + b"\xc0").ljust(512, b"\0")) == 79
     assert disk_api.parse_ata_health((page + b"\x80").ljust(512, b"\0")) == -1
     assert disk_api.parse_ata_health(bytes(512)) == -1
+
+
+def test_the_power_on_time_is_unknown_when_not_reported():
+    log = bytearray(512)
+    log[128:144] = (21170).to_bytes(16, "little")
+    assert disk_api.parse_nvme_power_on(bytes(log)) == 21170
+    assert disk_api.parse_nvme_power_on(b"") == -1
+
+    page = bytearray(512)
+    page[2] = 1
+    page[16:20] = (12064).to_bytes(4, "little")
+    page[23] = 0xC0
+    assert disk_api.parse_ata_power_on(bytes(page)) == 12064
+    page[23] = 0x80
+    assert disk_api.parse_ata_power_on(bytes(page)) == -1
+    assert disk_api.parse_ata_power_on(b"") == -1
 
 
 def test_the_reader_lists_the_system_drive():
@@ -168,6 +220,8 @@ def test_the_monitor_publishes_each_drive_with_its_disk(worker: FakeWorker):
     assert (system["letter"], system["model"], system["type"]) == ("C", "Fast 1000", "NVMe")
     assert (system["temperature"], system["temperature_limit"], system["health"]) == (38, 75, 96)
     assert (stick["removable"], stick["temperature"], stick["health"]) == (True, -1, -1)
+    assert (system["written"], stick["written"]) == (2 * GIB, -1)
+    assert (system["power_on"], stick["power_on"]) == (12064, -1)
 
 
 def test_a_new_monitor_gets_the_last_reading(worker: FakeWorker):
@@ -196,6 +250,11 @@ def test_the_bar_shows_the_chosen_drive(worker: FakeWorker, widget: tuple[QQuick
     assert label.property("text") == "E  95 0B 0B ? ? USB {x}"
     assert label.property("color") == QColor(settings.property("fullColor"))
 
+    settings.setProperty("alternateLabel", "{written} {power_on}")
+    assert label.property("text") == "? ?"
+    settings.setProperty("drive", "C")
+    assert label.property("text") == "2.0G 503d"
+
     settings.setProperty("drive", "Z")
     assert label.property("text") == ""
     assert warnings == []
@@ -206,11 +265,7 @@ def _rows(drives: QObject) -> list[tuple[list[str], bool]]:
     assert isinstance(rows, QQuickItem)
     return [
         (
-            [
-                text.property("text")
-                for name in ("icon", "name", "space", "temperature")
-                if (text := find_item(row, name))
-            ],
+            [text.property("text") for name in ("icon", "name", "space") if (text := find_item(row, name))],
             row.property("current"),
         )
         for row in rows.childItems()
@@ -228,13 +283,12 @@ def test_the_popup_lists_the_drives(worker: FakeWorker, widget: tuple[QQuickItem
     surface = popup.property("backdropItem")
     main = [find_item(surface, name) for name in ("mainName", "mainFree", "mainPercent")]
     assert [text.property("text") for text in main if text is not None] == ["System (C:)", "100 GB", "50%"]
-    health = find_item(surface, "mainHealth")
-    assert health is not None
-    assert health.property("value") == "96%"
+    facts = [find_item(surface, name) for name in ("mainTemperature", "mainHealth", "mainWritten", "mainPowerOn")]
+    assert [fact.property("value") for fact in facts if fact is not None] == ["38°C", "96%", "2.0 GB", "503 days"]
 
     assert _rows(drives) == [
-        (["\ueda2", "System (C:)", "100 GB free", "38°C"], True),
-        (["\ue88e", "USB drive (E:)", "512 MB free", ""], False),
+        (["\ueda2", "System (C:)", "100 GB free"], True),
+        (["\ue88e", "USB drive (E:)", "512 MB free"], False),
     ]
 
     for read in range(1, 5):
