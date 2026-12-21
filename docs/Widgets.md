@@ -31,6 +31,7 @@ YASB comes with these widgets. Put a widget on a bar by its id, as
 | Power menu | `PowerMenu` | A power menu to lock, sign out, sleep, restart or shut down. |
 | Power plan | `PowerPlan` | The Windows power plan. |
 | Quick Launch | `QuickLaunch` | A search launcher for your apps, files and more. |
+| Recycle Bin | `Bin` | The items in your Recycle Bin and their size. Right-click empties it. |
 | Server monitor | `ServerMonitor` | Whether your servers and websites are online. |
 | System tray | `Systray` | The tray icons of apps running in the background. |
 | Taskbar | `Taskbar` | Your pinned and open apps, like the Windows taskbar. |

@@ -60,6 +60,7 @@ QtObject {
         ["WindowSwitcher", "\uf156"],
         ["Launchpad", "\ue8a9"],
         ["QuickLaunch", "\uE721"],
+        ["Bin", "\uE74D"],
         ["Dnd", "\uE708"],
         ["Notifications", "\uE7E7", "right"],
         ["PowerMenu", "\uE7E8", "right"]

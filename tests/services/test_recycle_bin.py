@@ -7,9 +7,11 @@ from unittest.mock import Mock, call
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QMetaObject, QObject, QUrl
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtQml import QQmlComponent, QQmlEngine
+from PyQt6.QtCore import QMetaObject, QObject, QPoint, QSizeF, Qt, QUrl
+from PyQt6.QtGui import QColor, QGuiApplication
+from PyQt6.QtQml import QQmlComponent, QQmlEngine, QQmlError
+from PyQt6.QtQuick import QQuickItem, QQuickWindow
+from PyQt6.QtTest import QTest
 
 from core.qml_types import register_qml_types
 from core.services.recycle_bin import recycle_bin_monitor
@@ -34,7 +36,10 @@ from core.utils.win32.constants import (
     WAIT_OBJECT_0,
     WAIT_TIMEOUT,
 )
-from tests.support.qt import wait
+from core.widget_files import BUILTIN_WIDGETS_DIR
+from settings import QML_IMPORT_PATH
+from tests.support.bar import create_with_bar
+from tests.support.qt import find_item, wait
 
 type Done = Callable[[object, str], None]
 
@@ -226,3 +231,58 @@ def test_qml_opens_and_empties_the_bin_once_at_a_time(
     assert len(jobs) == 2
     jobs[1][1](None, "")
     sip.delete(client)
+
+
+def _click(window: QQuickWindow, button: Qt.MouseButton) -> None:
+    QTest.mouseClick(window, button, Qt.KeyboardModifier.NoModifier, QPoint(5, 5))  # pyright: ignore[reportCallIssue, reportArgumentType]
+
+
+def test_the_widget_shows_the_bin_opens_it_and_empties_it(
+    qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch, no_watch: Mock
+) -> None:
+    opened, emptied = Mock(), Mock()
+    monkeypatch.setattr(recycle_bin_monitor, "open_recycle_bin", opened)
+    monkeypatch.setattr(recycle_bin_monitor, "empty_recycle_bin", emptied)
+    register_qml_types()
+    engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
+    warnings: list[QQmlError] = []
+    engine.warnings.connect(warnings.extend)
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(BUILTIN_WIDGETS_DIR / "Bin" / "Bin.qml")))
+    widget = create_with_bar(component)
+    assert isinstance(widget, QQuickItem), [error.toString() for error in component.errors()]
+    window = QQuickWindow()
+    widget.setParentItem(window.contentItem())
+    widget.setSize(QSizeF(widget.implicitWidth(), widget.implicitHeight()))
+    icon, label = find_item(widget, "icon"), find_item(widget, "label")
+    tooltip = widget.findChild(QObject, "tooltip")
+    assert icon is not None and label is not None and tooltip is not None
+    settings = widget.property("settings")
+    argb = QColor.NameFormat.HexArgb
+
+    assert tooltip.property("text") == "Recycle Bin is empty"
+    assert icon.property("color").name(argb) == settings.property("emptyColor").name(argb)
+    assert label.property("text") == ""
+    _click(window, Qt.MouseButton.RightButton)
+    emptied.assert_not_called()
+
+    monitor = RecycleBinMonitor._feeds[None]
+    settings.setProperty("label", "{count} {size}")
+    for count, size, tip, text in (
+        (1, 512, "1 item, 512 B", "1 512 B"),
+        (12, 340 * 1024**2, "12 items, 340 MB", "12 340 MB"),
+        (56, 7016193437, "56 items, 6.5 GB", "56 6.5 GB"),
+    ):
+        monitor.info = {"num_items": count, "size_bytes": size}
+        monitor.changed.emit()
+        assert (tooltip.property("text"), label.property("text")) == (tip, text)
+    assert icon.property("color").name(argb) == settings.property("textColor").name(argb)
+
+    _click(window, Qt.MouseButton.RightButton)
+    emptied.assert_called_once_with()
+    opened.assert_not_called()
+    _click(window, Qt.MouseButton.LeftButton)
+    qapp.processEvents()
+    opened.assert_called_once_with()
+    assert warnings == []
+    sip.delete(widget)

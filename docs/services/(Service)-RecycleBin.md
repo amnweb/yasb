@@ -32,5 +32,5 @@ RecycleBin has no signals.
 
 ## Used by
 
-No YASB widget creates it. The [Taskbar](./(Service)-Taskbar) service shares its watch while the Recycle Bin is
-pinned.
+YASB's own Recycle Bin widget, listed in [Widgets](./Widgets). The [Taskbar](./(Service)-Taskbar) service shares its
+watch while the Recycle Bin is pinned.
