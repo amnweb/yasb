@@ -32,6 +32,7 @@ QtObject {
     readonly property color cautionBackground: Colors.dark ? "#433519" : "#fff4ce"
 
     signal actRequested(var addon)
+    signal updateAllRequested
     signal linkRequested
     signal mouseMoved(Item card, point position)
 

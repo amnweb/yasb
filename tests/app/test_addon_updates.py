@@ -69,7 +69,7 @@ def test_only_what_has_a_newer_version_is_found(tmp_path: Path, monkeypatch: pyt
 
     monkeypatch.setattr(operations, "download", index)
     assert find_updates() == [("a.note", "A.NOTE", 3)]
-    operations.addons_index.cache_clear()
+    operations.forget_index()
 
 
 def test_an_index_that_cant_be_read_skips_the_check_and_keeps_what_was_told(
@@ -95,7 +95,7 @@ def test_an_index_that_cant_be_read_skips_the_check_and_keeps_what_was_told(
     checker._run()
     assert not checker._checking and not toasts and not checked
     assert json.loads(state.read_text(encoding="utf-8")) == {"checked": 1.0, "told": {"a.note": 2}}
-    operations.addons_index.cache_clear()
+    operations.forget_index()
     checker.deleteLater()
 
 

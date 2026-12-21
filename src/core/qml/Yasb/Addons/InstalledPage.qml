@@ -60,7 +60,7 @@ Item {
                 highlighted: true
                 visible: page.host.addons.installed.some(row => row.update > 0 && row.type !== "config")
                 enabled: !page.host.addons.configBusy
-                onClicked: page.host.addons.updateAll()
+                onClicked: page.host.updateAllRequested()
             }
         }
 
@@ -190,10 +190,7 @@ Item {
                         enabled: !row.busy && page.host.canStart(row.modelData.type)
                         onClicked: {
                             const data = row.modelData
-                            if (data.type === "config")
-                                page.host.actRequested(row.entry ?? { id: data.id, title: data.title, type: "config" })
-                            else
-                                page.host.addons.update(data.id)
+                            page.host.actRequested(row.entry ?? { id: data.id, title: data.title, type: data.type })
                         }
                     }
 

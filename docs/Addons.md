@@ -113,11 +113,11 @@ yasbc addons update --all
 ```
 
 `--all` updates everything except a config, because that replaces your whole config folder. Update a config by its id.
-`yasbc addons list` shows your addons and copies of YASB's widgets, with their version and where they came from.
-Widgets, themes and layouts without a `manifest.json`, such as your own or those a config brings, aren't listed, as
-nothing can update them.
+`yasbc addons list` shows the addons you installed from yasb-addons or a GitHub link, and copies of YASB's widgets,
+with their version and where they came from. Your own widgets, themes and layouts aren't listed, as nothing can update
+them.
 
-An update replaces the addon's folder, so files saved in it since it was installed are lost.
+An update replaces the addon's folder. If you changed files in it, YASB asks first, as the update replaces your changes.
 
 ### Disabled addons
 

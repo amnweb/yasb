@@ -7,9 +7,12 @@ import sys
 import threading
 import zipfile
 from collections.abc import Iterator
+from email.message import Message
+from http.client import IncompleteRead
 from pathlib import Path
 from typing import Any
-from urllib.error import URLError
+from unittest.mock import Mock
+from urllib.error import HTTPError, URLError
 
 import pytest
 from PyQt6 import sip
@@ -28,6 +31,7 @@ from core.qml_types import register_qml_types
 from core.theme_files import config_qml_file, load_theme
 from settings import QML_IMPORT_PATH, YASB_ADDONS, YASB_ADDONS_MIRROR
 
+DOWNLOAD = operations.download
 WIDGET = """pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -86,6 +90,8 @@ def user_widgets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def notice_seen(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path_factory.mktemp("local")))
     assert addon_settings.save(addon_settings.Settings(notice_seen=True))
+    monkeypatch.setattr(operations, "download", _Repository().download)
+    operations.forget_index()
 
 
 @pytest.fixture
@@ -109,16 +115,23 @@ def _counted(counted: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
     return found
 
 
+class _Repository(dict[str, bytes]):
+    def download(self, url: str) -> bytes:
+        if url not in self:
+            raise operations.DownloadError("the server answered 404 Not Found", 404)
+        return self[url]
+
+
 @pytest.fixture
 def repository(
     monkeypatch: pytest.MonkeyPatch, counted: list[tuple[str, dict[str, Any]]]
 ) -> Iterator[dict[str, bytes]]:
     """The addons repository's files by URL."""
-    files: dict[str, bytes] = {}
-    monkeypatch.setattr(operations, "download", files.__getitem__)
-    operations.addons_index.cache_clear()
+    files = _Repository()
+    monkeypatch.setattr(operations, "download", files.download)
+    operations.forget_index()
     yield files
-    operations.addons_index.cache_clear()
+    operations.forget_index()
 
 
 def _publish(repository: dict[str, bytes], addon_id: str, kind: str, *versions: int) -> None:
@@ -138,7 +151,7 @@ def _publish(repository: dict[str, bytes], addon_id: str, kind: str, *versions: 
     entry = {"id": addon_id, "type": kind, "author": login, "title": name, "description": f"A {kind}"}
     index = {"addons": [{**entry, "versions": entries}]}
     repository[f"{ADDONS_RAW}/index.json"] = json.dumps(index).encode()
-    operations.addons_index.cache_clear()
+    operations.forget_index()
 
 
 @pytest.fixture
@@ -279,7 +292,7 @@ def test_unknown_widgets_and_widgets_without_settings_are_refused(
     assert not any(user_widgets.iterdir())
 
 
-def test_list_shows_addons_and_copies_one_line_each_but_not_widgets_without_a_manifest(
+def test_list_shows_addons_and_copies_one_line_each_but_not_the_users_own_widgets(
     user_widgets: Path, capsys: pytest.CaptureFixture[str]
 ):
     handler = CLIAddonsHandler()
@@ -293,6 +306,11 @@ def test_list_shows_addons_and_copies_one_line_each_but_not_widgets_without_a_ma
     (user_widgets / "amnweb.note").mkdir()
     (user_widgets / "amnweb.note" / "Note.qml").write_text("import QtQuick\n\nItem {}\n", encoding="utf-8")
     (user_widgets / "amnweb.note" / "manifest.json").write_text(json.dumps(note), encoding="utf-8")
+    operations.write_files_list(user_widgets / "amnweb.note")
+    own = user_widgets / "amnweb.own"
+    own.mkdir()
+    (own / "Own.qml").write_text("", encoding="utf-8")
+    (own / "manifest.json").write_text(json.dumps({"id": "amnweb.own", "version": 1}), encoding="utf-8")
     capsys.readouterr()
     assert handler.list() == 0
     lines = capsys.readouterr().out.splitlines()
@@ -311,7 +329,7 @@ def test_list_shows_addons_and_copies_one_line_each_but_not_widgets_without_a_ma
     assert lines[3].endswith("copy of v0, YASB's Clock is v1")
 
 
-def test_a_theme_or_layout_is_listed_only_with_a_manifest(user_widgets: Path):
+def test_a_theme_or_layout_is_listed_only_when_yasb_installed_it(user_widgets: Path):
     for kind in ("themes", "layouts"):
         folder = user_widgets / kind / "someone.own"
         folder.mkdir(parents=True)
@@ -319,6 +337,8 @@ def test_a_theme_or_layout_is_listed_only_with_a_manifest(user_widgets: Path):
     assert operations.installed() == []
 
     (user_widgets / "themes" / "someone.own" / "manifest.json").write_text('{"id": "someone.own"}', encoding="utf-8")
+    assert operations.installed() == []
+    operations.write_files_list(user_widgets / "themes" / "someone.own")
     assert [(addon_id, kind) for addon_id, kind, _ in operations.installed()] == [("someone.own", "theme")]
 
 
@@ -366,6 +386,33 @@ def test_install_takes_the_newest_version_and_update_lists_before_it_changes_any
     assert note.read_text(encoding="utf-8") == "// v1\n"
     assert handler.update(everything=True) == 0
     assert note.read_text(encoding="utf-8") == "// v4\n"
+
+
+def test_update_asks_first_when_the_user_changed_the_addon(
+    user_widgets: Path,
+    repository: dict[str, bytes],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+):
+    _publish(repository, "someone.note", "widget", 1)
+    handler = CLIAddonsHandler()
+    assert handler.install("someone.note") == 0
+    note = user_widgets / "someone.note" / "Note.qml"
+    monkeypatch.setattr("builtins.input", "n{:.0}".format)
+    _publish(repository, "someone.note", "widget", 1, 2)
+    assert handler.update(everything=True) == 0
+    assert note.read_text(encoding="utf-8") == "// v2\n"
+
+    note.write_text("// mine\n", encoding="utf-8")
+    _publish(repository, "someone.note", "widget", 1, 2, 3)
+    capsys.readouterr()
+    assert handler.update(everything=True) == 0
+    assert "You changed files in someone.note. Updating replaces your changes." in capsys.readouterr().out
+    assert note.read_text(encoding="utf-8") == "// mine\n"
+    monkeypatch.setattr("builtins.input", "y{:.0}".format)
+    assert handler.update("someone.note") == 0
+    assert note.read_text(encoding="utf-8") == "// v3\n"
+    assert not operations.changed(note.parent)
 
 
 def test_an_install_counts_as_one_and_replacing_it_as_an_update(
@@ -427,7 +474,7 @@ def test_a_config_counts_as_an_update_once_it_is_the_config(
     assert _counted(counted) == [{"id": "someone.frame", "version": 2, "kind": "update"}]
 
 
-def test_update_skips_a_copy_of_an_addon(
+def test_a_copy_of_an_addon_isnt_listed_or_updated(
     user_widgets: Path, repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]
 ):
     _publish(repository, "someone.note", "widget", 1)
@@ -440,8 +487,8 @@ def test_update_skips_a_copy_of_an_addon(
     (copy / "Note.qml").rename(copy / "Note2.qml")
     _publish(repository, "someone.note", "widget", 1, 2)
     capsys.readouterr()
-    assert handler.update("someone.note2") == 0
-    assert capsys.readouterr().out == "someone.note2: a copy of someone.note, skipped\n"
+    assert handler.update("someone.note2") == 1
+    assert capsys.readouterr().out.startswith("No widget, theme, layout or config named 'someone.note2'")
     assert handler.update(everything=True) == 0
     assert (copy / "Note2.qml").read_text(encoding="utf-8") == "// v1\n"
     assert (user_widgets / "someone.note" / "Note.qml").read_text(encoding="utf-8") == "// v2\n"
@@ -458,7 +505,7 @@ def _disable(repository: dict[str, bytes], reason: str, version: int | None = No
     else:
         next(found for found in index["addons"][0]["versions"] if found["version"] == version)["disabled"] = reason
     repository[url] = json.dumps(index).encode()
-    operations.addons_index.cache_clear()
+    operations.forget_index()
 
 
 def test_a_disabled_version_isnt_installed_and_is_kept_until_a_newer_one(
@@ -556,6 +603,46 @@ def test_the_addons_come_from_yasbs_copy_when_github_cant_be_reached(
     monkeypatch.setattr(operations, "download", download)
     assert CLIAddonsHandler().install("someone.note") == 0
     assert (user_widgets / "someone.note" / "Note.qml").read_text(encoding="utf-8") == "// v1\n"
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (HTTPError(ADDONS_RAW, 404, "Not Found", Message(), None), "the server answered 404 Not Found"),
+        (URLError("offline"), "could not reach the server"),
+        (TimeoutError(), "the server did not answer in time"),
+        (IncompleteRead(b""), "the connection to the server broke"),
+    ],
+)
+def test_a_failed_download_says_what_went_wrong(error: Exception, message: str, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(operations, "download", DOWNLOAD)
+    monkeypatch.setattr(operations, "urlopen", Mock(side_effect=error))
+    with pytest.raises(operations.DownloadError, match=message):
+        operations.download(ADDONS_RAW)
+
+
+def test_an_index_that_cant_be_read_is_tried_once_not_for_each_addon(
+    user_widgets: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+):
+    for name in ("someone.note", "someone.lamp"):
+        folder = user_widgets / name
+        folder.mkdir()
+        (folder / widget_files.file_name(name)).write_text("Item {}\n", encoding="utf-8")
+        (folder / "manifest.json").write_text(json.dumps({"id": name, "version": 1}), encoding="utf-8")
+        operations.write_files_list(folder)
+    offline = Mock(side_effect=operations.DownloadError("could not reach the server"))
+    monkeypatch.setattr(operations, "download", offline)
+    assert CLIAddonsHandler().update() == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "someone.lamp: could not check for an update: could not reach the server",
+        "someone.note: could not check for an update: could not reach the server",
+    ]
+    assert offline.call_count == 2
+
+
+def test_a_repository_without_a_manifest_says_so():
+    with pytest.raises(ValueError, match="it has no manifest.json, or is private"):
+        operations.repository_manifest("https://github.com/someone/note")
 
 
 def test_search_lists_yasbs_widgets_and_the_addons(repository: dict[str, bytes], capsys: pytest.CaptureFixture[str]):
@@ -761,7 +848,7 @@ def test_an_addon_installs_from_github_and_updates_from_there(
     capsys.readouterr()
     assert handler.install(f"{link}.git") == 0
     assert "not responsible for any damage" in capsys.readouterr().out
-    assert sorted(path.name for path in note.iterdir()) == ["Note.qml", "icons", "manifest.json"]
+    assert sorted(path.name for path in note.iterdir()) == [operations.FILES_LIST, "Note.qml", "icons", "manifest.json"]
     assert json.loads((note / "manifest.json").read_text(encoding="utf-8")) == {**manifest, "source": link}
     handler.list()
     assert ["Note", "someone.note", "widget", "1", "Someone/my-note"] in [

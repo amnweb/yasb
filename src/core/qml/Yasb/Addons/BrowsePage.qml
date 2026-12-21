@@ -90,36 +90,6 @@ Item {
                 running: page.host.addons.state === "loading"
             }
 
-            ColumnLayout {
-                anchors.centerIn: parent
-                width: Math.min(420, parent.width)
-                visible: page.host.addons.state === "failed"
-                spacing: 12
-
-                Label {
-                    Layout.fillWidth: true
-                    text: qsTr("Couldn't load the addons")
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    text: page.host.addons.error
-                    color: Colors.secondaryText
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                }
-
-                Button {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: qsTr("Try again")
-                    onClicked: page.host.addons.refresh()
-                }
-            }
-
             Label {
                 anchors.centerIn: parent
                 visible: page.host.addons.state === "ready" && page.shown.length === 0

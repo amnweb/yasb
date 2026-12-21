@@ -28,7 +28,7 @@ type Update = tuple[str, str, int]
 
 def find_updates() -> list[Update]:
     """Installed widgets and addons with a newer version."""
-    operations.addons_index.cache_clear()
+    operations.forget_index()
     installed = operations.installed()
     # Fails the whole check when the index can't be read
     if installed:

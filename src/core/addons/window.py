@@ -126,6 +126,7 @@ class Addons(QObject):
         # Counts checkLink calls, as only the last one's answer is sent
         self._checks = 0
         self._finished.connect(self._call)
+        self.reopening: str | None = None
 
     @staticmethod
     def _call(done: Callable[[], None]) -> None:
@@ -232,11 +233,16 @@ class Addons(QObject):
             logging.warning("Could not save %s", addon_settings.SETTINGS_FILE)
         self.settingsChanged.emit()
 
+    @pyqtSlot(str)
+    def reopen(self, addon_id: str) -> None:
+        self.reopening = addon_id
+        QGuiApplication.quit()
+
     @pyqtSlot()
     def refresh(self) -> None:
         self._state = "loading"
         self.stateChanged.emit()
-        operations.addons_index.cache_clear()
+        operations.forget_index()
 
         def work() -> Callable[[], None]:
             try:
@@ -277,6 +283,11 @@ class Addons(QObject):
         self._state, self._error = ("failed", error) if error else ("ready", "")
         self.listsChanged.emit()
         self.stateChanged.emit()
+
+    def _went_offline(self, error: str) -> None:
+        if self._state == "ready":
+            self._state, self._error = "failed", error
+            self.stateChanged.emit()
 
     def _rescanned(self, installed: list[dict[str, Any]]) -> None:
         self._installed = installed
@@ -383,12 +394,20 @@ class Addons(QObject):
 
         self._work_on(addon_id, row["type"], f"Couldn't update {addon_id}", work)
 
-    @pyqtSlot()
-    def updateAll(self) -> None:
-        """Updates everything but a config."""
-        for row in self._installed:
-            if row["update"] and row["type"] != "config":
+    @pyqtSlot(str, result="bool")
+    def changed(self, addon_id: str) -> bool:
+        row = next((row for row in self._installed if row["id"] == addon_id), None)
+        return row is not None and operations.changed(Path(row["folder"]))
+
+    @pyqtSlot(result="QStringList")
+    def updateAll(self) -> list[str]:
+        """Updates everything but a config and the addons the user changed, whose ids it returns."""
+        waiting = [row for row in self._installed if row["update"] and row["type"] != "config"]
+        changed = [row["id"] for row in waiting if operations.changed(Path(row["folder"]))]
+        for row in waiting:
+            if row["id"] not in changed:
                 self.update(row["id"])
+        return changed
 
     @pyqtSlot(str)
     def loadReadme(self, addon_id: str) -> None:
@@ -402,6 +421,9 @@ class Addons(QObject):
                 text = operations.addons_file(f"{_folder(row)}/README.md").decode("utf-8")
             except _FAILED as e:
                 logging.warning("Could not read the README of %s: %s", addon_id, e)
+                # No answer from the server: offline
+                if isinstance(e, operations.DownloadError) and not e.code:
+                    return partial(self._went_offline, str(e))
                 text = ""
             changes = ""
             # Only updates have notes

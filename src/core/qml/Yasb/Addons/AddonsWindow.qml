@@ -110,8 +110,15 @@ TitleBarWindow {
                 : window.addons.install(addon.id)
             if (addon.type === "config")
                 configDialog.ask(addon.title, run)
+            else if (browsing.action(addon) === "update" && window.addons.changed(addon.id))
+                changedDialog.ask([{ title: addon.title, run: run }])
             else
                 run()
+        }
+        onUpdateAllRequested: {
+            const changed = window.addons.updateAll()
+            changedDialog.ask(window.addons.installed.filter(row => changed.includes(row.id))
+                .map(row => ({ title: row.title, run: () => window.addons.update(row.id) })))
         }
     }
 
@@ -207,7 +214,7 @@ TitleBarWindow {
                 width: parent.width - 2
                 height: full * share
                 topLeftRadius: 7
-                visible: browsing.shown !== null && sampler.tone.a > 0
+                visible: pages.currentIndex === 2 && sampler.tone.a > 0
 
                 // Opening an addon scrolls back to the top
                 Behavior on share {
@@ -302,11 +309,16 @@ TitleBarWindow {
                         : browsing.section
                     // The view is set once while the window is built, which must not slide in
                     property bool built: false
+                    readonly property int chosen: browsing.shown ? 2 : browsing.searching ? 0
+                        : browsing.section === "installed" ? 1 : browsing.section === "help" ? 3
+                        : browsing.section === "settings" ? 4 : 0
+                    // From a failed read until one works, so Try again doesn't show the page under it
+                    property bool offline: window.addons.state === "failed"
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    currentIndex: browsing.shown ? 2 : browsing.searching ? 0 : browsing.section === "installed" ? 1
-                        : browsing.section === "help" ? 3 : browsing.section === "settings" ? 4 : 0
+                    // Discover and an addon's page need yasb-addons
+                    currentIndex: offline && (chosen === 0 || chosen === 2) ? 5 : chosen
                     transform: [
                         Translate {
                             id: shift
@@ -336,6 +348,12 @@ TitleBarWindow {
                         target: window.addons
 
                         function onStateChanged() {
+                            if (pages.offline && window.addons.state === "ready" && browsing.shown) {
+                                window.addons.reopen(browsing.shown.id)
+                                return
+                            }
+                            if (window.addons.state !== "loading")
+                                pages.offline = window.addons.state === "failed"
                             if (window.addons.state === "ready" && pages.currentIndex < 3)
                                 pages.enter()
                         }
@@ -409,6 +427,11 @@ TitleBarWindow {
                     SettingsPage {
                         host: browsing
                     }
+
+                    OfflinePage {
+                        objectName: "offlinePage"
+                        host: browsing
+                    }
                 }
             }
 
@@ -452,6 +475,56 @@ TitleBarWindow {
         Label {
             width: configDialog.availableWidth
             text: qsTr("This replaces your current config. A backup is saved first, and YASB restarts.")
+            wrapMode: Text.Wrap
+        }
+    }
+
+    Dialog {
+        id: changedDialog
+        objectName: "changedDialog"
+
+        property string addonTitle
+        property var run: null
+        property var waiting: []
+
+        function ask(addons: var) {
+            waiting = [...waiting, ...addons]
+            if (!visible)
+                next()
+        }
+
+        function next() {
+            if (waiting.length === 0)
+                return
+            addonTitle = waiting[0].title
+            run = waiting[0].run
+            waiting = waiting.slice(1)
+            open()
+        }
+
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(460, window.width - 48)
+        modal: true
+        title: qsTr("Update %1?").arg(addonTitle)
+        onAccepted: run()
+        onClosed: next()
+
+        footer: DialogButtonBox {
+            Button {
+                text: qsTr("Update")
+                highlighted: true
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+
+            Button {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+        }
+
+        Label {
+            width: changedDialog.availableWidth
+            text: qsTr("You changed files in %1. Updating replaces your changes.").arg(changedDialog.addonTitle)
             wrapMode: Text.Wrap
         }
     }

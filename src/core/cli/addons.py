@@ -338,6 +338,10 @@ class CLIAddonsHandler:
                         f"{addon_id}: v{version} replaces your whole config. Run 'yasbc addons update {addon_id}' for it."
                     )
                     continue
+                if operations.changed(folder):
+                    print(f"You changed files in {addon_id}. Updating replaces your changes.")
+                    if input("Do you want to update it? [y/N] ") != "y":
+                        continue
                 try:
                     print(f"{addon_id}: {operations.update(folder, data)}")
                 except (OSError, ValueError, zipfile.BadZipFile) as e:

@@ -15,10 +15,11 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime
 from functools import cache
+from http.client import HTTPException, responses
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, cast
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from core import widget_files
@@ -49,6 +50,7 @@ index_source = ADDONS_RAW
 
 _ADDON_ID = re.compile(r"([a-z0-9-]+)\.([a-z][a-z0-9]*)")
 _GITHUB_LINK = re.compile(rf"{GITHUB}([A-Za-z0-9-]+)/[\w.-]+")
+FILES_LIST = ".install.json"
 # The user's keys, their repository and YASB's log
 _KEPT_IN_CONFIG = shutil.ignore_patterns(".env", ".git", f"{DEFAULT_LOG_FILENAME}*")
 
@@ -73,6 +75,26 @@ def read_manifest(folder: Path) -> dict[str, Any] | None:
         return None
 
 
+def _fingerprints(folder: Path) -> dict[str, str]:
+    return {
+        file.relative_to(folder).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()
+        for file in sorted(folder.rglob("*"))
+        if file.is_file() and file.name != FILES_LIST
+    }
+
+
+def write_files_list(folder: Path) -> None:
+    (folder / FILES_LIST).write_text(json.dumps(_fingerprints(folder), indent=2) + "\n", encoding="utf-8")
+
+
+def changed(folder: Path) -> bool:
+    try:
+        saved = json.loads((folder / FILES_LIST).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return False
+    return saved != _fingerprints(folder)
+
+
 def addons_folder(kind: str) -> Path:
     """Where addons of a type from the addons repository go: widget, theme or layout."""
     return widget_files.USER_WIDGETS_DIR if kind == "widget" else Path(DEFAULT_CONFIG_DIRECTORY) / f"{kind}s"
@@ -84,20 +106,43 @@ def target(addon_id: str, kind: str) -> Path:
 
 
 def installed() -> list[tuple[str, str, Path]]:
-    """The id, type and folder of the installed config, then of the widgets, themes and layouts that have a manifest.
-    The user's own, and those a config brings, have none: nothing can update them, so they aren't listed."""
+    """The id, type and folder of the config, widgets, themes and layouts from the addons repository, GitHub or YASB."""
     config = Path(DEFAULT_CONFIG_DIRECTORY)
     config_id = _config_id(config)
     found = [(config_id, "config", config)] if config_id else []
     for kind in ("widget", "theme", "layout"):
         folder = addons_folder(kind)
-        found += [(name, kind, folder / name) for name in _widgets(folder) if (folder / name / MANIFEST).is_file()]
+        found += [(name, kind, folder / name) for name in _widgets(folder) if _from_known_source(folder / name)]
     return found
 
 
+def _from_known_source(folder: Path) -> bool:
+    data = read_manifest(folder)
+    # A copy under another name is the user's, as an update would undo it
+    if data is None or folder.name.casefold() != str(data.get("id")).casefold():
+        return False
+    return (folder / FILES_LIST).is_file() or builtin_manifest(folder.name) is not None
+
+
+class DownloadError(OSError):
+    def __init__(self, message: str, code: int = 0) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 def download(url: str) -> bytes:
-    with urlopen(Request(url, headers={"User-Agent": f"YASB-Addons/{BUILD_VERSION}"}), timeout=15) as response:
-        return response.read()
+    try:
+        with urlopen(Request(url, headers={"User-Agent": f"YASB-Addons/{BUILD_VERSION}"}), timeout=15) as response:
+            return response.read()
+    except HTTPError as e:
+        answer = f"the server answered {e.code} {responses.get(e.code, '')}".rstrip()
+        raise DownloadError(answer, e.code) from e
+    except URLError as e:
+        raise DownloadError("could not reach the server") from e
+    except TimeoutError as e:
+        raise DownloadError("the server did not answer in time") from e
+    except (HTTPException, OSError) as e:
+        raise DownloadError("the connection to the server broke") from e
 
 
 def post(url: str, body: bytes) -> None:
@@ -151,15 +196,29 @@ def popularity() -> dict[str, dict[str, int]]:
 
 
 @cache
+def _index() -> dict[str, dict[str, Any]] | OSError | ValueError:
+    global index_source
+    try:
+        index_source, data = _addons_file("index.json")
+        index = json.loads(data)
+    except (OSError, ValueError) as e:
+        return e
+    if reason := index.get("disabled"):
+        return ValueError(f"every addon is {DISABLED} for now: {reason}")
+    return {entry["id"].casefold(): entry for entry in index["addons"]}
+
+
 def addons_index() -> dict[str, dict[str, Any]]:
     """The addons repository's addons by id in lower case, raises ValueError while its maintainers have disabled every
-    addon."""
-    global index_source
-    index_source, data = _addons_file("index.json")
-    index = json.loads(data)
-    if reason := index.get("disabled"):
-        raise ValueError(f"every addon is {DISABLED} for now: {reason}")
-    return {entry["id"].casefold(): entry for entry in index["addons"]}
+    addon. A failed read gives the same error until forget_index, so it isn't tried again for each addon."""
+    found = _index()
+    if isinstance(found, Exception):
+        raise found
+    return found
+
+
+def forget_index() -> None:
+    _index.cache_clear()
 
 
 def addons_file(path: str) -> bytes:
@@ -173,8 +232,9 @@ def _addons_file(path: str) -> tuple[str, bytes]:
     try:
         return ADDONS_RAW, download(f"{ADDONS_RAW}/{path}")
     except OSError as e:
-        logging.warning("Could not read %s from GitHub (%s), reading it from YASB's copy", path, e)
-        return YASB_ADDONS_MIRROR, download(f"{YASB_ADDONS_MIRROR}/{path}")
+        data = download(f"{YASB_ADDONS_MIRROR}/{path}")
+        logging.info("Could not read %s from GitHub (%s), read it from YASB's copy", path, e)
+        return YASB_ADDONS_MIRROR, data
 
 
 def enabled_versions(entry: dict[str, Any]) -> list[dict[str, Any]]:
@@ -225,6 +285,8 @@ def install_release(entry: dict[str, Any], chosen: dict[str, Any], folder: Path)
     shutil.rmtree(folder, ignore_errors=True)
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         archive.extractall(folder)
+    if entry["type"] != "config":
+        write_files_list(folder)
     report_install(
         entry["id"], chosen["version"], "update" if str(was).casefold() == entry["id"].casefold() else "install"
     )
@@ -239,8 +301,10 @@ def repository_manifest(repository: str) -> dict[str, Any]:
         manifest = json.loads(
             download(f"{repository.replace(GITHUB, 'https://raw.githubusercontent.com/')}/HEAD/{MANIFEST}")
         )
-    except HTTPError as e:
-        raise ValueError(f"it has no {MANIFEST}, or is private" if e.code == 404 else str(e)) from None
+    except DownloadError as e:
+        if e.code != 404:
+            raise
+        raise ValueError(f"it has no {MANIFEST}, or is private") from None
     if not isinstance(manifest, dict):
         raise ValueError(f"{MANIFEST} is not a JSON object")
     data = cast(dict[str, Any], manifest)
@@ -290,6 +354,8 @@ def install_repository(repository: str, manifest: dict[str, Any], folder: Path) 
             info.filename = path
             archive.extract(info, folder)
     write_manifest(folder, {**manifest, "source": repository})
+    if manifest["type"] != "config":
+        write_files_list(folder)
 
 
 def _config_id(config: Path) -> str | None:
@@ -400,10 +466,6 @@ def title(folder: Path, data: dict[str, Any] | None) -> str:
 
 def newer(folder: Path, data: dict[str, Any]) -> int | str:
     """The version an update would bring, or why there is none."""
-    # An update unpacks the addon into the folder as published, which would undo a copy's renamed QML file
-    addon_id = str(data.get("id"))
-    if folder != Path(DEFAULT_CONFIG_DIRECTORY) and folder.name.casefold() != addon_id.casefold():
-        return f"a copy of {addon_id}, skipped"
     current = data.get("version")
     if "source" in data:
         manifest = repository_manifest(str(data["source"]))

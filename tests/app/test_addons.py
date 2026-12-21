@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QMessageLogContext, QObject, QtMsgType, QUrl, qInstallMessageHandler
+from PyQt6.QtCore import Q_ARG, QMessageLogContext, QMetaObject, QObject, QtMsgType, QUrl, qInstallMessageHandler
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterUncreatableType
 
@@ -161,7 +161,7 @@ def test_a_link_with_an_id_the_addons_repository_has_is_refused(qapp: QGuiApplic
         f"{operations.ADDONS_RAW}/index.json": json.dumps({"addons": [{"id": "someone.note"}]}).encode(),
     }
     monkeypatch.setattr(operations, "download", files.__getitem__)
-    operations.addons_index.cache_clear()
+    operations.forget_index()
     addons = Addons()
     checked: list[dict[str, Any]] = []
     addons.linkChecked.connect(checked.append)
@@ -171,7 +171,7 @@ def test_a_link_with_an_id_the_addons_repository_has_is_refused(qapp: QGuiApplic
             break
         wait(20)
     addons.wait()
-    operations.addons_index.cache_clear()
+    operations.forget_index()
     assert len(checked) == 1
     assert checked[0]["error"].startswith("Someone.note is already an addon in")
 
@@ -310,3 +310,199 @@ def test_the_addons_window_loads_every_page(qapp: QGuiApplication, monkeypatch: 
     wait(0)
     sip.delete(engine)
     assert errors == []
+
+
+class Updates:
+    def __init__(self) -> None:
+        self.done: list[str] = []
+
+    def update(self, folder: Path, _data: dict[str, Any]) -> str:
+        self.done.append(folder.name)
+        return "updated to v2"
+
+
+def _update_row(folder: Path) -> dict[str, Any]:
+    return {
+        "id": folder.name,
+        "type": "widget",
+        "title": folder.name.title(),
+        "version": 1,
+        "source": "yasb-addons",
+        "external": False,
+        "update": 2,
+        "note": "",
+        "problem": "",
+        "folder": str(folder),
+    }
+
+
+def _until(condition: Any) -> bool:
+    for _ in range(150):
+        if condition():
+            return True
+        wait(20)
+    return False
+
+
+def test_updating_an_addon_the_user_changed_asks_first_one_at_a_time(
+    qapp: QGuiApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    register_qml_types()
+    _register_addons_type()
+    monkeypatch.setattr(operations, "download", _offline)
+    updates = Updates()
+    monkeypatch.setattr(operations, "update", updates.update)
+    monkeypatch.setattr(operations, "installed", list)
+    engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
+    component = QQmlComponent(
+        engine, QUrl.fromLocalFile(str(Path(QML_IMPORT_PATH, "Yasb", "Addons", "AddonsWindow.qml")))
+    )
+    addons = Addons()
+    window = component.createWithInitialProperties({"addons": addons})
+    assert window is not None, [error.toString() for error in component.errors()]
+    addons.setParent(window)
+    state = next(child for child in window.findChildren(QObject) if _class_name(child).startswith("AddonsState"))
+    dialog = window.findChild(QObject, "changedDialog")
+    assert dialog is not None
+    folders = [tmp_path / name for name in ("john.a", "john.b", "john.c")]
+    for folder in folders:
+        folder.mkdir()
+        (folder / "Note.qml").write_text("Item {}", encoding="utf-8")
+        operations.write_files_list(folder)
+    rows = [_update_row(folder) for folder in folders]
+    addons._installed = rows
+    addons._state = "ready"
+    addons.listsChanged.emit()
+    for folder in (folders[0], folders[2]):
+        (folder / "Note.qml").write_text("Item { id: mine }", encoding="utf-8")
+
+    QMetaObject.invokeMethod(state, "actRequested", Q_ARG("QVariant", {"id": "john.a", "title": "A", "type": "widget"}))
+    assert _until(lambda: dialog.property("opened"))
+    assert dialog.property("addonTitle") == "A"
+    assert updates.done == []
+    QMetaObject.invokeMethod(dialog, "accept")
+    assert _until(lambda: updates.done == ["john.a"] and addons.property("busy") == [])
+
+    addons._installed = rows
+    addons.listsChanged.emit()
+    assert _until(lambda: not dialog.property("visible"))
+    QMetaObject.invokeMethod(state, "updateAllRequested")
+    assert _until(lambda: updates.done == ["john.a", "john.b"])
+    assert _until(lambda: dialog.property("opened") and dialog.property("addonTitle") == "John.A")
+    QMetaObject.invokeMethod(dialog, "reject")
+    assert _until(lambda: dialog.property("opened") and dialog.property("addonTitle") == "John.C")
+    QMetaObject.invokeMethod(dialog, "accept")
+    assert _until(lambda: updates.done == ["john.a", "john.b", "john.c"] and addons.property("busy") == [])
+    window.deleteLater()
+    wait(0)
+    sip.delete(engine)
+
+
+WEATHER: dict[str, Any] = {
+    "id": "john.weather",
+    "type": "widget",
+    "author": "john",
+    "title": "Weather",
+    "description": "The weather",
+    "versions": [{"version": 1, "released": "2026-12-01", "sha256": ""}],
+}
+
+
+class _Server:
+    def __init__(self) -> None:
+        self.online = False
+
+    def download(self, url: str) -> bytes:
+        if not self.online:
+            raise operations.DownloadError("could not reach the server")
+        if url == f"{operations.ADDONS_RAW}/index.json":
+            return json.dumps({"addons": [WEATHER]}).encode()
+        if url == f"{operations.ADDONS_RAW}/widgets/john/weather/README.md":
+            return TEMPLATE.encode()
+        raise operations.DownloadError("the server answered 404 Not Found", 404)
+
+
+class _Popular:
+    def __init__(self) -> None:
+        self.loaded = False
+
+    def done(self) -> None:
+        self.loaded = True
+
+
+class _Quit:
+    def __init__(self) -> None:
+        self.count = 0
+
+    def record(self) -> None:
+        self.count += 1
+
+
+def test_an_addon_page_offline_shows_the_offline_page_and_try_again_opens_the_window_again(
+    qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch
+):
+    register_qml_types()
+    _register_addons_type()
+    server = _Server()
+    monkeypatch.setattr(operations, "download", server.download)
+    monkeypatch.setattr(operations, "installed", list)
+    monkeypatch.setattr(operations, "popularity", dict)
+    engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
+    component = QQmlComponent(
+        engine, QUrl.fromLocalFile(str(Path(QML_IMPORT_PATH, "Yasb", "Addons", "AddonsWindow.qml")))
+    )
+    addons = Addons()
+    window = component.createWithInitialProperties({"addons": addons})
+    assert window is not None, [error.toString() for error in component.errors()]
+    addons.setParent(window)
+    popular = _Popular()
+    addons.popularChanged.connect(popular.done)
+    state = next(child for child in window.findChildren(QObject) if _class_name(child).startswith("AddonsState"))
+    detail = next(child for child in window.findChildren(QObject) if _class_name(child).startswith("DetailPage"))
+    offline = window.findChild(QObject, "offlinePage")
+    assert offline is not None
+    row: dict[str, Any] = {
+        **WEATHER,
+        "version": 1,
+        "first": 1,
+        "released": "2026-12-01",
+        "broken": False,
+        "cover": "",
+        "previews": [],
+    }
+    addons._addons = [row]
+    addons._state = "ready"
+    addons.listsChanged.emit()
+    addons.stateChanged.emit()
+
+    state.setProperty("shown", row)
+    assert _until(lambda: addons.property("state") == "failed")
+    assert addons.property("error") == "could not reach the server"
+    assert _until(lambda: offline.property("visible") is True)
+    state.setProperty("section", "installed")
+    state.setProperty("shown", None)
+    assert _until(lambda: offline.property("visible") is False)
+    state.setProperty("section", "all")
+    state.setProperty("shown", row)
+    assert _until(lambda: offline.property("visible") is True)
+
+    button = next(child for child in offline.findChildren(QObject) if child.property("text") == "Try again")
+    QMetaObject.invokeMethod(button, "clicked")
+    assert addons.property("state") == "loading"
+    assert offline.property("visible") is True and button.property("enabled") is False
+    assert _until(lambda: addons.property("state") == "failed" and popular.loaded)
+    assert offline.property("visible") is True and detail.property("visible") is False
+
+    quit = _Quit()
+    monkeypatch.setattr(QGuiApplication, "quit", quit.record)
+    server.online = True
+    popular.loaded = False
+    QMetaObject.invokeMethod(button, "clicked")
+    assert _until(lambda: addons.property("state") == "ready" and popular.loaded)
+    assert addons.reopening == WEATHER["id"] and quit.count == 1
+    assert offline.property("visible") is True and detail.property("visible") is False
+    window.deleteLater()
+    wait(0)
+    sip.delete(engine)

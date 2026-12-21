@@ -6,7 +6,7 @@ import sys
 from functools import partial
 
 from PyQt6 import sip
-from PyQt6.QtCore import Q_ARG, QMetaObject, Qt, QTimer, QUrl
+from PyQt6.QtCore import Q_ARG, QMetaObject, QProcess, Qt, QTimer, QUrl
 from PyQt6.QtGui import QGuiApplication, QIcon, QWindow
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterSingletonType, qmlRegisterUncreatableType
@@ -100,9 +100,12 @@ def main() -> int:
     QTimer.singleShot(0, addons.refresh)
     result = app.exec()
     addons.wait()
+    reopening = addons.reopening
     # Deleted before Python shuts down
     sip.delete(window)
     sip.delete(engine)
+    if reopening is not None:
+        QProcess.startDetached(sys.executable, [f"{LINK}{reopening}", "--restart-wait"])
     return result
 
 
