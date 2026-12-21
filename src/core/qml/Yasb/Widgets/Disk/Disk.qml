@@ -147,7 +147,7 @@ Item {
         property int popupWidth: 344
         // Where the popup lines up with the widget: left, center or right; top, center or bottom on a vertical bar
         property string popupAlignment: "center"
-        // Scroll the list of the other drives when it exceeds this height
+        // Scroll the list of drives when it exceeds this height
         property int maxListHeight: 300
 
         // Text on the bar takes the theme's colour, and labels the bar's font; parts set in font replace the bar's
@@ -175,6 +175,8 @@ Item {
         property color popupTertiaryTextColor: theme.colors.textTertiary
         property color popupDividerColor: theme.colors.divider
         property color popupHoverColor: theme.colors.hover
+        // The drive shown at the top, in the list
+        property color popupSelectedColor: theme.colors.selected
         property real popupRadius: theme.popup.radius
         property real popupGap: theme.popup.gap
         property int popupOpenDuration: theme.popup.openDuration
@@ -218,8 +220,11 @@ Item {
     readonly property string edge: bar.edge
     readonly property var drive: monitor.drives.find(drive => drive.letter === settings.drive.charAt(0).toUpperCase()) ?? null
     readonly property var shownDrives: monitor.drives.filter(drive => !settings.hiddenDrives.some(hidden => hidden.charAt(0).toUpperCase() === drive.letter))
-    readonly property var mainDrive: shownDrives.find(shown => shown.letter === drive?.letter) ?? shownDrives[0] ?? null
-    readonly property var otherDrives: shownDrives.filter(shown => shown.letter !== mainDrive?.letter)
+    // The drive the wheel turned to in the popup, until it closes
+    property string picked: ""
+    property real wheelTurn: 0
+    readonly property var mainDrive: shownDrives.find(shown => shown.letter === picked)
+        ?? shownDrives.find(shown => shown.letter === drive?.letter) ?? shownDrives[0] ?? null
     readonly property string text: drive ? format(showAlternate ? settings.alternateLabel : settings.label, drive) : ""
 
     // The speeds in the last 60 readings, of every drive and of the main one
@@ -301,6 +306,18 @@ Item {
 
     function placePopup() {
         popup.place(disk, edge, settings.popupGap, settings.popupAlignment)
+    }
+
+    // 120 is one wheel notch, a touchpad sends smaller turns
+    function turn(delta: real) {
+        wheelTurn += delta
+        const steps = Math.trunc(wheelTurn / 120)
+        if (steps === 0 || shownDrives.length === 0)
+            return
+        wheelTurn -= steps * 120
+        const at = shownDrives.findIndex(shown => shown.letter === mainDrive?.letter)
+        const count = shownDrives.length
+        picked = shownDrives[((at - steps) % count + count) % count].letter
     }
 
     function togglePopup() {
@@ -416,8 +433,11 @@ Item {
         enter: NumberAnimation { target: popup; property: "reveal"; to: 1; duration: disk.settings.popupOpenDuration; easing.type: Easing.OutCubic }
         exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: disk.settings.popupCloseDuration; easing.type: Easing.InCubic }
         onVisibleChanged: {
-            if (!visible)
-                reveal = 0
+            if (visible)
+                return
+            reveal = 0
+            disk.picked = ""
+            disk.wheelTurn = 0
         }
 
         Rectangle {
@@ -640,6 +660,7 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: disk.openDrive(main.drive)
+                        onWheel: wheel => disk.turn(wheel.angleDelta.y)
                     }
                 }
 
@@ -656,7 +677,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.min(contentHeight, disk.settings.maxListHeight)
                     Layout.margins: 6
-                    visible: disk.otherDrives.length > 0
+                    visible: disk.shownDrives.length > 1
                     clip: true
                     contentHeight: rows.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
@@ -669,23 +690,34 @@ Item {
 
                         Repeater {
                             objectName: "drives"
-                            model: disk.otherDrives.length
+                            model: disk.shownDrives.length
 
                             delegate: Rectangle {
                                 id: entry
 
                                 required property int index
                                 // Null for a moment when a drive is removed
-                                readonly property var drive: disk.otherDrives[index] ?? null
+                                readonly property var drive: disk.shownDrives[index] ?? null
                                 readonly property real percent: drive?.percent ?? 0
+                                readonly property bool current: drive !== null && drive.letter === disk.mainDrive?.letter
 
                                 width: parent?.width ?? 0
                                 implicitHeight: 50
                                 radius: 4
-                                color: area.containsMouse ? disk.settings.popupHoverColor : "transparent"
+                                color: current ? disk.settings.popupSelectedColor
+                                    : area.containsMouse ? disk.settings.popupHoverColor : "transparent"
                                 Accessible.role: Accessible.Button
                                 Accessible.name: `${name.text}, ${space.text}`
                                 Accessible.onPressAction: disk.openDrive(entry.drive)
+
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 3
+                                    height: 16
+                                    radius: 1.5
+                                    visible: entry.current
+                                    color: disk.settings.usageColor
+                                }
 
                                 RowLayout {
                                     x: 10

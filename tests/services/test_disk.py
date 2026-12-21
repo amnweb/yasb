@@ -1,10 +1,10 @@
 import os
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QObject, QUrl, pyqtSignal
+from PyQt6.QtCore import Q_ARG, QMetaObject, QObject, QUrl, pyqtSignal
 from PyQt6.QtGui import QColor, QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine, QQmlError
 from PyQt6.QtQuick import QQuickItem
@@ -201,6 +201,23 @@ def test_the_bar_shows_the_chosen_drive(worker: FakeWorker, widget: tuple[QQuick
     assert warnings == []
 
 
+def _rows(drives: QObject) -> list[tuple[list[str], bool]]:
+    rows = drives.parent()
+    assert isinstance(rows, QQuickItem)
+    return [
+        (
+            [
+                text.property("text")
+                for name in ("icon", "name", "space", "temperature")
+                if (text := find_item(row, name))
+            ],
+            row.property("current"),
+        )
+        for row in rows.childItems()
+        if row.property("current") is not None
+    ]
+
+
 def test_the_popup_lists_the_drives(worker: FakeWorker, widget: tuple[QQuickItem, list[str]]):
     item, warnings = widget
     popup = item.findChild(QObject, "popup")
@@ -215,14 +232,9 @@ def test_the_popup_lists_the_drives(worker: FakeWorker, widget: tuple[QQuickItem
     assert health is not None
     assert health.property("value") == "96%"
 
-    rows = drives.parent()
-    assert isinstance(rows, QQuickItem)
-    texts = [find_item(rows, name) for name in ("icon", "name", "space", "temperature")]
-    assert [text.property("text") for text in texts if text is not None] == [
-        "\ue88e",
-        "USB drive (E:)",
-        "512 MB free",
-        "",
+    assert _rows(drives) == [
+        (["\ueda2", "System (C:)", "100 GB free", "38°C"], True),
+        (["\ue88e", "USB drive (E:)", "512 MB free", ""], False),
     ]
 
     for read in range(1, 5):
@@ -232,10 +244,58 @@ def test_the_popup_lists_the_drives(worker: FakeWorker, widget: tuple[QQuickItem
     settings.setProperty("drive", "E")
     assert [speed["read"] for speed in item.property("speeds").toVariant()] == [STICK.read] * 5
     assert [text.property("text") for text in main if text is not None] == ["USB drive (E:)", "512 MB", "95%"]
+    assert [current for _, current in _rows(drives)] == [False, True]
     settings.setProperty("hiddenDrives", ["e:"])
-    assert drives.property("count") == 0
+    rows = drives.parent()
+    assert isinstance(rows, QQuickItem)
+    assert drives.property("count") == 1 and not rows.isVisible()
     assert [text.property("text") for text in main if text is not None] == ["System (C:)", "100 GB", "50%"]
     settings.setProperty("hiddenDrives", ["C", "e:"])
+    assert warnings == []
+
+
+def _until(condition: Callable[[], bool]) -> bool:
+    for _ in range(200):
+        if condition():
+            return True
+        wait(10)
+    return False
+
+
+def _turn(item: QQuickItem, delta: float) -> None:
+    QMetaObject.invokeMethod(item, "turn", Q_ARG(float, delta))
+
+
+def test_the_wheel_turns_the_popup_to_another_drive_until_it_closes(
+    worker: FakeWorker, widget: tuple[QQuickItem, list[str]]
+):
+    item, warnings = widget
+    popup = item.findChild(QObject, "popup")
+    assert popup is not None
+    drives = popup.findChild(QObject, "drives")
+    assert drives is not None
+    worker.data_ready.emit([SYSTEM, STICK])
+    name = find_item(popup.property("backdropItem"), "mainName")
+    assert name is not None
+    QMetaObject.invokeMethod(item, "togglePopup")
+    assert _until(lambda: popup.property("visible") is True)
+
+    _turn(item, -60)
+    assert name.property("text") == "System (C:)"
+    _turn(item, -60)
+    assert name.property("text") == "USB drive (E:)"
+    assert [(texts[1], current) for texts, current in _rows(drives)] == [
+        ("System (C:)", False),
+        ("USB drive (E:)", True),
+    ]
+    _turn(item, -120)
+    assert name.property("text") == "System (C:)"
+    _turn(item, 120)
+    assert name.property("text") == "USB drive (E:)"
+
+    QMetaObject.invokeMethod(item, "togglePopup")
+    assert _until(lambda: popup.property("visible") is False)
+    assert name.property("text") == "System (C:)"
     assert warnings == []
 
 
