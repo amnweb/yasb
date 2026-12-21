@@ -123,7 +123,7 @@ def _describe(app_id: str, drives: dict[str, str]) -> tuple[str, IconSource | No
         return name or parts[0], AppIcon(aumid) if aumid else None
 
     # Services add their group and name, as in svchost.exe [UnistackSvcGroup] [CDPUserSvc]
-    *device, path = re.sub(r"( \[[^\\]*\])+$", "", app_id).split("\\", 3)
+    *device, path = re.sub(r" \[[^\\]*\]$", "", app_id).split("\\", 3)
     drive = drives.get("\\".join(device))
     if drive is None:
         return os.path.basename(path), None
