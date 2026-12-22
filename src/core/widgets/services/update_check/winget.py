@@ -237,6 +237,9 @@ def _parse_table(
             continue
         if " " in pkg_id:
             continue
+        # YASB has its own updater, which never moves YASB 2 to YASB 3
+        if pkg_id == "AmN.yasb":
+            continue
         if not any(ch.isdigit() for ch in version):
             continue
 
