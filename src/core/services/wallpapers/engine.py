@@ -575,28 +575,18 @@ class _OwnWallpapersLoader(_ImageLoader):
 
     @override
     def run(self) -> None:
+        old: list[QImage] = []
+        for monitor in self._monitors:
+            image = self._read(monitor.old_path)
+            if image.isNull():
+                break
+            old.append(monitor._compose(image)[0])
+            del image
         new_img = self._read(self.new_path)
-        if new_img.isNull():
+        if new_img.isNull() or len(old) < len(self._monitors):
             logger.warning("Could not read a wallpaper, %s is set without a transition", self.new_path)
             self.loaded.emit([], [])
             return
-
-        # Several monitors can share a wallpaper even when others have their own.
-        # Decode each old path once and release the full-size image after composing
-        # its monitors, retaining only the per-monitor output images.
-        by_path: dict[str, list[int]] = {}
-        for index, monitor in enumerate(self._monitors):
-            by_path.setdefault(monitor.old_path, []).append(index)
-        old = [QImage() for _ in self._monitors]
-        for path, indexes in by_path.items():
-            image = self._read(path)
-            if image.isNull():
-                logger.warning("Could not read a wallpaper, %s is set without a transition", self.new_path)
-                self.loaded.emit([], [])
-                return
-            for index in indexes:
-                old[index] = self._monitors[index]._compose(image)[0]
-            del image
         self.loaded.emit(old, self._compose(new_img))
 
 
