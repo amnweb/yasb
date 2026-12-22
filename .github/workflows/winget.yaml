@@ -34,4 +34,14 @@ jobs:
 
           # Update package using wingetcreate with both architectures
           Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
-          .\wingetcreate.exe update $packageId --version $packageVersion --urls "$x64Url|x64" "$aarch64Url|arm64" --prtitle "$relaseTitle" --release-notes-url "$relaseUrl" --release-date "$relaseDate" --submit --token $gitToken
+          .\wingetcreate.exe update $packageId --version $packageVersion --urls "$x64Url|x64" "$aarch64Url|arm64" --release-notes-url "$relaseUrl" --release-date "$relaseDate" --token $gitToken
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+          # Keep "winget upgrade --all" from moving YASB 2 to YASB 3
+          $manifestDir = "manifests\a\AmN\yasb\$packageVersion"
+          $installerManifest = "$manifestDir\$packageId.installer.yaml"
+          if (-not (Select-String -Path $installerManifest -Pattern "RequireExplicitUpgrade" -Quiet)) {
+            (Get-Content $installerManifest -Raw) -replace '(?m)^Installers:', "RequireExplicitUpgrade: true`nInstallers:" | Set-Content $installerManifest -NoNewline
+          }
+
+          .\wingetcreate.exe submit --prtitle "$relaseTitle" --no-open --token $gitToken $manifestDir
