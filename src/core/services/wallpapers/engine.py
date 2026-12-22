@@ -575,13 +575,18 @@ class _OwnWallpapersLoader(_ImageLoader):
 
     @override
     def run(self) -> None:
+        old: list[QImage] = []
+        for monitor in self._monitors:
+            image = self._read(monitor.old_path)
+            if image.isNull():
+                break
+            old.append(monitor._compose(image)[0])
+            del image
         new_img = self._read(self.new_path)
-        old_imgs = [self._read(monitor.old_path) for monitor in self._monitors]
-        if new_img.isNull() or any(image.isNull() for image in old_imgs):
+        if new_img.isNull() or len(old) < len(self._monitors):
             logger.warning("Could not read a wallpaper, %s is set without a transition", self.new_path)
             self.loaded.emit([], [])
             return
-        old = [monitor._compose(image)[0] for monitor, image in zip(self._monitors, old_imgs)]
         self.loaded.emit(old, self._compose(new_img))
 
 
