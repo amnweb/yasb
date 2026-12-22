@@ -378,6 +378,17 @@ def test_a_backdrop_popup_blurs_behind_its_backdrop_item(make_bar: MakeBar, widg
     assert backdrop is not None and backdrop._shapes == [(QRectF(100, 50, 200, 120), 8.0)]
 
 
+def test_a_backdrop_popup_leaves_no_blur_for_its_next_opening(make_bar: MakeBar, widget_dir: Path):
+    helper = _opened_backdrop_popup(make_bar, widget_dir, backdrop=True)
+    window, backdrop = helper._window, helper._backdrop_window
+    assert window is not None and backdrop is not None and backdrop._root.opacity == 1
+    window.setVisible(False)
+    assert backdrop._root.opacity == 0
+    window.setVisible(True)
+    wait(50)
+    assert backdrop._root.opacity == 1
+
+
 def test_a_backdrop_popup_has_no_blur_when_its_bar_has_none(make_bar: MakeBar, widget_dir: Path):
     assert _opened_backdrop_popup(make_bar, widget_dir, backdrop=False)._backdrop_window is None
 
