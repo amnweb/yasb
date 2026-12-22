@@ -22,9 +22,9 @@ Default: `[]`
 
 #### transition : string
 
-The transition played over the desktop before `setWallpaper()` sets a wallpaper: `circle`, `circle_top`, `diamond`,
-`split`, `zoom`, `hyperspeed` or `sweep`. `""` for none. Any other name shows the new wallpaper at once, and sets it
-when the transition would have ended. When the transition can't play, the wallpaper is set without it.
+The transition played over the desktop before a wallpaper is set: `circle`, `circle_top`, `diamond`, `split`, `zoom`,
+`hyperspeed`, `sweep`, `drops`, `dive` or `transform`. `""` for none. Any other name shows the new wallpaper at once, and
+sets it when the transition would have ended. When the transition can't play, the wallpaper is set without it.
 
 Default: `""`
 
@@ -70,8 +70,9 @@ set.
 
 #### setWallpaperOn(path: string, screen: int) : bool
 
-Sets this image on one screen, by its place in Windows' own order, from 0 to `screenCount()` − 1, without a
-transition. `false` for another number, or while a transition still plays.
+Sets this image on one screen, by its place in Windows' own order, from 0 to `screenCount()` − 1, after the
+`transition`. `false` for another number, or while a transition still plays. With the Span or Tile fit in Windows, it's
+set without the transition.
 
 #### setRandomWallpaper()
 

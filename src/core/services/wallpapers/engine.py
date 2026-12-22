@@ -563,6 +563,28 @@ def _window_class() -> str:
     return TRANSITION_WINDOW_CLASS
 
 
+class _OwnWallpapersLoader(_ImageLoader):
+    """Reads the wallpaper each monitor has of its own, in the order of *areas*, instead of one old one for them all."""
+
+    def __init__(
+        self, new_path: str, old_paths: list[str], areas: list[ScreenArea], fit_mode: str, bg_color: QColor
+    ) -> None:
+        super().__init__(new_path, "", areas, fit_mode, bg_color)
+        # Never started: Windows lays out a wallpaper of one monitor against that monitor alone
+        self._monitors = [_ImageLoader("", path, [area], fit_mode, bg_color) for path, area in zip(old_paths, areas)]
+
+    @override
+    def run(self) -> None:
+        new_img = self._read(self.new_path)
+        old_imgs = [self._read(monitor.old_path) for monitor in self._monitors]
+        if new_img.isNull() or any(image.isNull() for image in old_imgs):
+            logger.warning("Could not read a wallpaper, %s is set without a transition", self.new_path)
+            self.loaded.emit([], [])
+            return
+        old = [monitor._compose(image)[0] for monitor, image in zip(self._monitors, old_imgs)]
+        self.loaded.emit(old, self._compose(new_img))
+
+
 class WallpaperEngine(QObject):
     # The animation is over: set the wallpaper, whose path it carries
     finished = pyqtSignal(str)
@@ -571,15 +593,29 @@ class WallpaperEngine(QObject):
     # The window is off the desktop: Windows destroyed it, putting the wallpaper up, or the engine closed it
     closed = pyqtSignal()
 
-    def __init__(self, image_path: str, transition: str, duration_ms: int, shown_path: str = "") -> None:
-        """*shown_path* is the wallpaper Windows was last given for every screen, "" when the screens differ."""
+    def __init__(
+        self,
+        image_path: str,
+        transition: str,
+        duration_ms: int,
+        shown_path: str = "",
+        screen: tuple[int, int, int, int] | None = None,
+        own_wallpapers: dict[tuple[int, int, int, int], str] | None = None,
+    ) -> None:
+        """*shown_path* is the wallpaper Windows was last given for every screen, "" when the screens differ. With the
+        physical rect of one *screen*, it is the wallpaper of that one, and the transition plays only there.
+        *own_wallpapers* are those of all the screens, by their physical rects, when they differ."""
         super().__init__()
         self._image_path = image_path
         self._transition = transition
         self._duration_ms = duration_ms
         # Windows rewrites its transcoded copy some time after SetWallpaper, so that copy can still be the wallpaper
         # before, or half written, when a transition starts soon after one ends
-        self._old_path = shown_path if os.path.isfile(shown_path) else _transcoded_wallpaper_path()
+        self._old_path = shown_path
+        if screen is None and not os.path.isfile(shown_path):
+            self._old_path = _transcoded_wallpaper_path()
+        self._screen = screen
+        self._own_wallpapers = own_wallpapers
         self._committed = False
         self._shown = False
         self._closed = False
@@ -617,12 +653,22 @@ class WallpaperEngine(QObject):
             # Before the shared compositor shuts down
             app.aboutToQuit.connect(self.close)
         self._areas = _attach_to_workerw(self.hwnd)
+        if self._screen is not None:
+            # Span and tile are laid out against every monitor, so one screen has no transition with them
+            monitors = [] if self.fit_mode in ("span", "tile") else _enum_physical_monitors()
+            self._areas = [area for rect, area in zip(monitors, self._areas) if rect == self._screen]
         if not self._areas:
             self._skip()
             return
-        self._wallpaper_loader = _ImageLoader(
-            self._image_path, self._old_path, self._areas, self.fit_mode, self._bg_color
-        )
+        if self._own_wallpapers is not None and self.fit_mode not in ("span", "tile"):
+            old_paths = [self._own_wallpapers.get(rect, "") for rect in _enum_physical_monitors()]
+            self._wallpaper_loader = _OwnWallpapersLoader(
+                self._image_path, old_paths, self._areas, self.fit_mode, self._bg_color
+            )
+        else:
+            self._wallpaper_loader = _ImageLoader(
+                self._image_path, self._old_path, self._areas, self.fit_mode, self._bg_color
+            )
         self._wallpaper_loader.loaded.connect(self._on_images_loaded)
         self._wallpaper_loader.start()
 

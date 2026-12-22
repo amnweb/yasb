@@ -15,7 +15,7 @@ Item {
 
         // Folders searched for wallpapers, subfolders included; empty for your Pictures folder
         property list<string> folders: []
-        // Transition before a wallpaper is set on every screen, one the Wallpapers service docs list, or "" for none
+        // Transition before a wallpaper is set, one the Wallpapers service docs list, or "" for none
         property string transition: ""
         // How long that transition plays, in milliseconds; 0 sets the wallpaper without one
         property int transitionDuration: 800

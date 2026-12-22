@@ -62,7 +62,7 @@ class WallpaperLibrary(QObject):
             self._transition = value
             self.transitionChanged.emit()
 
-    # The transition played before a wallpaper is set on every screen, a name in transitions.TRANSITIONS, or "" for none
+    # The transition played before a wallpaper is set, a name in transitions.TRANSITIONS, or "" for none
     transition = pyqtProperty(str, _get_transition, _set_transition, notify=transitionChanged)
 
     def _get_transition_duration(self) -> int:
@@ -144,7 +144,7 @@ class WallpaperLibrary(QObject):
     def setWallpaperOn(self, path: str, screen: int) -> bool:
         monitors = WallpaperManager.monitor_ids()
         return 0 <= screen < len(monitors) and WallpaperManager.set_wallpaper(
-            path, monitors[screen], announce=self.wallpaperSet
+            path, monitors[screen], self._transition, self._transition_duration, self.wallpaperSet
         )
 
     @pyqtSlot()
