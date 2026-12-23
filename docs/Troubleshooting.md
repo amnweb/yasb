@@ -82,13 +82,11 @@ Some problems don't show an alert, only a warning in the log:
 
 ## YASB uses a lot of memory
 
-Every popup is a separate window. A plain QML `Window` keeps its graphics memory after it hides, so each popup you've
-opened once holds on to memory until YASB closes. With a theme that has many popups, this adds up.
+Every popup, tooltip and menu is a separate window with its own graphics memory. YASB frees that memory each time the
+window hides, in your own widgets too, and the next window uses it again. So memory goes up when the first popup or
+tooltip opens, and doesn't drop all the way back when it closes.
 
-[BackdropPopup](./(Type)-BackdropPopup) and [PopupWindow](./(Type)-PopupWindow) give that memory back each time the
-popup closes. Look in your widgets and layouts for popups made with `Window {` and change them to `PopupWindow {`, with
-`import Yasb.Common` at the top of the file. A window that's destroyed when it closes already gives its memory back, so
-leave it as it is.
+A popup made only when it opens should be destroyed when it closes, or each one stays in memory.
 
 If memory keeps growing while you open and close the same popup, ask in
 [Discussions](https://github.com/amnweb/yasb/discussions) and say which widget it is.

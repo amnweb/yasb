@@ -1,55 +1,77 @@
+import logging
+import os
+
 from PyQt6 import sip
-from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal
+from PyQt6.QtCore import QObject, QTimer
+from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QJSValue, qmlEngine
 from PyQt6.QtQuick import QQuickItem, QQuickWindow
 
+from core.bar.window import BarWindow
+from core.utils.win32.bindings.kernel32 import GetCurrentThreadId
+from core.utils.win32.bindings.user32 import SetWinEventHook, UnhookWinEvent
+from core.utils.win32.constants import EVENT_OBJECT_SHOW, WINEVENT_OUTOFCONTEXT
+from core.utils.win32.structs import WINEVENTPROC
+
 
 class GraphicsMemory(QObject):
-    """Lets a window give back its graphics device, swapchain and scene graph each time it hides.
-
-    They are given back after the window has hidden, so the window can be hidden any way, even inside a frame: giving
-    them back while it hides there hangs the app.
-    """
-
-    windowChanged = pyqtSignal()
+    """Frees the graphics memory of popups, tooltips and menus when they hide. The bars keep theirs."""
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._window: QQuickWindow | None = None
-        self._released = False
+        self._windows: dict[QQuickWindow, WindowMemory] = {}
+        # Qt doesn't tell us when it opens a new window, but Windows does
+        self._on_shown = WINEVENTPROC(self._window_shown)
+        self._hook = SetWinEventHook(
+            EVENT_OBJECT_SHOW,
+            EVENT_OBJECT_SHOW,
+            None,
+            self._on_shown,
+            os.getpid(),
+            GetCurrentThreadId(),
+            WINEVENT_OUTOFCONTEXT,
+        )
+        if not self._hook:
+            logging.error("SetWinEventHook failed, hidden windows keep their graphics memory")
 
-    def _get_window(self) -> QQuickWindow | None:
-        return self._window
+    def _window_shown(self, *_event: int | None) -> None:
+        self.watch_windows()
 
-    def _set_window(self, window: QQuickWindow | None) -> None:
-        if window is self._window:
-            return
-        if self._window is not None and not sip.isdeleted(self._window):
-            self._window.visibleChanged.disconnect(self._visible_changed)
+    def watch_windows(self) -> None:
+        self._windows = {window: memory for window, memory in self._windows.items() if not sip.isdeleted(window)}
+        for window in QGuiApplication.allWindows():
+            if isinstance(window, QQuickWindow) and not isinstance(window, BarWindow) and window not in self._windows:
+                self._windows[window] = WindowMemory(window)
+
+    def stop(self) -> None:
+        if self._hook:
+            UnhookWinEvent(self._hook)
+            self._hook = 0
+        self._windows.clear()
+
+
+class WindowMemory(QObject):
+    """Frees one window's graphics memory each time it hides."""
+
+    def __init__(self, window: QQuickWindow) -> None:
+        super().__init__()
         self._window = window
         self._released = False
-        if window is not None:
-            window.visibleChanged.connect(self._visible_changed)
-        self.windowChanged.emit()
-
-    window = pyqtProperty(QQuickWindow, _get_window, _set_window, notify=windowChanged)
+        window.visibleChanged.connect(self._visible_changed)
 
     def _visible_changed(self, visible: bool) -> None:
-        window = self._window
-        if window is None:
-            return
         if not visible:
-            # Once the frame or handler that hid the window has returned
+            # Not right away, YASB can hang if the window is still busy hiding
             QTimer.singleShot(0, self._release)
         elif self._released:
             self._released = False
-            _redraw_shapes(window.contentItem())
+            _redraw_shapes(self._window.contentItem())
 
     def _release(self) -> None:
         window = self._window
-        if window is None or sip.isdeleted(window) or window.isVisible():
+        if sip.isdeleted(window) or window.isVisible():
             return
-        # Qt gives them back only from a window that doesn't keep them, so only for this call
+        # Qt won't free anything while these are on
         window.setPersistentGraphics(False)
         window.setPersistentSceneGraph(False)
         window.releaseResources()
@@ -59,16 +81,15 @@ class GraphicsMemory(QObject):
 
 
 def _redraw_shapes(item: QQuickItem | None) -> None:
-    """A workaround for a Qt bug, seen in Qt 6.12: CurveRenderer doesn't draw a Shape again after its scene graph is
-    given back, until its path changes, so it would reopen empty. Switching it to another renderer and back makes it
-    build its geometry again. Remove this once Qt fixes the bug."""
+    """Works around a bug in Qt 6.12, where shapes drawn with CurveRenderer are empty when a popup opens again.
+    Switching the renderer and back brings them back."""
     if item is None:
         return
     for child in item.childItems():
         engine = qmlEngine(child)
         meta = child.metaObject()
         if child.inherits("QQuickShape") and engine is not None and meta is not None:
-            # PyQt can't read or write the RendererType enum through QObject.property(), so through QML instead
+            # PyQt can't read or set this enum, but QML can
             renderers = meta.enumerator(meta.indexOfEnumerator("RendererType"))
             curve, _ = renderers.keyToValue("CurveRenderer")
             geometry, _ = renderers.keyToValue("GeometryRenderer")

@@ -2,9 +2,8 @@
 
 `import Yasb.Common` · inherits [Window](https://doc.qt.io/qt-6/qml-qtquick-window.html)
 
-A `Window` for popups that releases its graphics memory each time it hides. Use it wherever you would use a `Window`
-for a popup: a plain `Window` keeps its graphics memory after it hides. Everything else is up to you: show and hide it
-with `show()`, `hide()` or `visible`, and animate it however you like.
+A frameless, transparent `Window` for popups, with a function that places it next to the bar. Everything else is up to
+you: show and hide it with `show()`, `hide()` or `visible`, and animate it however you like.
 
 [BackdropPopup](./(Type)-BackdropPopup) gives a popup a blurred background and places and closes it for you. Use
 PopupWindow for more complex popups that draw their own shape and motion, like a panel that morphs or grows out of the
