@@ -22,7 +22,7 @@ from ctypes import (
     sizeof,
     wstring_at,
 )
-from ctypes.wintypes import BOOL, DWORD, HANDLE, HBITMAP, HWND, LPCWSTR, LPVOID, UINT, ULONG
+from ctypes.wintypes import BOOL, DWORD, HANDLE, HBITMAP, HWND, LPCWSTR, LPVOID, RECT, UINT, ULONG
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 import comtypes
@@ -148,6 +148,9 @@ class IDesktopWallpaper(comtypes.IUnknown):
             (["out"], POINTER(c_wchar_p), "monitorID"),
         ),
         COMMETHOD([], HRESULT, "GetMonitorDevicePathCount", (["out"], POINTER(c_uint), "count")),
+        COMMETHOD(
+            [], HRESULT, "GetMonitorRECT", (["in"], c_wchar_p, "monitorID"), (["out"], POINTER(RECT), "displayRect")
+        ),
     ]
 
     if TYPE_CHECKING:
@@ -156,6 +159,7 @@ class IDesktopWallpaper(comtypes.IUnknown):
         def GetWallpaper(self, monitorID: str | None) -> str: ...
         def GetMonitorDevicePathAt(self, monitorIndex: int) -> str: ...
         def GetMonitorDevicePathCount(self) -> int: ...
+        def GetMonitorRECT(self, monitorID: str) -> RECT: ...
 
 
 CLSID_DesktopWallpaper = GUID("{C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD}")

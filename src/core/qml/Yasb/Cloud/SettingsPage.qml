@@ -4,189 +4,178 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
+import Yasb.AppWindow
 
 Item {
     id: page
 
     required property Cloud cloud
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 24
-        spacing: 12
+    Flickable {
+        id: flick
 
-        RowLayout {
+        anchors.fill: parent
+        contentHeight: column.implicitHeight + 40
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar {}
+
+        ColumnLayout {
+            id: column
+
+            x: 24
+            y: 16
+            width: flick.width - 48
+            spacing: 4
+
             Label {
-                Layout.fillWidth: true
+                Layout.bottomMargin: 8
                 text: qsTr("Settings")
                 font.pixelSize: 20
                 font.weight: Font.DemiBold
             }
 
-            Button {
-                implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                leftPadding: 12
-                rightPadding: 12
-                Accessible.name: qsTr("Back")
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Back")
-                display: AbstractButton.IconOnly
-                icon.source: Qt.resolvedUrl("icons/arrow-left.svg")
-                icon.width: 16
-                icon.height: 16
-                onClicked: page.cloud.closeSettings()
+            InfoBar {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 8
+                visible: page.cloud.accountProblem !== ""
+                severity: page.cloud.accountState === "critical" ? "critical" : "warning"
+                title: page.cloud.accountProblem
             }
-        }
 
-        ScrollView {
-            id: scroll
+            SettingCard {
+                Layout.fillWidth: true
+                glyph: "\uE895"
+                heading: qsTr("Automatic backup")
+                description: page.cloud.canWrite ? qsTr("Back up your configuration shortly after you change it")
+                    : qsTr("Needs an active subscription. Your exclude rules are kept either way.")
 
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            contentWidth: availableWidth
+                Label {
+                    enabled: page.cloud.canWrite
+                    text: autoBackup.checked ? qsTr("On") : qsTr("Off")
+                }
 
-            ColumnLayout {
-                width: scroll.availableWidth
-                spacing: 4
+                Switch {
+                    id: autoBackup
 
-                Frame {
-                    Layout.fillWidth: true
+                    Accessible.name: qsTr("Automatic backup")
+                    checked: page.cloud.autoBackup
+                    enabled: page.cloud.canWrite
+                    onToggled: {
+                        page.cloud.setAutoBackup(checked)
+                        checked = Qt.binding(() => page.cloud.autoBackup)
+                    }
+                }
+            }
 
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: 10
+            SettingCard {
+                Layout.fillWidth: true
+                glyph: "\uE8B7"
+                heading: qsTr("Excluded files")
+                description: qsTr("Files and folders left out of every backup")
+                details: [
+                    Caption {
+                        Layout.fillWidth: true
+                        text: qsTr("Logs, caches and temporary files are already excluded. %1 is always kept.")
+                            .arg(page.cloud.alwaysKept)
+                    },
+                    LinkButton {
+                        Layout.leftMargin: -leftPadding
+                        text: qsTr("Learn more")
+                        onClicked: page.cloud.openDocs()
+                    },
+                    InfoBar {
+                        Layout.fillWidth: true
+                        visible: page.cloud.infoSeverity !== ""
+                        title: page.cloud.infoTitle
+                        message: page.cloud.infoMessage
+                        severity: page.cloud.infoSeverity
+                    },
+                    Caption {
+                        visible: page.cloud.excludeRules.length === 0
+                        text: qsTr("No patterns yet")
+                    },
+                    Repeater {
+                        model: page.cloud.excludeRules
 
-                        RowLayout {
-                            spacing: 8
+                        Rectangle {
+                            id: rule
 
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
+                            required property string modelData
+
+                            Layout.fillWidth: true
+                            implicitHeight: ruleRow.implicitHeight + 12
+                            radius: 4
+                            color: Colors.subtleFill
+
+                            RowLayout {
+                                id: ruleRow
+
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 6
 
                                 Label {
-                                    text: qsTr("Excluded files")
-                                }
-
-                                Caption {
                                     Layout.fillWidth: true
-                                    text: qsTr("Files and folders left out of every backup")
+                                    text: rule.modelData
+                                    elide: Text.ElideRight
                                 }
-                            }
 
-                            Button {
-                                text: qsTr("Preview")
-                                onClicked: page.cloud.previewExcluded()
-                            }
-
-                            Button {
-                                text: qsTr("Add rule")
-                                highlighted: true
-                                onClicked: {
-                                    ruleField.text = ""
-                                    ruleDialog.open()
-                                    ruleField.forceActiveFocus()
-                                }
-                            }
-                        }
-
-                        Caption {
-                            Layout.fillWidth: true
-                            text: qsTr("Logs, caches and temporary files are already excluded. %1 is always kept.")
-                                .arg(page.cloud.alwaysKept)
-                        }
-
-                        LinkButton {
-                            Layout.leftMargin: -leftPadding
-                            text: qsTr("Learn more")
-                            onClicked: page.cloud.openDocs()
-                        }
-
-                        InfoBar {
-                            Layout.fillWidth: true
-                            visible: page.cloud.infoSeverity !== ""
-                            title: page.cloud.infoTitle
-                            message: page.cloud.infoMessage
-                            severity: page.cloud.infoSeverity
-                        }
-
-                        Caption {
-                            visible: page.cloud.excludeRules.length === 0
-                            text: qsTr("No patterns yet")
-                        }
-
-                        Repeater {
-                            model: page.cloud.excludeRules
-
-                            Frame {
-                                id: rule
-
-                                required property string modelData
-
-                                Layout.fillWidth: true
-                                topPadding: 6
-                                bottomPadding: 6
-
-                                RowLayout {
-                                    anchors.fill: parent
-
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: rule.modelData
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Button {
-                                        text: qsTr("Remove")
-                                        onClicked: page.cloud.removeRule(rule.modelData)
-                                    }
+                                Button {
+                                    text: qsTr("Remove")
+                                    onClicked: page.cloud.removeRule(rule.modelData)
                                 }
                             }
                         }
                     }
+                ]
+
+                Button {
+                    text: qsTr("Preview")
+                    onClicked: page.cloud.previewExcluded()
                 }
 
-                SettingCard {
-                    Layout.fillWidth: true
-                    heading: qsTr("Automatic backup")
-                    // A switch that will not move says nothing about why, so this names the reason and its limit
-                    description: page.cloud.canWrite ? qsTr("Back up your configuration shortly after you change it")
-                        : qsTr("Needs an active subscription. Your exclude rules are kept either way.")
-
-                    Switch {
-                        text: checked ? qsTr("On") : qsTr("Off")
-                        checked: page.cloud.autoBackup
-                        enabled: page.cloud.canWrite
-                        onToggled: {
-                            page.cloud.setAutoBackup(checked)
-                            checked = Qt.binding(() => page.cloud.autoBackup)
-                        }
+                Button {
+                    text: qsTr("Add rule")
+                    onClicked: {
+                        ruleField.text = ""
+                        ruleDialog.open()
+                        ruleField.forceActiveFocus()
                     }
                 }
+            }
 
-                SettingCard {
-                    Layout.fillWidth: true
-                    heading: qsTr("Detailed logging")
-                    description: qsTr("Record everything the app does, not only problems. Turn on before reporting a bug.")
+            SettingCard {
+                Layout.fillWidth: true
+                glyph: "\uEBE8"
+                heading: qsTr("Detailed logging")
+                description: qsTr("Record everything the app does, not only problems. Turn on before reporting a bug.")
 
-                    Switch {
-                        text: checked ? qsTr("On") : qsTr("Off")
-                        checked: page.cloud.debugLogging
-                        onToggled: {
-                            page.cloud.setDebugLogging(checked)
-                            checked = Qt.binding(() => page.cloud.debugLogging)
-                        }
-                    }
+                Label {
+                    text: debugLogging.checked ? qsTr("On") : qsTr("Off")
                 }
 
-                SettingCard {
-                    Layout.fillWidth: true
-                    heading: qsTr("Log file")
-                    description: page.cloud.logFile
+                Switch {
+                    id: debugLogging
 
-                    Button {
-                        text: qsTr("Open")
-                        onClicked: page.cloud.openLogFolder()
+                    Accessible.name: qsTr("Detailed logging")
+                    checked: page.cloud.debugLogging
+                    onToggled: {
+                        page.cloud.setDebugLogging(checked)
+                        checked = Qt.binding(() => page.cloud.debugLogging)
                     }
+                }
+            }
+
+            SettingCard {
+                Layout.fillWidth: true
+                glyph: "\uE8A5"
+                heading: qsTr("Log file")
+                description: page.cloud.logFile
+
+                Button {
+                    text: qsTr("Open")
+                    onClicked: page.cloud.openLogFolder()
                 }
             }
         }

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb.AppWindow
 
 // What the Addons window is for, and how to install, turn on and turn off an addon
 Item {
@@ -10,9 +11,9 @@ Item {
 
     required property AddonsState host
     // The colors of the example, as an editor shows YAML: the keys, the values, and the marks between them
-    readonly property color keyColor: host.dark ? "#9cdcfe" : "#0451a5"
-    readonly property color valueColor: host.dark ? "#ce9178" : "#a31515"
-    readonly property color markColor: host.dark ? "#d4d4d4" : "#383838"
+    readonly property color keyColor: Colors.dark ? "#9cdcfe" : "#0451a5"
+    readonly property color valueColor: Colors.dark ? "#ce9178" : "#a31515"
+    readonly property color markColor: Colors.dark ? "#d4d4d4" : "#383838"
 
     // One numbered step: a heading and its text, with whatever else is put inside under them
     component Step: RowLayout {
@@ -33,7 +34,7 @@ Item {
             text: step.number
             font.pixelSize: 38
             font.weight: Font.Thin
-            color: page.host.tertiaryText
+            color: Colors.tertiaryText
         }
 
         ColumnLayout {
@@ -75,8 +76,8 @@ Item {
         Layout.fillWidth: true
         implicitHeight: barContent.implicitHeight + 24
         radius: 4
-        color: page.host.cardFill
-        border.color: page.host.cardStroke
+        color: Colors.cardFill
+        border.color: Colors.cardStroke
 
         RowLayout {
             id: barContent
@@ -90,7 +91,7 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 text: "\uE946"
                 font.pixelSize: 16
-                color: page.host.secondaryText
+                color: Colors.secondaryText
             }
 
             Label {
@@ -107,7 +108,7 @@ Item {
         id: flick
 
         anchors.fill: parent
-        contentHeight: column.implicitHeight + 56
+        contentHeight: column.implicitHeight + 72
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {}
@@ -116,7 +117,7 @@ Item {
             id: column
 
             x: 24
-            y: 16
+            y: 32
             width: Math.min(flick.width - 48, 640)
             spacing: 28
 
@@ -132,9 +133,9 @@ Item {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Get widgets, themes, layouts and full configs that other people made, then tell YASB "
-                        + "to use them.")
-                    color: page.host.secondaryText
+                    text: qsTr("After installing an addon, you turn it on in %1.")
+                        .arg(page.host.addons.configFile)
+                    color: Colors.secondaryText
                     lineHeight: 1.15
                     wrapMode: Text.Wrap
                 }
@@ -143,27 +144,25 @@ Item {
             Step {
                 number: "1"
                 title: qsTr("Install it")
-                body: qsTr("Open an addon and press Install. It goes into your config folder, but your bar stays the "
-                    + "same for now.")
+                body: qsTr("Open an addon and click Install.")
 
                 InfoBar {
-                    text: qsTr("A config replaces your whole config, so YASB saves a backup of yours first.")
+                    text: qsTr("Installing a config replaces your current one. A backup is saved first.")
                 }
             }
 
             Step {
                 number: "2"
                 title: qsTr("Turn it on")
-                body: qsTr("Add the addon's id to %1. A widget goes in a bar's list of widgets, a theme or a layout "
-                    + "goes on the bar itself. The addon's page shows the exact line.")
+                body: qsTr("Copy the id from the addon's page and add it to %1:")
                     .arg(page.host.addons.configFile)
 
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: code.implicitHeight + 28
                     radius: 4
-                    color: page.host.dark ? "#1c1c1c" : "#fafafa"
-                    border.color: page.host.cardStroke
+                    color: Colors.dark ? "#1c1c1c" : "#fafafa"
+                    border.color: Colors.cardStroke
 
                     Column {
                         id: code
@@ -214,7 +213,7 @@ Item {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Save the file and the bar updates on its own.")
+                    text: qsTr("Save the file and your bar updates.")
                     lineHeight: 1.15
                     wrapMode: Text.Wrap
                 }
@@ -223,14 +222,12 @@ Item {
             Step {
                 number: "3"
                 title: qsTr("Turn it off")
-                body: qsTr("Delete its line from %1 and save. The addon stays installed, so you can put the line back "
-                    + "any time.").arg(page.host.addons.configFile)
+                body: qsTr("Remove it from %1 and save.").arg(page.host.addons.configFile)
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("To get rid of it for good, go to Installed, click More on it, choose Open folder and "
-                        + "delete the folder.")
-                    color: page.host.secondaryText
+                    text: qsTr("To uninstall it, go to Installed, click More, then Open folder, and delete that folder.")
+                    color: Colors.secondaryText
                     lineHeight: 1.15
                     wrapMode: Text.Wrap
                 }

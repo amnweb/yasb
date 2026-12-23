@@ -6,6 +6,8 @@ from core.utils.qml import qml_property
 
 # What each mode turns to on a cycle
 NEXT_MODE = {"disabled": "priority", "priority": "alarms", "alarms": "disabled"}
+# Kept alive until destroyed, so the event is always unregistered
+_instances: set[DoNotDisturb] = set()
 
 
 class DoNotDisturb(QObject):
@@ -22,7 +24,11 @@ class DoNotDisturb(QObject):
         events = EventService()
         signal = self._status_event
         events.register_event("dnd_status_changed", signal)
-        self.destroyed.connect(lambda *_: events.unregister_event("dnd_status_changed", signal))
+        instances = _instances
+        instances.add(self)
+        self.destroyed.connect(
+            lambda *_: (instances.discard(self), events.unregister_event("dnd_status_changed", signal))
+        )
         DndService.initialize_wnf_listener()
         # Reading do not disturb asks another process, so it waits until the bar is up
         self._read_timer = QTimer(self)

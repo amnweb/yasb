@@ -159,6 +159,7 @@ class DisplayBrightness(QObject):
             self._hmonitor = hmonitor or None
             self.changed.emit()
 
+    @pyqtSlot(int, object)
     def _on_changed(self, hmonitor: int, _value: Any) -> None:
         self._update()
         if hmonitor == self._hmonitor:

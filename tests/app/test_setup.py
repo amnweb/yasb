@@ -11,6 +11,7 @@ import core.config as config_module
 from core.app.windows import setup as setup_window
 from core.app.windows.setup import Setup, register_setup_type
 from core.config import read_config
+from core.qml_ini import QML_INI_FILES
 from core.qml_types import register_qml_types
 from core.setup import (
     LAYOUT_TEMPLATES,
@@ -93,6 +94,12 @@ def test_the_written_config_loads_with_its_layout_and_theme(home: Path, style: S
     assert read_config() == YasbConfig(**config)
     assert (home / "layouts" / f"{style}.qml").read_bytes() == (LAYOUT_TEMPLATES / f"{style}.qml").read_bytes()
     assert (home / "themes" / f"{THEME_NAME}.qml").read_bytes() == THEME_TEMPLATE.read_bytes()
+
+
+def test_the_setup_writes_qmlls_ini_and_qmllint_ini(home: Path):
+    picked = choices()
+    write_setup(build_config(picked), picked)
+    assert {name for name in QML_INI_FILES if (home / name).is_file()} == set(QML_INI_FILES)
 
 
 def test_a_layout_and_theme_the_user_already_has_are_kept(home: Path):

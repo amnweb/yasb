@@ -71,6 +71,11 @@ def test_metadata_describes_the_api_without_constructing_objects():
     assert 'values: {"Idle": 0, "Ready": 3}' in content
 
 
+def test_a_build_leaves_out_the_python_source_files():
+    assert 'file: "' in render_qmltypes([Fixture], ())
+    assert "file:" not in render_qmltypes([Fixture], (), source_files=False)
+
+
 def test_opaque_python_objects_are_rejected():
     with pytest.raises(GenerationError, match="opaque Python object"):
         render_qmltypes([OpaqueFixture], ())

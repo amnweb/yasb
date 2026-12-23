@@ -35,7 +35,7 @@ class _FolderCollector(QThread):
 
 class AppChanges(QObject):
     """Emits changed after a shortcut is added or removed in a Start menu folder, or a Store package of this user
-    finishes installing, uninstalling or updating."""
+    finishes installing, uninstalling or updating. Framework packages are left out, they have no apps of their own."""
 
     changed = pyqtSignal()
     # Package events come on a Windows thread; this signal brings them to this object's thread
@@ -79,7 +79,7 @@ class AppChanges(QObject):
             self._collector.wait()
 
     def _on_package(self, _catalog: Any, args: Any) -> None:
-        if args.is_complete:
+        if args.is_complete and not _is_framework(args):
             self._package_changed.emit()
 
     def _on_folder_changed(self, _folder: str) -> None:
@@ -112,3 +112,11 @@ class AppChanges(QObject):
         if self._collect_again:
             self._collect_again = False
             self._collect()
+
+
+def _is_framework(args: Any) -> bool:
+    package = args.target_package if hasattr(args, "target_package") else args.package
+    try:
+        return bool(package.is_framework)
+    except AttributeError, OSError:
+        return False

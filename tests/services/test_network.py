@@ -1,6 +1,7 @@
 # pyright: reportPrivateUsage=false
 
 import ctypes
+import gc
 import threading
 from collections.abc import Callable, Iterator
 from types import SimpleNamespace
@@ -513,6 +514,17 @@ def test_without_a_wifi_adapter_nothing_is_an_error(client: FakeWlan, wifi: Wifi
     assert wifi.property("available") is False and wifi.property("error") == ""
 
 
+@pytest.mark.parametrize("result", [ScanStatus.SUCCESS, ScanStatus.UNAVAILABLE])
+def test_a_handler_that_scans_on_each_state_change_scans_once(result: ScanStatus, client: FakeWlan, wifi: WifiNetworks):
+    client.scan_result = result
+    wifi.stateChanged.connect(wifi.scan)
+    wifi.setProperty("watching", True)
+    wait(50)
+    client.notification(WlanNotificationAcm.SCAN_COMPLETE)
+    wait(50)
+    assert client.scans == 1
+
+
 def test_a_failed_scan_reports_its_error_code(client: FakeWlan, wifi: WifiNetworks):
     client.scan_result = ScanStatus.ACCESS_DENIED
     wifi.setProperty("watching", True)
@@ -557,12 +569,15 @@ def test_a_wrong_password_reports_its_error_code(wifi: WifiNetworks, monkeypatch
         return WiFiConnectionStatus.INVALID_CREDENTIAL
 
     monkeypatch.setattr(wifi_module.wlan, "connect", connect)
+    seen: list[tuple[bool, str]] = []
+    wifi.stateChanged.connect(lambda: seen.append((wifi.property("connecting"), wifi.property("error"))))
     wifi.connectTo("Neighbour", "hunter22", False)
     assert wifi.property("connecting") is True and wifi.property("connectingTo") == "Neighbour"
     wait(100)
     assert joined == [("Neighbour", "hunter22", False, False)]
     assert wifi.property("connecting") is False
     assert wifi.property("error") == "invalidCredential"
+    assert seen == [(True, ""), (False, "invalidCredential")]
 
 
 def test_a_connection_that_fails_stops_connecting(wifi: WifiNetworks, monkeypatch: pytest.MonkeyPatch):
@@ -594,6 +609,32 @@ def test_the_wlan_handle_is_only_used_off_the_ui_thread(client: FakeWlan, wifi: 
     assert client.scans == 1 and client.forgotten == ["Home"] and client.closes >= 1
     assert len(client.threads) == 1
     assert threading.main_thread() not in client.threads
+
+
+def test_watching_stops_when_the_garbage_collector_runs_before_qml_deletes_it(client: FakeWlan, radio: FakeRadio):
+    register_qml_types()
+    engine = QQmlEngine()
+    component = QQmlComponent(engine)
+    component.setData(b"import QtQuick\nimport Yasb\n\nItem {\n    WifiNetworks {}\n}\n", QUrl("wifi.qml"))
+    item = component.create()
+    assert item is not None, [error.toString() for error in component.errors()]
+    wifi = item.findChild(WifiNetworks)
+    assert wifi is not None
+    # With Wi-Fi off, watching again only watches the radio, and nothing on the worker refers to the widget any more
+    radio.state, client.scan_result = RadioState.OFF, ScanStatus.ADAPTER_OFF
+    for watching in (True, False, True):
+        wifi.setProperty("watching", watching)
+        wait(50)
+    assert len(radio.handlers) == 1 and client.closes == 1
+    # Only it holds its real WLAN client, so the fake's reference to it goes too
+    del wifi
+    client.notify = None
+    # QML lets go of it here and deletes it on the next pass of the event loop
+    sip.delete(item)
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    wait(50)
+    assert radio.handlers == [] and client.closes == 2
 
 
 @pytest.fixture

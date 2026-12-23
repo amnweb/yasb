@@ -17,6 +17,11 @@ from core.cloud import cli as cloud_cli
             {"addons_command": "install", "id": "clock", "full": True},
         ),
         (cli.YASBC, ["addons", "update"], {"addons_command": "update", "id": None, "all": False}),
+        (
+            cli.YASBC,
+            ["addons", "show", "amnweb.todo", "--versions"],
+            {"addons_command": "show", "id": "amnweb.todo", "versions": True},
+        ),
         (cli.YASBC, ["show-bar", "-s", "DP1"], {"command": "show-bar", "screen": "DP1"}),
         (cli.YASBC, ["set-channel", "preview"], {"command": "set-channel", "target_channel": "preview"}),
         (cli.YASBC, ["help", "addons", "install"], {"command": "help", "help_path": ["addons", "install"]}),
@@ -50,6 +55,13 @@ def test_dash_h_prints_help_before_a_missing_argument_is_an_error(capsys: pytest
         build(cli.YASBC).parse_args(["addons", "install", "-h"])
     assert exit_.value.code == 0
     assert "Usage: yasbc addons install [OPTIONS] <ID>" in capsys.readouterr().out
+
+
+def test_search_needs_text_to_look_for(capsys: pytest.CaptureFixture[str]):
+    with pytest.raises(SystemExit) as exit_:
+        build(cli.YASBC).parse_args(["addons", "search"])
+    assert exit_.value.code == 2
+    assert "required: <TEXT>" in capsys.readouterr().err
 
 
 def test_help_finds_a_command_by_its_path(capsys: pytest.CaptureFixture[str]):

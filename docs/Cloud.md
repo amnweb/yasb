@@ -76,6 +76,8 @@ This replaces your configuration folder with the one from the backup. Anything y
 
 Before it touches anything, YASB Cloud saves a copy of your current configuration on your PC. If the restore fails halfway, your old setup is put back automatically. The last five of these copies are kept.
 
+If a file or folder is in use, the restore stops before changing anything and tells you which one it is. Close whatever is using it and try again.
+
 YASB stops during the restore and starts again afterwards. If it does not come back, start it with `yasbc start`.
 
 ## Saving a copy without restoring
@@ -214,7 +216,7 @@ That includes your sign-in, your settings, the log files, and the safety copies 
 
 **Will a backup include my secrets?** If they are in your configuration folder, yes. Use an exclude rule to keep them out, and check it with **Preview** before you trust it.
 
-**What happens if my PC dies mid-restore?** Your previous configuration is saved first and put back automatically. If even that fails, the app tells you where the copy is.
+**What happens if my PC dies mid-restore?** Just restore the backup again. Your old configuration is safe too, there is a copy in `%LOCALAPPDATA%\YASB\cloud\safety`.
 
 **Can I use the same account on two PCs?** Yes. Sign in on both. Each backup records which PC it came from, so you can tell them apart.
 

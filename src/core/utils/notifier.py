@@ -27,17 +27,19 @@ class Notifier(QObject):
 
     @pyqtSlot()
     @pyqtSlot(str)
-    def playSound(self, source: str = "") -> None:
+    def playSound(self, source: str = "") -> bool:
         """Plays a WAV file, given as a path or file URL, or YASB's notification sound when none is given."""
         url = QUrl(source)
         path = (url.toLocalFile() if url.isLocalFile() else source) or DEFAULT_SOUND
         if not os.path.isfile(path):
             logging.warning("The sound %s does not exist", path)
-            return
+            return False
         try:
             winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
         except RuntimeError:
             logging.warning("Could not play the sound %s", path)
+            return False
+        return True
 
     @pyqtSlot()
     def stopSound(self) -> None:

@@ -91,6 +91,63 @@ def test_bars_stay_when_a_screen_moves_on_the_same_monitor(
     assert reloads == []
 
 
+@pytest.fixture
+def primary_bar_manager(manager: BarManager) -> BarManager:
+    manager.config = YasbConfig.model_validate(
+        {"bars": {"main": {"screens": ["primary"]}, "other": {"screens": ["*"]}}}
+    )
+    return manager
+
+
+def test_bars_reload_when_the_primary_screen_changes(
+    qapp: QGuiApplication, primary_bar_manager: BarManager, reloads: list[str]
+):
+    screen = qapp.primaryScreen()
+    assert screen is not None
+    # Windows assigned a different primary screen without adding or removing a display.
+    qapp.primaryScreenChanged.emit(screen)
+    assert len(reloads) == 1
+
+
+@pytest.mark.parametrize(
+    "signals", [("screenAdded", "primaryScreenChanged"), ("primaryScreenChanged", "screenRemoved")]
+)
+def test_primary_screen_topology_changes_request_only_one_reload(
+    qapp: QGuiApplication, primary_bar_manager: BarManager, reloads: list[str], signals: tuple[str, str]
+):
+    screen = qapp.primaryScreen()
+    assert screen is not None
+    for signal in signals:
+        getattr(qapp, signal).emit(screen)
+    assert len(reloads) == 1
+
+
+def test_primary_screen_changes_without_enabled_primary_bars_do_not_reload(
+    qapp: QGuiApplication, manager: BarManager, reloads: list[str]
+):
+    manager.config = YasbConfig.model_validate(
+        {"bars": {"disabled": {"enabled": False, "screens": ["primary"]}, "other": {"screens": ["*"]}}}
+    )
+    screen = qapp.primaryScreen()
+    assert screen is not None
+    qapp.primaryScreenChanged.emit(screen)
+    assert reloads == []
+
+    qapp.screenAdded.emit(screen)
+    assert len(reloads) == 1
+
+
+def test_shut_down_manager_ignores_screen_signals(
+    qapp: QGuiApplication, primary_bar_manager: BarManager, reloads: list[str]
+):
+    primary_bar_manager.shutdown()
+    screen = qapp.primaryScreen()
+    assert screen is not None
+    qapp.primaryScreenChanged.emit(screen)
+    qapp.screenRemoved.emit(screen)
+    assert reloads == []
+
+
 class FakeShell:
     """Gives an app bar no space while another bar holds its edge."""
 

@@ -11,6 +11,7 @@ from PyQt6.QtCore import QEventLoop, QSocketNotifier, Qt
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlEngine
 
+from core.app.addon_updates import AddonUpdateChecker
 from core.app.controller import exit_application
 from core.app.tray import SystemTrayManager
 from core.app.update.service import get_update_service, start_update_checker
@@ -50,6 +51,7 @@ class YASBApplication(QGuiApplication):
         self._tray: SystemTrayManager | None = None
         self._setup: Setup | None = None
         self._watcher: ConfigWatcher | None = None
+        self._addon_updates: AddonUpdateChecker | None = None
         self.aboutToQuit.connect(self._stop_watching)
 
     def run(self) -> int:
@@ -85,6 +87,7 @@ class YASBApplication(QGuiApplication):
             self._watcher = ConfigWatcher(self._bars)
             self._tray = SystemTrayManager(self._bars)
             self._tray.show()
+            self._addon_updates = AddonUpdateChecker(self)
             if config.update_check:
                 _start_update_checker()
         except Exception as e:

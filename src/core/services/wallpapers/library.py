@@ -25,7 +25,8 @@ class WallpaperLibrary(QObject):
     """The wallpapers in the folders QML gives, and setting one of them."""
 
     foldersChanged = pyqtSignal()
-    animationChanged = pyqtSignal()
+    transitionChanged = pyqtSignal()
+    transitionDurationChanged = pyqtSignal()
     imagesChanged = pyqtSignal()
     currentChanged = pyqtSignal()
     scanningChanged = pyqtSignal()
@@ -36,7 +37,8 @@ class WallpaperLibrary(QObject):
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
         self._folders: list[str] = []
-        self._animation = ""
+        self._transition = ""
+        self._transition_duration = 800
         self._images: list[dict[str, Any]] = []
         self._current: dict[str, int] = {}
         self._scans = 0
@@ -52,16 +54,29 @@ class WallpaperLibrary(QObject):
 
     folders = pyqtProperty("QStringList", _get_folders, _set_folders, notify=foldersChanged)
 
-    def _get_animation(self) -> str:
-        return self._animation
+    def _get_transition(self) -> str:
+        return self._transition
 
-    def _set_animation(self, value: str) -> None:
-        if value != self._animation:
-            self._animation = value
-            self.animationChanged.emit()
+    def _set_transition(self, value: str) -> None:
+        if value != self._transition:
+            self._transition = value
+            self.transitionChanged.emit()
 
-    # The transition played before a wallpaper is set on every screen: circle, slide_top, diamond, split or "" for none
-    animation = pyqtProperty(str, _get_animation, _set_animation, notify=animationChanged)
+    # The transition played before a wallpaper is set, a name in transitions.TRANSITIONS, or "" for none
+    transition = pyqtProperty(str, _get_transition, _set_transition, notify=transitionChanged)
+
+    def _get_transition_duration(self) -> int:
+        return self._transition_duration
+
+    def _set_transition_duration(self, value: int) -> None:
+        if value != self._transition_duration:
+            self._transition_duration = value
+            self.transitionDurationChanged.emit()
+
+    # How long that transition plays, in milliseconds; 0 sets the wallpaper without one
+    transitionDuration = pyqtProperty(
+        int, _get_transition_duration, _set_transition_duration, notify=transitionDurationChanged
+    )
 
     @qml_property("QVariantList", notify=imagesChanged)
     def images(self) -> list[dict[str, Any]]:
@@ -115,7 +130,9 @@ class WallpaperLibrary(QObject):
     # The set methods are false when the wallpaper is not set, as while a transition still plays
     @pyqtSlot(str, result="bool")
     def setWallpaper(self, path: str) -> bool:
-        if not WallpaperManager.set_wallpaper(path, animation=self._animation, announce=self.wallpaperSet):
+        if not WallpaperManager.set_wallpaper(
+            path, transition=self._transition, duration_ms=self._transition_duration, announce=self.wallpaperSet
+        ):
             return False
         index = next((index for index, image in enumerate(self._images) if image["path"] == path), -1)
         if index >= 0:
@@ -127,7 +144,7 @@ class WallpaperLibrary(QObject):
     def setWallpaperOn(self, path: str, screen: int) -> bool:
         monitors = WallpaperManager.monitor_ids()
         return 0 <= screen < len(monitors) and WallpaperManager.set_wallpaper(
-            path, monitors[screen], announce=self.wallpaperSet
+            path, monitors[screen], self._transition, self._transition_duration, self.wallpaperSet
         )
 
     @pyqtSlot()

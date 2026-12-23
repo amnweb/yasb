@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb.AppWindow
 
 // What is installed, with its updates
 Item {
@@ -18,9 +19,9 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
-        anchors.topMargin: 16
+        anchors.leftMargin: page.host.pageMargin
+        anchors.rightMargin: page.host.pageMargin
+        anchors.topMargin: 32
         anchors.bottomMargin: 24
         spacing: 12
 
@@ -40,10 +41,10 @@ Item {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
                 text: page.updates > 0
-                    ? qsTr("%1 installed · %2 with an update").arg(page.host.addons.installed.length).arg(page.updates)
+                    ? qsTr("%1 installed · %2 to update").arg(page.host.addons.installed.length).arg(page.updates)
                     : qsTr("%1 installed").arg(page.host.addons.installed.length)
                 font.pixelSize: 12
-                color: page.host.secondaryText
+                color: Colors.secondaryText
                 elide: Text.ElideRight
             }
 
@@ -59,7 +60,7 @@ Item {
                 highlighted: true
                 visible: page.host.addons.installed.some(row => row.update > 0 && row.type !== "config")
                 enabled: !page.host.addons.configBusy
-                onClicked: page.host.addons.updateAll()
+                onClicked: page.host.updateAllRequested()
             }
         }
 
@@ -71,8 +72,8 @@ Item {
             Label {
                 anchors.centerIn: parent
                 visible: page.host.addons.state !== "loading"
-                text: qsTr("Nothing installed yet. Pick an addon on Home, or install one from a GitHub link.")
-                color: page.host.secondaryText
+                text: qsTr("No addons installed yet.")
+                color: Colors.secondaryText
             }
         }
 
@@ -105,8 +106,8 @@ Item {
                 width: ListView.view.width
                 implicitHeight: Math.max(68, content.implicitHeight + 24)
                 radius: 4
-                color: page.host.cardFill
-                border.color: page.host.cardStroke
+                color: Colors.cardFill
+                border.color: Colors.cardStroke
 
                 RowLayout {
                     id: content
@@ -121,10 +122,10 @@ Item {
                         Layout.preferredWidth: 32
                         Layout.preferredHeight: 32
                         source: row.entry !== null ? row.entry.cover : ""
-                        fill: page.host.subtleFill
+                        fill: Colors.subtleFill
                         glyph: row.modelData.type === "theme" ? "\uE790" : row.modelData.type === "layout" ? "\uE75A"
                             : row.modelData.type === "config" ? "\uE7F4" : "\uECA5"
-                        glyphColor: page.host.secondaryText
+                        glyphColor: Colors.secondaryText
                     }
 
                     ColumnLayout {
@@ -142,7 +143,7 @@ Item {
                             Layout.fillWidth: true
                             text: row.details
                             font.pixelSize: 12
-                            color: page.host.secondaryText
+                            color: Colors.secondaryText
                             elide: Text.ElideRight
                         }
 
@@ -155,16 +156,16 @@ Item {
                                 Layout.alignment: Qt.AlignVCenter
                                 text: "\uE7BA"
                                 font.pixelSize: 12
-                                color: page.host.cautionText
+                                color: Colors.cautionText
                             }
 
                             Label {
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.fillWidth: true
                                 text: row.modelData.problem !== "" ? row.modelData.problem
-                                    : qsTr("Installed from a GitHub link, not reviewed by YASB's developers")
+                                    : qsTr("Installed from a GitHub link, not reviewed by us")
                                 font.pixelSize: 12
-                                color: page.host.cautionText
+                                color: Colors.cautionText
                                 elide: Text.ElideRight
                             }
                         }
@@ -177,22 +178,19 @@ Item {
                         text: row.modelData.note === "up to date" || row.modelData.note === "" ? qsTr("Up to date")
                             : row.modelData.note
                         font.pixelSize: 12
-                        color: page.host.secondaryText
+                        color: Colors.secondaryText
                         elide: Text.ElideRight
                     }
 
                     Button {
                         Layout.alignment: Qt.AlignVCenter
                         visible: row.modelData.update > 0 || row.busy
-                        text: row.busy ? qsTr("Working...") : qsTr("Update to v%1").arg(row.modelData.update)
+                        text: row.busy ? qsTr("Updating...") : qsTr("Update")
                         highlighted: true
                         enabled: !row.busy && page.host.canStart(row.modelData.type)
                         onClicked: {
                             const data = row.modelData
-                            if (data.type === "config")
-                                page.host.actRequested(row.entry ?? { id: data.id, title: data.title, type: "config" }, 0)
-                            else
-                                page.host.addons.update(data.id)
+                            page.host.actRequested(row.entry ?? { id: data.id, title: data.title, type: data.type })
                         }
                     }
 
@@ -211,7 +209,7 @@ Item {
                             text: "\uE712"
                         }
 
-                        AddonsMenu {
+                        FadeMenu {
                             id: menu
 
                             MenuItem {

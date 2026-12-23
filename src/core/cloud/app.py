@@ -11,11 +11,12 @@ from PyQt6 import sip
 from PyQt6.QtCore import QTimer, QUrl
 from PyQt6.QtGui import QGuiApplication, QIcon, QWindow
 from PyQt6.QtNetwork import QSslSocket
-from PyQt6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterUncreatableType
+from PyQt6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterType, qmlRegisterUncreatableType
 
 from core.cloud import logs
 from core.cloud.constants import APP_LOG_FILE, TASK_LOG_FILE
 from core.utils.win32.dwm import enable_mica
+from core.utils.win32.window_frame import extend_into_title_bar
 from core.utils.win32.window_place import show_in_place
 from env import set_defaults
 from settings import APP_ICON, QML_IMPORT_PATH
@@ -77,19 +78,23 @@ def main() -> int:
     # Imported here rather than at module scope so a scheduled check does not load the whole
     # UI to decide there is nothing to do.
     from core.cloud.ui.cloud import Cloud
+    from core.services.user.account import User
 
-    # YASB Cloud loads none of the bar's QML types, so it registers the one its window takes
+    # YASB Cloud loads none of the bar's QML types, so it registers the ones its window takes
     qmlRegisterUncreatableType(Cloud, "Yasb", 1, 0, "Cloud is created by YASB Cloud", "Cloud")
+    qmlRegisterType(User, "Yasb", 1, 0, "User")
     cloud = Cloud()
     engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
     component = QQmlComponent(
         engine, QUrl.fromLocalFile(os.path.join(QML_IMPORT_PATH, "Yasb", "Cloud", "CloudWindow.qml"))
     )
-    window = component.createWithInitialProperties({"cloud": cloud})
+    window = component.createWithInitialProperties({"cloud": cloud, "iconSource": QUrl.fromLocalFile(APP_ICON)})
     if not isinstance(window, QWindow):
         logging.error("Could not open YASB Cloud: %s", [error.toString() for error in component.errors()])
         return 1
     window.setProperty("mica", enable_mica(int(window.winId())))
+    extend_into_title_bar(window)
     show_in_place(window, "Cloud")
     QTimer.singleShot(0, cloud.start)
     result = app.exec()

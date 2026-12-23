@@ -1,8 +1,9 @@
+import gc
 from typing import Any
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QUrl, pyqtBoundSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, QUrl, pyqtBoundSignal
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine, QQmlError
 from PyQt6.QtQuick import QQuickItem
@@ -109,6 +110,21 @@ def test_the_widget_stops_listening_once_qml_deleted_it(events: Events):
     dnd = DoNotDisturb()
     assert len(events.signals["dnd_status_changed"]) == 1
     sip.delete(dnd)
+    assert events.signals["dnd_status_changed"] == []
+
+
+def test_the_widget_stops_listening_when_the_garbage_collector_runs_before_qml_deletes_it(events: Events):
+    register_qml_types()
+    engine = QQmlEngine()
+    component = QQmlComponent(engine)
+    component.setData(b"import QtQuick\nimport Yasb\n\nItem {\n    DoNotDisturb {}\n}\n", QUrl("dnd.qml"))
+    item = component.create()
+    assert item is not None, [error.toString() for error in component.errors()]
+    assert len(events.signals["dnd_status_changed"]) == 1
+    # QML lets go of it here and deletes it on the next pass of the event loop
+    sip.delete(item)
+    gc.collect()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
     assert events.signals["dnd_status_changed"] == []
 
 

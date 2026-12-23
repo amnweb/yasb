@@ -14,6 +14,10 @@ Item {
     property int glyphSize: 16
     property color fill
     property color glyphColor
+    // Kept at this many pixels while the size animates, or it is drawn anew for every frame
+    property size textureSize
+    readonly property real imageWidth: image.implicitWidth
+    readonly property real imageHeight: image.implicitHeight
 
     Rectangle {
         anchors.fill: parent
@@ -39,6 +43,8 @@ Item {
         visible: image.status === Image.Ready
         // Not tied to visible: images reload on a screen of another scale, and toggling the layer then crashes Qt
         layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: root.textureSize
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: mask
@@ -67,5 +73,7 @@ Item {
         bottomRightRadius: root.roundBottom ? root.radius : 0
         visible: false
         layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: root.textureSize
     }
 }

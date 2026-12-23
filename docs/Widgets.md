@@ -10,8 +10,9 @@ YASB comes with these widgets. Put a widget on a bar by its id, as
 | Battery | `Battery` | Your battery level. |
 | Bluetooth | `Bluetooth` | Bluetooth and your paired devices. |
 | Brightness | `Brightness` | Your screen brightness. |
-| Clock | `Clock` | The time and date. |
+| Clock | `Clock` | The time and date, with a calendar, alarms and timers. |
 | CPU | `Cpu` | Your processor usage. |
+| Disk | `Disk` | Your disk space, speed, temperature and health. |
 | Do not disturb | `Dnd` | Windows' do not disturb mode: off, priority only or alarms only. |
 | GitHub | `Github` | Your GitHub notifications. |
 | GlazeWM workspaces | `GlazewmWorkspaces` | Workspaces of the GlazeWM tiling window manager. |
@@ -19,6 +20,7 @@ YASB comes with these widgets. Put a widget on a bar by its id, as
 | Keyboard language | `Language` | Your keyboard layout. |
 | Komorebi workspaces | `KomorebiWorkspaces` | Workspaces of the Komorebi tiling window manager. |
 | Launchpad | `Launchpad` | All your apps in one grid, with your own groups. |
+| Logitech | `Logitech` | The battery of your Logitech devices. |
 | Media | `Media` | What's playing on your PC. |
 | Memory | `Memory` | Your memory usage. |
 | Microphone | `Microphone` | Your microphone. |
@@ -29,6 +31,7 @@ YASB comes with these widgets. Put a widget on a bar by its id, as
 | Power menu | `PowerMenu` | A power menu to lock, sign out, sleep, restart or shut down. |
 | Power plan | `PowerPlan` | The Windows power plan. |
 | Quick Launch | `QuickLaunch` | A search launcher for your apps, files and more. |
+| Recycle Bin | `Bin` | The items in your Recycle Bin and their size. Right-click empties it. |
 | Server monitor | `ServerMonitor` | Whether your servers and websites are online. |
 | System tray | `Systray` | The tray icons of apps running in the background. |
 | Taskbar | `Taskbar` | Your pinned and open apps, like the Windows taskbar. |

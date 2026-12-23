@@ -53,9 +53,12 @@ class CpuMonitor(QObject):
     updateInterval = pyqtProperty(int, _get_update_interval, _set_update_interval, notify=updateIntervalChanged)
 
     def _start(self) -> None:
-        self._worker = CpuWorker.get_instance(self._update_interval)
+        self._worker = worker = CpuWorker.get_instance(self._update_interval)
+        self.destroyed.connect(lambda: worker.release())
         self._worker.set_update_interval(self._update_interval)
         self._worker.data_ready.connect(self._on_data)
+        if (last := self._worker.last) is not None:
+            self._on_data(last)
         if not self._worker.isRunning():
             self._worker.start()
 

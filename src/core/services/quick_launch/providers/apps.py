@@ -29,7 +29,7 @@ class LaunchHistory:
     """Manages launch history and frecency scoring for apps."""
 
     def __init__(self):
-        self._recent_file = str(app_data_path("quick_launch_recent.json"))
+        self._recent_file = str(app_data_path("services/quick_launch/recent.json"))
         self._history: dict[str, dict[str, Any]] = self._load()
 
     @property

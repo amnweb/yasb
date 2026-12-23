@@ -4,23 +4,38 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
+import Yasb.AppWindow
 
-Window {
+TitleBarWindow {
     id: window
 
     required property Addons addons
-
-    // Set when Windows draws Mica behind the window
-    property bool mica: false
+    property string startSection: "all"
+    property string startAddon
 
     title: qsTr("YASB Addons")
-    color: mica ? "transparent" : palette.window
     minimumWidth: 860
     minimumHeight: 540
+    canGoBack: browsing.canGoBack
+    titleBarCovered: detail.viewing
+    searchPlaceholder: qsTr("Search YASB addons")
+    searchMaximumLength: 24
+    onBack: browsing.back()
+    onSearchTextChanged: browsing.shown = null
 
     // A share of the free area of the screen, no less than the content needs and no more than it can use
     function fit(free: real, share: real, least: real, most: real): real {
         return Math.min(free, Math.max(least, Math.min(most, Math.round(free * share))))
+    }
+
+    function openAddon(id: string) {
+        if (addons.state === "loading") {
+            startAddon = id
+            return
+        }
+        const addon = addons.addons.find(row => row.id === id)
+        if (addon)
+            browsing.shown = addon
     }
 
     Component.onCompleted: {
@@ -31,138 +46,14 @@ Window {
         y = screen.virtualY + (screen.height - height) / 2
     }
 
-    // An item of the rail: an icon, a label and a badge
-    component RailItem: AbstractButton {
-        id: item
-
+    component Section: RailItem {
         required property string name
-        required property string glyph
-        property int badge
 
-        readonly property bool chosen: browsing.section === name && !browsing.searching
-
-        Layout.fillWidth: true
-        implicitHeight: 56
-        hoverEnabled: true
+        chosen: browsing.section === name && !browsing.searching
+        selectionDown: window.selectionDown
         onClicked: {
-            search.text = ""
+            window.searchText = ""
             browsing.showSection(name)
-        }
-
-        background: Rectangle {
-            radius: 6
-            color: item.pressed ? browsing.subtlePressed : item.chosen || item.hovered ? browsing.subtleFill
-                : Qt.alpha(browsing.subtleFill, 0)
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: 83
-                }
-            }
-
-            // Grows from the side the selection comes from, and shrinks toward the side it goes to
-            Rectangle {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 3
-                height: 16
-                radius: 1.5
-                color: system.accent
-                transform: Scale {
-                    origin.y: item.chosen === window.selectionDown ? 0 : 16
-                    yScale: item.chosen ? 1 : 0
-
-                    Behavior on yScale {
-                        SequentialAnimation {
-                            PauseAnimation {
-                                duration: item.chosen ? 100 : 0
-                            }
-
-                            NumberAnimation {
-                                duration: 167
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: browsing.decelerate
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        contentItem: Item {
-            // The chosen section shows its icon larger and no name
-            Column {
-                anchors.centerIn: parent
-
-                Glyph {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: item.glyph
-                    font.pixelSize: 20
-                    // Full only for the chosen section and under the pointer, so the rest stay quiet
-                    color: item.chosen ? system.accent : item.hovered ? palette.windowText : browsing.secondaryText
-                    scale: item.pressed ? 0.86 : 1
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: 83
-                        }
-                    }
-
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: 120
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: browsing.decelerate
-                        }
-                    }
-
-                    // A dot on the icon's corner when there is something new, in place of a count
-                    Rectangle {
-                        anchors.right: parent.right
-                        anchors.rightMargin: -5
-                        anchors.top: parent.top
-                        anchors.topMargin: -2
-                        width: 8
-                        height: 8
-                        radius: 4
-                        visible: item.badge > 0
-                        color: system.accent
-                    }
-                }
-
-                Label {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    // Folds away for the chosen section, so its icon moves into the middle
-                    height: item.chosen ? 0 : implicitHeight
-                    topPadding: 4
-                    opacity: item.chosen ? 0 : 1
-                    text: item.text
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    color: item.pressed ? browsing.tertiaryText : item.hovered ? palette.windowText
-                        : browsing.tertiaryText
-
-                    Behavior on height {
-                        NumberAnimation {
-                            duration: 167
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: browsing.decelerate
-                        }
-                    }
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 83
-                        }
-                    }
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: 83
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -171,9 +62,10 @@ Window {
     }
 
     // The rail's sections in order, and whether the selection last moved down it
-    readonly property list<string> railOrder: ["all", "widget", "theme", "layout", "config", "help", "installed"]
+    readonly property list<string> railOrder: ["all", "widget", "theme", "config", "layout", "help", "installed",
+        "settings"]
     property bool selectionDown: true
-    property string lastSection: "all"
+    property string lastSection: startSection
 
     Connections {
         target: browsing
@@ -184,24 +76,55 @@ Window {
         }
     }
 
+    Connections {
+        target: window.addons
+        enabled: window.startAddon !== ""
+
+        function onListsChanged() {
+            browsing.shown = window.addons.addons.find(row => row.id === window.startAddon) ?? null
+            window.startAddon = ""
+        }
+    }
+
+    Shortcut {
+        sequence: "Alt+Left"
+        onActivated: browsing.back()
+    }
+
+    TapHandler {
+        acceptedButtons: Qt.BackButton
+        onTapped: browsing.back()
+    }
+
     AddonsState {
         id: browsing
 
         addons: window.addons
-        query: search.text
+        section: window.startSection
+        query: window.searchText
+        // A page's content is at most 1860 wide
+        pageMargin: Math.max(36, Math.floor((content.width - 1860) / 2))
         onLinkRequested: linkDialog.start()
-        onActRequested: (addon, version) => {
-            const run = () => browsing.action(addon) === "update" && version === 0 ? window.addons.update(addon.id)
-                : window.addons.install(addon.id, version)
+        onActRequested: addon => {
+            const run = () => browsing.action(addon) === "update" ? window.addons.update(addon.id)
+                : window.addons.install(addon.id)
             if (addon.type === "config")
                 configDialog.ask(addon.title, run)
+            else if (browsing.action(addon) === "update" && window.addons.changed(addon.id))
+                changedDialog.ask([{ title: addon.title, run: run }])
             else
                 run()
+        }
+        onUpdateAllRequested: {
+            const changed = window.addons.updateAll()
+            changedDialog.ask(window.addons.installed.filter(row => changed.includes(row.id))
+                .map(row => ({ title: row.title, run: () => window.addons.update(row.id) })))
         }
     }
 
     RowLayout {
         anchors.fill: parent
+        anchors.topMargin: window.titleBarHeight
         spacing: 0
 
         ColumnLayout {
@@ -211,51 +134,57 @@ Window {
             Layout.margins: 4
             spacing: 4
 
-            RailItem {
+            Section {
                 name: "all"
                 glyph: "\uE80F"
                 text: qsTr("Home")
             }
 
-            RailItem {
+            Section {
                 name: "widget"
                 glyph: "\uECA5"
                 text: qsTr("Widgets")
             }
 
-            RailItem {
+            Section {
                 name: "theme"
                 glyph: "\uE790"
                 text: qsTr("Themes")
             }
 
-            RailItem {
-                name: "layout"
-                glyph: "\uE75A"
-                text: qsTr("Layouts")
-            }
-
-            RailItem {
+            Section {
                 name: "config"
                 glyph: "\uE7F4"
                 text: qsTr("Configs")
+            }
+
+            Section {
+                name: "layout"
+                glyph: "\uE75A"
+                text: qsTr("Layouts")
             }
 
             Item {
                 Layout.fillHeight: true
             }
 
-            RailItem {
+            Section {
                 name: "help"
                 glyph: "\uE9CE"
                 text: qsTr("How to")
             }
 
-            RailItem {
+            Section {
                 name: "installed"
                 glyph: "\uEBD3"
                 text: qsTr("Installed")
                 badge: window.addons.installed.filter(row => row.update > 0).length
+            }
+
+            Section {
+                name: "settings"
+                glyph: "\uE713"
+                text: qsTr("Settings")
             }
         }
 
@@ -263,66 +192,111 @@ Window {
             Layout.fillWidth: true
             Layout.fillHeight: true
             topLeftRadius: 8
-            color: browsing.dark ? Qt.alpha("#3a3a3a", 0.3) : Qt.alpha("#ffffff", 0.5)
-            border.color: browsing.cardStroke
+            color: Colors.dark ? Qt.alpha("#3a3a3a", 0.3) : Qt.alpha("#ffffff", 0.5)
+            border.color: Colors.cardStroke
 
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.topMargin: 16
-                spacing: 4
+            CoverTone {
+                id: sampler
 
-                Item {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: search.implicitHeight
+                cover: browsing.shown ? browsing.shown.cover : ""
+            }
 
-                    // Back from an addon's page, at the start of the search box's line, its glyph in line with the page
-                    Button {
-                        id: backButton
+            // Cover colour behind the header
+            Rectangle {
+                id: glow
 
-                        readonly property bool open: browsing.shown !== null
+                readonly property real full: content.y + pages.y + detail.headerBottom + 20
+                // Cut from the top as the page scrolls
+                property real share: 1 - Math.min(detail.scrolled, full) / full
 
-                        anchors.left: parent.left
-                        anchors.leftMargin: 16
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: 32
-                        implicitHeight: 32
-                        flat: true
-                        enabled: open
-                        opacity: open ? 1 : 0
-                        visible: opacity > 0
-                        ToolTip.visible: hovered
-                        ToolTip.delay: 500
-                        ToolTip.text: qsTr("Back")
-                        onClicked: browsing.shown = null
+                x: 1
+                y: 1
+                width: parent.width - 2
+                height: full * share
+                topLeftRadius: 7
+                visible: pages.currentIndex === 2 && sampler.tone.a > 0
 
-                        contentItem: Glyph {
-                            text: "\uE72B"
-                        }
+                // Opening an addon scrolls back to the top
+                Behavior on share {
+                    enabled: drillIn.running
+                    NumberAnimation {
+                        duration: 250
+                    }
+                }
 
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: 120
-                            }
-                        }
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0
+                        color: Qt.alpha(sampler.tint, 0.5 * sampler.tone.a * glow.share)
                     }
 
-                    Field {
-                        id: search
+                    GradientStop {
+                        position: 1
+                        color: Qt.alpha(sampler.tint, 0)
+                    }
+                }
+            }
 
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: Math.min(440, parent.width - 48)
-                        rightPadding: 36
-                        placeholderText: qsTr("Search addons")
-                        maximumLength: 24
-                        onTextChanged: browsing.shown = null
+            ColumnLayout {
+                id: content
 
-                        Glyph {
-                            anchors.right: parent.right
-                            anchors.rightMargin: 12
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "\uE721"
-                            font.pixelSize: 12
-                            color: browsing.secondaryText
+                anchors.fill: parent
+                spacing: 4
+
+                // Install statistics notice
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: browsing.pageMargin
+                    Layout.rightMargin: browsing.pageMargin
+                    Layout.topMargin: 28
+                    Layout.bottomMargin: 4
+                    implicitHeight: noticeRow.implicitHeight + 16
+                    visible: window.addons.showNotice
+                    radius: 4
+                    color: Colors.cardFill
+                    border.color: Colors.cardStroke
+
+                    RowLayout {
+                        id: noticeRow
+
+                        anchors.fill: parent
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 12
+                        anchors.topMargin: 8
+                        anchors.bottomMargin: 8
+                        spacing: 12
+
+                        // Info icon
+                        Item {
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: 16
+                            implicitHeight: 16
+
+                            Glyph {
+                                anchors.centerIn: parent
+                                text: "\uF136"
+                                color: system.accent
+                            }
+
+                            Glyph {
+                                anchors.centerIn: parent
+                                text: "\uF13F"
+                                color: Colors.dark ? "#000000" : "#ffffff"
+                            }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("<b>Install statistics</b>&nbsp;&nbsp;YASB Addons sends anonymous statistics when "
+                                + "you install or update an addon, so we can see which addons people use. You can turn "
+                                + "this off at any time in Settings.")
+                            textFormat: Text.StyledText
+                            wrapMode: Text.Wrap
+                        }
+
+                        Button {
+                            text: qsTr("OK")
+                            onClicked: window.addons.closeNotice()
                         }
                     }
                 }
@@ -331,15 +305,20 @@ Window {
                     id: pages
 
                     // Each change slides the page in, or zooms it in when an addon opens
-                    readonly property string view: browsing.shown ? "addon" : browsing.searching ? "search"
+                    readonly property string view: browsing.shown ? browsing.shown.id : browsing.searching ? "search"
                         : browsing.section
                     // The view is set once while the window is built, which must not slide in
                     property bool built: false
+                    readonly property int chosen: browsing.shown ? 2 : browsing.searching ? 0
+                        : browsing.section === "installed" ? 1 : browsing.section === "help" ? 3
+                        : browsing.section === "settings" ? 4 : 0
+                    // From a failed read until one works, so Try again doesn't show the page under it
+                    property bool offline: window.addons.state === "failed"
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    currentIndex: browsing.shown ? 2 : browsing.searching ? 0 : browsing.section === "installed" ? 1
-                        : browsing.section === "help" ? 3 : 0
+                    // Discover and an addon's page need yasb-addons
+                    currentIndex: offline && (chosen === 0 || chosen === 2) ? 5 : chosen
                     transform: [
                         Translate {
                             id: shift
@@ -352,15 +331,32 @@ Window {
                         }
                     ]
                     Component.onCompleted: built = true
-                    onViewChanged: {
-                        if (!built)
-                            return
+                    onViewChanged: if (built)
+                        enter()
+
+                    function enter() {
                         entrance.complete()
                         drillIn.complete()
                         if (browsing.shown)
                             drillIn.restart()
                         else
                             entrance.restart()
+                    }
+
+                    // The first page comes in once there is something on it
+                    Connections {
+                        target: window.addons
+
+                        function onStateChanged() {
+                            if (pages.offline && window.addons.state === "ready" && browsing.shown) {
+                                window.addons.reopen(browsing.shown.id)
+                                return
+                            }
+                            if (window.addons.state !== "loading")
+                                pages.offline = window.addons.state === "failed"
+                            if (window.addons.state === "ready" && pages.currentIndex < 3)
+                                pages.enter()
+                        }
                     }
 
                     // Not an OpacityAnimator, which halves the frame rate
@@ -382,7 +378,7 @@ Window {
                             to: 0
                             duration: 250
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: browsing.decelerate
+                            easing.bezierCurve: Colors.decelerate
                         }
                     }
 
@@ -404,7 +400,7 @@ Window {
                             to: 1
                             duration: 250
                             easing.type: Easing.BezierSpline
-                            easing.bezierCurve: browsing.decelerate
+                            easing.bezierCurve: Colors.decelerate
                         }
                     }
 
@@ -418,6 +414,8 @@ Window {
                     }
 
                     DetailPage {
+                        id: detail
+
                         host: browsing
                         addon: browsing.shown
                     }
@@ -425,7 +423,20 @@ Window {
                     HelpPage {
                         host: browsing
                     }
+
+                    SettingsPage {
+                        host: browsing
+                    }
+
+                    OfflinePage {
+                        objectName: "offlinePage"
+                        host: browsing
+                    }
                 }
+            }
+
+            AddonPreview {
+                host: browsing
             }
         }
     }
@@ -463,8 +474,57 @@ Window {
 
         Label {
             width: configDialog.availableWidth
-            text: qsTr("%1 replaces your whole config. Yours is saved first as a ZIP file in yasb-backups. YASB stops "
-                + "while the folder is swapped and starts again afterwards.").arg(configDialog.addonTitle)
+            text: qsTr("This replaces your current config. A backup is saved first, and YASB restarts.")
+            wrapMode: Text.Wrap
+        }
+    }
+
+    Dialog {
+        id: changedDialog
+        objectName: "changedDialog"
+
+        property string addonTitle
+        property var run: null
+        property var waiting: []
+
+        function ask(addons: var) {
+            waiting = [...waiting, ...addons]
+            if (!visible)
+                next()
+        }
+
+        function next() {
+            if (waiting.length === 0)
+                return
+            addonTitle = waiting[0].title
+            run = waiting[0].run
+            waiting = waiting.slice(1)
+            open()
+        }
+
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(460, window.width - 48)
+        modal: true
+        title: qsTr("Update %1?").arg(addonTitle)
+        onAccepted: run()
+        onClosed: next()
+
+        footer: DialogButtonBox {
+            Button {
+                text: qsTr("Update")
+                highlighted: true
+                DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
+            }
+
+            Button {
+                text: qsTr("Cancel")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+            }
+        }
+
+        Label {
+            width: changedDialog.availableWidth
+            text: qsTr("You changed files in %1. Updating replaces your changes.").arg(changedDialog.addonTitle)
             wrapMode: Text.Wrap
         }
     }
@@ -555,7 +615,7 @@ Window {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Paste the link of a GitHub repository that holds an addon with a manifest.json.")
+                    text: qsTr("Paste the link to an addon's GitHub repository.")
                     wrapMode: Text.Wrap
                 }
 
@@ -584,14 +644,14 @@ Window {
                         Layout.topMargin: 2
                         text: "\uE783"
                         font.pixelSize: 12
-                        color: browsing.criticalText
+                        color: Colors.criticalText
                     }
 
                     Label {
                         Layout.fillWidth: true
                         text: linkDialog.error
                         font.pixelSize: 12
-                        color: browsing.criticalText
+                        color: Colors.criticalText
                         wrapMode: Text.Wrap
                     }
                 }
@@ -605,8 +665,8 @@ Window {
                     Layout.fillWidth: true
                     implicitHeight: addonInfo.implicitHeight + 24
                     radius: 8
-                    color: browsing.cardFill
-                    border.color: browsing.cardStroke
+                    color: Colors.cardFill
+                    border.color: Colors.cardStroke
 
                     RowLayout {
                         id: addonInfo
@@ -620,7 +680,7 @@ Window {
                             Layout.preferredWidth: 32
                             Layout.preferredHeight: 32
                             radius: 4
-                            color: browsing.subtleFill
+                            color: Colors.subtleFill
 
                             Glyph {
                                 anchors.centerIn: parent
@@ -647,7 +707,7 @@ Window {
                                     qsTr("Version %1").arg(linkDialog.manifest.version), linkDialog.manifest.id]
                                     .join("  ·  ") : ""
                                 font.pixelSize: 12
-                                color: browsing.secondaryText
+                                color: Colors.secondaryText
                                 elide: Text.ElideRight
                             }
 
@@ -695,8 +755,8 @@ Window {
                     Layout.fillWidth: true
                     visible: linkDialog.manifest.exists === true
                     text: linkDialog.installedVersion > 0
-                        ? qsTr("You have version %1. This replaces it.").arg(linkDialog.installedVersion)
-                        : qsTr("This replaces the copy you have.")
+                        ? qsTr("Version %1 is already installed and will be replaced.").arg(linkDialog.installedVersion)
+                        : qsTr("This addon is already installed and will be replaced.")
                     wrapMode: Text.Wrap
                 }
 
@@ -705,7 +765,7 @@ Window {
                     implicitHeight: warningText.implicitHeight + 24
                     radius: 4
                     color: browsing.cautionBackground
-                    border.color: browsing.cardStroke
+                    border.color: Colors.cardStroke
 
                     RowLayout {
                         anchors.fill: parent
@@ -716,15 +776,15 @@ Window {
                             Layout.alignment: Qt.AlignTop
                             Layout.topMargin: 2
                             text: "\uE7BA"
-                            color: browsing.cautionText
+                            color: Colors.cautionText
                         }
 
                         Label {
                             id: warningText
 
                             Layout.fillWidth: true
-                            text: qsTr("<b>Not reviewed by YASB.</b> It runs with your user rights and can change your "
-                                + "files. Install it only if you trust the author.")
+                            text: qsTr("<b>We haven't reviewed this addon.</b> It can read and change your files, so only "
+                                + "install it if you trust the author.")
                             textFormat: Text.StyledText
                             wrapMode: Text.Wrap
                         }

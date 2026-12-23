@@ -64,6 +64,13 @@ class MARGINS(ct.Structure):
     ]
 
 
+class DATA_BLOB(ct.Structure):
+    _fields_ = [
+        ("cbData", DWORD),
+        ("pbData", POINTER(ct.c_char)),
+    ]
+
+
 class SYSTEM_INFO(ct.Structure):
     """Windows SYSTEM_INFO structure for processor information."""
 
@@ -545,6 +552,14 @@ class MSG(ct.Structure):
     ]
 
 
+class NCCALCSIZE_PARAMS(ct.Structure):
+    _fields_ = [("rgrc", RECT * 3), ("lppos", c_void_p)]
+
+
+class TRACKMOUSEEVENT(ct.Structure):
+    _fields_ = [("cbSize", DWORD), ("dwFlags", DWORD), ("hwndTrack", HWND), ("dwHoverTime", DWORD)]
+
+
 # Define SHQUERYRBINFO struct for Recycle Bin info
 class SHQUERYRBINFO(ct.Structure):
     _fields_ = [("cbSize", wintypes.DWORD), ("i64Size", ct.c_longlong), ("i64NumItems", ct.c_longlong)]
@@ -775,6 +790,56 @@ class SP_DEVICE_INTERFACE_DETAIL_DATA_W(ct.Structure):
     _fields_ = [
         ("cbSize", DWORD),
         ("DevicePath", WCHAR * 1),  # Variable length
+    ]
+
+
+class HIDD_ATTRIBUTES(ct.Structure):
+    _fields_ = [
+        ("Size", ULONG),
+        ("VendorID", USHORT),
+        ("ProductID", USHORT),
+        ("VersionNumber", USHORT),
+    ]
+
+
+class HIDP_CAPS(ct.Structure):
+    _fields_ = [
+        ("Usage", USHORT),
+        ("UsagePage", USHORT),
+        ("InputReportByteLength", USHORT),
+        ("OutputReportByteLength", USHORT),
+        ("FeatureReportByteLength", USHORT),
+        ("Reserved", USHORT * 17),
+        ("NumberLinkCollectionNodes", USHORT),
+        ("NumberInputButtonCaps", USHORT),
+        ("NumberInputValueCaps", USHORT),
+        ("NumberInputDataIndices", USHORT),
+        ("NumberOutputButtonCaps", USHORT),
+        ("NumberOutputValueCaps", USHORT),
+        ("NumberOutputDataIndices", USHORT),
+        ("NumberFeatureButtonCaps", USHORT),
+        ("NumberFeatureValueCaps", USHORT),
+        ("NumberFeatureDataIndices", USHORT),
+    ]
+
+
+class CM_NOTIFY_FILTER_U(ct.Union):
+    """The union u of CM_NOTIFY_FILTER, with each one-member struct of the SDK's flattened into its member."""
+
+    _fields_ = [
+        ("ClassGuid", GUID),
+        ("hTarget", HANDLE),
+        ("InstanceId", WCHAR * 200),  # MAX_DEVICE_ID_LEN
+    ]
+
+
+class CM_NOTIFY_FILTER(ct.Structure):
+    _fields_ = [
+        ("cbSize", DWORD),
+        ("Flags", DWORD),
+        ("FilterType", INT),
+        ("Reserved", DWORD),
+        ("u", CM_NOTIFY_FILTER_U),
     ]
 
 
@@ -1058,6 +1123,32 @@ class SYSTEMTIME(ct.Structure):
     ]
 
 
+# The records of srumapi.dll, which no header declares
+class SRU_STATS_FIELD(ct.Structure):
+    _fields_ = [
+        ("Id", DWORD),
+        ("Type", DWORD),
+        ("Value", c_ulonglong),
+        ("Data", c_void_p),
+    ]
+
+
+class SRU_STATS_RECORD(ct.Structure):
+    _fields_ = [
+        ("TimeStamp", SYSTEMTIME),
+        ("Flags", DWORD),
+        ("AppId", wintypes.LPCWSTR),
+        ("UserIdLength", DWORD),
+        ("UserId", c_void_p),
+        ("FieldCount", DWORD),
+        ("Fields", POINTER(SRU_STATS_FIELD)),
+    ]
+
+
+class SRU_STATS_RECORD_SET(ct.Structure):
+    _fields_ = [("Count", DWORD), ("Records", POINTER(SRU_STATS_RECORD))]
+
+
 class BLUETOOTH_DEVICE_INFO(ct.Structure):
     _fields_ = [
         ("dwSize", DWORD),
@@ -1095,3 +1186,83 @@ class DEVPROPKEY(ct.Structure):
 
 class KSPROPERTY(ct.Structure):
     _fields_ = [("Set", GUID), ("Id", ULONG), ("Flags", ULONG)]
+
+
+class STORAGE_DEVICE_NUMBER(ct.Structure):
+    _fields_ = [("DeviceType", DWORD), ("DeviceNumber", DWORD), ("PartitionNumber", DWORD)]
+
+
+class STORAGE_PREDICT_FAILURE(ct.Structure):
+    _fields_ = [("PredictFailure", DWORD), ("VendorSpecific", BYTE * 512)]
+
+
+class STORAGE_PROPERTY_QUERY(ct.Structure):
+    _fields_ = [("PropertyId", ct.c_int), ("QueryType", ct.c_int), ("AdditionalParameters", BYTE * 1)]
+
+
+class STORAGE_DEVICE_DESCRIPTOR(ct.Structure):
+    _fields_ = [
+        ("Version", DWORD),
+        ("Size", DWORD),
+        ("DeviceType", BYTE),
+        ("DeviceTypeModifier", BYTE),
+        ("RemovableMedia", ct.c_ubyte),
+        ("CommandQueueing", ct.c_ubyte),
+        ("VendorIdOffset", DWORD),
+        ("ProductIdOffset", DWORD),
+        ("ProductRevisionOffset", DWORD),
+        ("SerialNumberOffset", DWORD),
+        ("BusType", ct.c_int),
+        ("RawPropertiesLength", DWORD),
+        ("RawDeviceProperties", BYTE * 1),
+    ]
+
+
+class DEVICE_SEEK_PENALTY_DESCRIPTOR(ct.Structure):
+    _fields_ = [("Version", DWORD), ("Size", DWORD), ("IncursSeekPenalty", ct.c_ubyte)]
+
+
+class STORAGE_TEMPERATURE_INFO(ct.Structure):
+    _fields_ = [
+        ("Index", WORD),
+        ("Temperature", ct.c_short),
+        ("OverThreshold", ct.c_short),
+        ("UnderThreshold", ct.c_short),
+        ("OverThresholdChangable", ct.c_ubyte),
+        ("UnderThresholdChangable", ct.c_ubyte),
+        ("EventGenerated", ct.c_ubyte),
+        ("Reserved0", BYTE),
+        ("Reserved1", DWORD),
+    ]
+
+
+class STORAGE_TEMPERATURE_DATA_DESCRIPTOR(ct.Structure):
+    _fields_ = [
+        ("Version", DWORD),
+        ("Size", DWORD),
+        ("CriticalTemperature", ct.c_short),
+        ("WarningTemperature", ct.c_short),
+        ("InfoCount", WORD),
+        ("Reserved0", BYTE * 2),
+        ("Reserved1", DWORD * 2),
+        ("TemperatureInfo", STORAGE_TEMPERATURE_INFO * 1),
+    ]
+
+
+class STORAGE_PROTOCOL_SPECIFIC_DATA(ct.Structure):
+    _fields_ = [
+        ("ProtocolType", ct.c_int),
+        ("DataType", DWORD),
+        ("ProtocolDataRequestValue", DWORD),
+        ("ProtocolDataRequestSubValue", DWORD),
+        ("ProtocolDataOffset", DWORD),
+        ("ProtocolDataLength", DWORD),
+        ("FixedProtocolReturnData", DWORD),
+        ("ProtocolDataRequestSubValue2", DWORD),
+        ("ProtocolDataRequestSubValue3", DWORD),
+        ("ProtocolDataRequestSubValue4", DWORD),
+    ]
+
+
+class STORAGE_PROTOCOL_DATA_DESCRIPTOR(ct.Structure):
+    _fields_ = [("Version", DWORD), ("Size", DWORD), ("ProtocolSpecificData", STORAGE_PROTOCOL_SPECIFIC_DATA)]

@@ -20,6 +20,8 @@ TOAST_ACTIVATOR_CLSID = "{24B95123-2CD6-414B-9C51-3ED187712BFC}"
 IS_FROZEN = getattr(sys, "frozen", False)
 SCRIPT_PATH = os.path.dirname(sys.executable) if IS_FROZEN else os.path.dirname(os.path.abspath(__file__))
 QML_IMPORT_PATH = os.path.join(SCRIPT_PATH, "core", "qml")
+# Generated qmltypes for the QML types we register in Python, see core/qml_typegen.py
+QML_TYPES_PATH = os.path.join(SCRIPT_PATH, "core", "qmltypes")
 
 # The app's logo, and the copy on a transparent background that Windows notifications show
 APP_ICON = os.path.join(SCRIPT_PATH, "assets", "images", "app_icon.png")
@@ -31,7 +33,7 @@ GITHUB_WIKI_URL = "https://github.com/amnweb/yasb/wiki"
 WEBSITE_URL = "https://yasb.dev"
 WEBSITE_DOCS_URL = f"https://docs.yasb.dev/{'latest' if RELEASE_CHANNEL == 'stable' else 'preview'}"
 YASB_ADDONS = "https://github.com/amnweb/yasb-addons"
-YASB_ADDONS_MIRROR = "https://api.yasb.dev/yasb-addons"
+YASB_ADDONS_MIRROR = "https://api.yasb.dev/addons"
 
 # Configuration Settings
 DEFAULT_CONFIG_DIRECTORY = os.getenv("YASB_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config", "yasb")

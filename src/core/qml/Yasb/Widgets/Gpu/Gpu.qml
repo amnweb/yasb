@@ -31,7 +31,7 @@ Item {
         property color graphColor: theme.colors.accent
         // Square grid lines behind the graph
         property bool graphGrid: true
-        property color temperatureColor: "#ff6b35"
+        property color temperatureColor: theme.colors.warning
         // The glyph in front of the text, drawn in iconFont and the text colour; "" for none
         property string icon: "\uf211"
         property int iconSize: theme.bar.iconFont.pixelSize
@@ -158,16 +158,7 @@ Item {
     }
 
     function placePopup() {
-        const start = mapToGlobal(0, 0)
-        let px = edge === "left" ? start.x + width + settings.popupGap
-            : edge === "right" ? start.x - popup.width - settings.popupGap : start.x + (width - popup.width) / 2
-        let py = edge === "top" ? start.y + height + settings.popupGap
-            : edge === "bottom" ? start.y - popup.height - settings.popupGap : start.y + (height - popup.height) / 2
-        const screen = gpu.Screen
-        px = Math.max(screen.virtualX + 8, Math.min(px, screen.virtualX + screen.width - popup.width - 8))
-        py = Math.max(screen.virtualY + 8, Math.min(py, screen.virtualY + screen.desktopAvailableHeight - popup.height - 8))
-        popup.x = Math.round(px)
-        popup.y = Math.round(py)
+        popup.place(gpu, edge, settings.popupGap, "center")
     }
 
     function togglePopup() {

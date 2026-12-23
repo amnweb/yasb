@@ -29,6 +29,7 @@ lazy from core.app.update.service import ROLLING_CHANNELS, ReleaseInfo, get_upda
 lazy from core.cli.addons import CLIAddonsHandler
 lazy from core.cli.pipe import CLI_SERVER_PIPE_NAME, LOG_SERVER_PIPE_NAME, read_message, write_message
 lazy from core.cloud.cli import run as run_cloud
+lazy from core.qml_ini import write_qml_ini
 lazy from core.utils.process import is_process_running
 lazy from core.utils.system import app_data_path, get_architecture
 lazy from core.utils.win32.autostart import (
@@ -125,9 +126,13 @@ YASBC = Command(
                 Command(
                     "search",
                     "Search YASB's widgets and the addons repository",
-                    arguments=(
-                        Argument("text", "Look for this in the name, id, description, author or type", optional=True),
-                    ),
+                    arguments=(Argument("text", "Look for this in the name, id, description, author or type"),),
+                ),
+                Command(
+                    "show",
+                    "Show everything about one of YASB's widgets or an addon",
+                    arguments=(Argument("id", "The addon, such as amnweb.clock, or YASB's widget, such as clock"),),
+                    options=(Option(("--versions",), "Show only the versions you can install"),),
                 ),
                 Command(
                     "install",
@@ -153,6 +158,7 @@ YASBC = Command(
             ),
         ),
         Command("config-dir", "Open config directory in file explorer"),
+        Command("write-qml-ini", "Write .qmlls.ini and .qmllint.ini to the config directory"),
     ),
 )
 
@@ -290,6 +296,8 @@ class CLIHandler:
             addons = CLIAddonsHandler()
             if args.addons_command == "search":
                 sys.exit(addons.search(args.text))
+            if args.addons_command == "show":
+                sys.exit(addons.show(args.id, versions=args.versions))
             if args.addons_command == "install":
                 sys.exit(addons.install(args.id, version=args.version, full=args.full, force=args.force))
             if args.addons_command == "update":
@@ -450,6 +458,15 @@ class CLIHandler:
                 subprocess.Popen(["explorer", DEFAULT_CONFIG_DIRECTORY])
             except Exception as e:
                 print(f"Failed to open config directory: {e}")
+            sys.exit(0)
+
+        elif args.command == "write-qml-ini":
+            try:
+                write_qml_ini(Path(DEFAULT_CONFIG_DIRECTORY))
+            except OSError as e:
+                print(f"Failed to write .qmlls.ini and .qmllint.ini: {e}")
+                sys.exit(1)
+            print(f"Wrote .qmlls.ini and .qmllint.ini to {DEFAULT_CONFIG_DIRECTORY}")
             sys.exit(0)
 
         elif args.config:

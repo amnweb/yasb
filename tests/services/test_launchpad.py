@@ -63,7 +63,9 @@ def opened(
     calls: list[tuple[Any, ...]] = []
 
     def app_data_path(filename: str) -> Path:
-        return tmp_path / filename
+        path = tmp_path / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
 
     def shell_open(file: str, verb: str = "open", parameters: str | None = None) -> None:
         calls.append((file, verb, parameters))

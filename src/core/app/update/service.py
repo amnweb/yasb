@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 import certifi
 
@@ -32,12 +32,16 @@ RELEASE_URLS = {
     "dev": "https://api.github.com/repos/amnweb/yasb/releases/tags/dev",
 }
 GITHUB_FALLBACK_URL = "https://api.yasb.dev/github-meta.json"
+# Installers are only taken from YASB's GitHub releases
+INSTALLER_URL = re.compile(
+    r"https://github\.com/amnweb/yasb/releases/download/(?!\.\.?/)[\w.+-]+/[\w.+-]+\.msi", re.ASCII
+)
 FALLBACK_KEYS = {"stable": "stable_release", "preview": "nightly_release", "dev": "dev_release"}
 # Releases republished under one tag for every build, told apart by commit hash
 ROLLING_CHANNELS = ("preview", "dev")
 USER_AGENT_HEADER = {"User-Agent": "YASB Updater"}
 CHECK_INTERVAL = 60 * 60  # 60 minutes
-LAST_CHECK_FILE = app_data_path("last_update_check")
+LAST_CHECK_FILE = app_data_path("update_check.json")
 ARCHITECTURE = get_architecture()
 # What a click on the update toast does, which the tray gives
 UPDATE_TOAST_ACTION = "update"
@@ -271,6 +275,9 @@ class UpdateService:
 
             if not msi_asset:
                 raise ValueError(f"No MSI installer found for {ARCHITECTURE} architecture")
+            download_url = str(msi_asset.get("browser_download_url", ""))
+            if not INSTALLER_URL.fullmatch(download_url):
+                raise ValueError(f"The installer isn't from YASB's GitHub releases: {download_url}")
 
             # Get version display based on channel
             if check_channel in ROLLING_CHANNELS:
@@ -295,7 +302,7 @@ class UpdateService:
             release_info = ReleaseInfo(
                 version=version,
                 changelog=release_data.get("body", ""),
-                download_url=cast(str, msi_asset.get("browser_download_url")),
+                download_url=download_url,
                 asset_name=msi_asset.get("name", ""),
                 asset_size=msi_asset.get("size"),
                 architecture=ARCHITECTURE or "",
@@ -324,7 +331,7 @@ class UpdateService:
         """
         try:
             if LAST_CHECK_FILE.exists():
-                last_check = float(LAST_CHECK_FILE.read_text().strip())
+                last_check = float(json.loads(LAST_CHECK_FILE.read_text())["checked"])
                 elapsed = time.time() - last_check
 
                 if elapsed < CHECK_INTERVAL:
@@ -337,7 +344,7 @@ class UpdateService:
     def update_last_check_time(self) -> None:
         """Record the current time as the last update check time."""
         try:
-            LAST_CHECK_FILE.write_text(str(time.time()))
+            LAST_CHECK_FILE.write_text(json.dumps({"checked": time.time()}))
         except Exception as e:
             logging.warning("Failed to update last check time: %s", e)
 

@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -11,64 +13,127 @@ Item {
 
     readonly property bool waiting: cloud.signInState === "waiting"
 
-    ColumnLayout {
-        anchors.centerIn: parent
-        width: Math.min(page.width - 80, 420)
+    component Panel: ColumnLayout {
+        property bool shown
+
+        anchors.top: title.bottom
+        anchors.topMargin: 8
+        width: parent.width
         spacing: 0
+        opacity: shown ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 200
+            }
+        }
+    }
+
+    Item {
+        anchors.centerIn: parent
+
+        anchors.verticalCenterOffset: page.waiting ? (signInPanel.height - waitingPanel.height) / 2 : 0
+        width: 440
+        height: signInPanel.y + signInPanel.height
+
+        Behavior on anchors.verticalCenterOffset {
+            NumberAnimation {
+                duration: 300
+                easing.type: Easing.OutCubic
+            }
+        }
 
         Image {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 72
-            Layout.preferredHeight: 72
+            id: logo
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 96
+            height: 96
             source: page.cloud.iconUrl
-            sourceSize: Qt.size(72, 72)
+            sourceSize: Qt.size(192, 192)
         }
 
-        Label {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 18
-            text: "YASB Cloud"
-            font.pixelSize: 28
-            font.weight: Font.DemiBold
-        }
+        Row {
+            id: title
 
-        Label {
-            Layout.fillWidth: true
-            Layout.topMargin: 4
-            text: page.waiting ? qsTr("Approve this device in the browser window that just opened.")
-                : qsTr("Your bar setup, on every PC.")
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            color: Qt.alpha(palette.windowText, 0.7)
-        }
-
-        Button {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 24
-            Layout.preferredWidth: 200
-            visible: !page.waiting
-            enabled: page.cloud.signInState === "idle"
-            highlighted: true
-            text: enabled ? qsTr("Sign in") : qsTr("Opening browser...")
-            onClicked: page.cloud.signIn()
-        }
-
-        ColumnLayout {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: 24
-            visible: page.waiting
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: logo.bottom
+            anchors.topMargin: 20
             spacing: 10
 
             Label {
+                text: "YASB"
+                font.pixelSize: 40
+                font.weight: Font.Bold
+            }
+
+            Label {
+                text: "Cloud"
+                font.pixelSize: 40
+                font.weight: Font.Light
+            }
+        }
+
+        Panel {
+            id: signInPanel
+
+            shown: !page.waiting
+
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Back up your bar, and get it back on any PC.")
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                color: Qt.alpha(palette.windowText, 0.7)
+            }
+
+            RowLayout {
                 Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 32
+                spacing: 8
+
+                Button {
+                    Layout.preferredWidth: 160
+                    enabled: page.cloud.signInState === "idle"
+                    highlighted: true
+                    text: enabled ? qsTr("Sign in") : qsTr("Opening browser...")
+                    onClicked: page.cloud.signIn()
+                }
+
+                Button {
+                    Layout.preferredWidth: 160
+                    text: qsTr("Create account")
+                    onClicked: page.cloud.manageAccount()
+                }
+            }
+        }
+
+        Panel {
+            id: waitingPanel
+
+            shown: page.waiting
+
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Check that your browser shows this code, then approve it there.")
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                color: Qt.alpha(palette.windowText, 0.7)
+            }
+
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 24
                 text: page.cloud.userCode
-                font.family: Qt.fontFamilies().includes("Cascadia Mono") ? "Cascadia Mono" : "Consolas"
-                font.pixelSize: 24
+                font.pixelSize: 32
+                font.weight: Font.Bold
                 font.letterSpacing: 2
             }
 
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 8
                 spacing: 8
 
                 BusyIndicator {
@@ -77,22 +142,27 @@ Item {
                     running: page.waiting
                 }
 
-                Label {
+                Caption {
                     text: qsTr("Waiting for approval...")
-                    color: Qt.alpha(palette.windowText, 0.7)
                 }
             }
 
-            LinkButton {
+            RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                text: qsTr("Open the browser again")
-                onClicked: page.cloud.reopenBrowser()
-            }
+                Layout.topMargin: 28
+                spacing: 8
 
-            Button {
-                Layout.alignment: Qt.AlignHCenter
-                text: qsTr("Cancel")
-                onClicked: page.cloud.cancelSignIn()
+                Button {
+                    Layout.preferredWidth: 160
+                    text: qsTr("Open browser again")
+                    onClicked: page.cloud.reopenBrowser()
+                }
+
+                Button {
+                    Layout.preferredWidth: 160
+                    text: qsTr("Cancel")
+                    onClicked: page.cloud.cancelSignIn()
+                }
             }
         }
     }

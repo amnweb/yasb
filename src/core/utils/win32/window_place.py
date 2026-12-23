@@ -1,13 +1,15 @@
 import ctypes
 from ctypes import byref
+from functools import partial
 from typing import override
 
-from PyQt6.QtCore import QEvent, QObject, QRect, QSettings
+from PyQt6.QtCore import QEvent, QObject, QRect, QSettings, QTimer
 from PyQt6.QtGui import QWindow
 
 from core.utils.win32.bindings.user32 import GetMonitorInfo, GetWindowPlacement, MonitorFromRect, SetWindowPlacement
-from core.utils.win32.constants import MONITOR_DEFAULTTONEAREST, SW_HIDE, SW_MAXIMIZE
+from core.utils.win32.constants import MONITOR_DEFAULTTONEAREST, SIZE_MAXIMIZED, SW_HIDE, SW_MAXIMIZE, WM_SIZE
 from core.utils.win32.structs import RECT, WINDOWPLACEMENT
+from core.utils.win32.window_messages import remove_window_message, window_message
 
 
 def show_in_place(window: QWindow, name: str) -> None:
@@ -25,6 +27,7 @@ def show_in_place(window: QWindow, name: str) -> None:
         placement.showCmd = SW_HIDE
         SetWindowPlacement(hwnd, byref(placement))
     window.installEventFilter(_SaveOnClose(window, hwnd, name))
+    _keep_normal_position(window, hwnd)
     if settings.value("window/maximized", False, bool):
         window.showMaximized()
     else:
@@ -41,6 +44,23 @@ def _fit(rect: RECT) -> None:
     width, height = min(rect.right - rect.left, right - left), min(rect.bottom - rect.top, bottom - top)
     rect.left, rect.top = max(left, min(rect.left, right - width)), max(top, min(rect.top, bottom - height))
     rect.right, rect.bottom = rect.left + width, rect.top + height
+
+
+def _keep_normal_position(window: QWindow, hwnd: int) -> None:
+    def on_size(target: int, kind: int, _size: int) -> None:
+        placement = WINDOWPLACEMENT(length=ctypes.sizeof(WINDOWPLACEMENT))
+        if target == hwnd and kind == SIZE_MAXIMIZED and GetWindowPlacement(hwnd, byref(placement)):
+            QTimer.singleShot(0, partial(_restore_normal_position, hwnd, placement.rcNormalPosition))
+
+    window_message(WM_SIZE, on_size)
+    window.destroyed.connect(partial(remove_window_message, WM_SIZE, on_size))
+
+
+def _restore_normal_position(hwnd: int, normal: RECT) -> None:
+    placement = WINDOWPLACEMENT(length=ctypes.sizeof(WINDOWPLACEMENT))
+    if GetWindowPlacement(hwnd, byref(placement)) and bytes(placement.rcNormalPosition) != bytes(normal):
+        placement.rcNormalPosition = normal
+        SetWindowPlacement(hwnd, byref(placement))
 
 
 class _SaveOnClose(QObject):

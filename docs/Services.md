@@ -115,18 +115,21 @@ while it's needed.
 | --- | --- |
 | [Active window](./(Service)-ActiveWindow) | The window you're working in. |
 | [Audio visualizer](./(Service)-AudioVisualizer) | The level of each frequency band in the sound playing. |
-| [Battery](./(Service)-Battery) | The battery's charge, time left and health. |
+| [Battery](./(Service)-Battery) | The battery's charge, time left and health, and its last week. |
 | [Bluetooth](./(Service)-Bluetooth) | The radio, and connecting your devices. |
 | [Brightness](./(Service)-Brightness) | The brightness and contrast of your screens. |
-| [Clock](./(Service)-Clock) | The time in any time zone, written your way. |
+| [Clock](./(Service)-Clock) | The time in any time zone, written your way, and alarms and timers. |
 | [CPU](./(Service)-Cpu) | How busy the processor is, and how fast it runs. |
+| [Disk](./(Service)-Disk) | The space on your drives, their speed, temperature and health. |
 | [Do not disturb](./(Service)-Dnd) | Windows' do not disturb, and changing it. |
+| [Energy saver](./(Service)-EnergySaver) | Windows' energy saver, and switching it. |
 | [GitHub](./(Service)-Github) | Your GitHub notifications, and marking them read. |
 | [GlazeWM](./(Service)-Glazewm) | GlazeWM's workspaces, tiling direction and binding modes. |
 | [GPU](./(Service)-Gpu) | How busy a graphics card is, its memory, temperature, fan and power. |
 | [Keyboard language](./(Service)-Language) | The keyboard language and layout, caps lock, and switching layouts. |
 | [Komorebi](./(Service)-Komorebi) | Komorebi's workspaces on the bar's monitor, and switching them. |
 | [Launchpad](./(Service)-Launchpad) | Your apps in your own order, with groups, and starting them. |
+| [Logitech](./(Service)-Logitech) | The battery of your Logitech devices. |
 | [Media](./(Service)-Media) | What's playing on your PC, and controlling it. |
 | [Memory](./(Service)-Memory) | The memory in use and free, the cache, and the page file. |
 | [Microphone](./(Service)-Microphone) | Your microphones, their level and muting them. |
@@ -134,7 +137,7 @@ while it's needed.
 | [Network traffic](./(Service)-NetworkTraffic) | Your download and upload speed, and the data each day and hour. |
 | [Notifications](./(Service)-Notifications) | Your Windows notifications, opening and clearing them. |
 | [OBS](./(Service)-Obs) | Recording and streaming in OBS Studio, and controlling them. |
-| [Power menu](./(Service)-PowerMenu) | The signed-in user, uptime, and locking, sleeping, restarting or shutting down. |
+| [Power menu](./(Service)-PowerMenu) | Uptime, and locking, sleeping, restarting or shutting down. |
 | [Power mode](./(Service)-PowerMode) | Windows' power mode on battery and plugged in, and changing it. |
 | [Power plan](./(Service)-PowerPlan) | Windows' power plans, and switching them. |
 | [Process](./(Service)-Process) | Runs a program or command, and gives what it printed. |
@@ -144,6 +147,7 @@ while it's needed.
 | [System tray](./(Service)-Systray) | The tray icons of your apps. |
 | [Taskbar](./(Service)-Taskbar) | Pinned apps and open windows, switching and pinning them, and live window pictures. |
 | [Updates](./(Service)-Updates) | Updates waiting from Windows Update, winget and Scoop, and installing them. |
+| [User](./(Service)-User) | The signed-in user's name, email, account type and picture. |
 | [Virtual desktops](./(Service)-WindowsDesktops) | Windows' virtual desktops, switching them, and moving windows between them. |
 | [Volume](./(Service)-Volume) | Your sound volume, output devices, and each app's volume. |
 | [Wallpapers](./(Service)-Wallpapers) | Your wallpaper images, setting them with a transition, and thumbnails. |

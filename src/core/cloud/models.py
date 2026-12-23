@@ -14,6 +14,7 @@ def _int(source: dict[str, Any], key: str, default: int = 0) -> int:
 class Limits:
     max_storage_bytes: int = 0
     max_snapshot_bytes: int = 0
+    max_snapshots: int = 0
 
     @classmethod
     def from_json(cls, data: dict[str, Any] | None) -> Limits:
@@ -21,6 +22,7 @@ class Limits:
         return cls(
             max_storage_bytes=_int(data, "max_storage_bytes"),
             max_snapshot_bytes=_int(data, "max_snapshot_bytes"),
+            max_snapshots=_int(data, "max_snapshots"),
         )
 
 
@@ -39,6 +41,8 @@ class Usage:
 class Subscription:
     plan_id: str
     status: str
+    current_period_end: str = ""
+    cancel_at_period_end: bool = False
 
     @classmethod
     def from_json(cls, data: dict[str, Any] | None) -> Subscription | None:
@@ -47,6 +51,8 @@ class Subscription:
         return cls(
             plan_id=str(data.get("plan_id", "")),
             status=str(data.get("status", "")),
+            current_period_end=str(data.get("current_period_end") or ""),
+            cancel_at_period_end=bool(data.get("cancel_at_period_end")),
         )
 
     @property

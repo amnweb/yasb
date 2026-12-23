@@ -133,8 +133,7 @@ Rectangle {
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("Write widgets, themes and layouts of your own, install what others made, and share yours with "
-                + "everyone.")
+            text: qsTr("Make your own widgets, themes and layouts, or grab one someone already made.")
             color: Qt.alpha("#ffffff", 0.72)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap

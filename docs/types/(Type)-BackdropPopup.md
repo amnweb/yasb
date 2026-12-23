@@ -39,10 +39,7 @@ Item {
             popup.close()
             return
         }
-        const start = mapToGlobal(0, 0)
-        popup.x = Math.round(start.x + (width - popup.width) / 2)
-        popup.y = Math.round(bar.edge === "bottom" ? start.y - popup.height - theme.popup.gap
-            : start.y + height + theme.popup.gap)
+        popup.place(root, bar.edge, theme.popup.gap, "center")
         popup.open()
     }
 
@@ -94,7 +91,8 @@ Item {
 }
 ```
 
-The widget places the popup by setting `x` and `y` before `open()`. Because `anchor` is the widget, clicking it again
+The widget places the popup with `place()` before `open()`. Call it again when the bar moves or the popup changes
+size, to keep the popup next to the widget. Because `anchor` is the widget, clicking it again
 closes the popup instead of closing and reopening it. `backdropItem` is the rectangle, so the blur gets the same rounded
 corners.
 
@@ -168,6 +166,12 @@ When `true`, the popup stays open when it loses focus or the bar is pressed. `cl
 
 Default: `false`
 
+#### horizontalOffset, verticalOffset : real
+
+How far `place()` moves the popup, in pixels, from where it puts it next to the bar. The popup still stays on screen.
+
+Default: `0`
+
 #### title : string
 
 The popup window's title.
@@ -205,6 +209,18 @@ hidden or already closing.
 #### hide()
 
 Hides the popup at once, without `exit`.
+
+#### place(item: Item, edge: string, gap: real, alignment: string)
+
+Sets `x` and `y` to put the popup next to the bar. The popup is `gap` pixels past `item`, on the side away from the
+bar's `edge`, which is `bar.edge`. `alignment` lines it up with `anchor` along the bar: `"left"`, `"center"` or
+`"right"` on a top or bottom bar, `"top"`, `"center"` or `"bottom"` on a left or right bar. A value for the other kind
+of bar centres it. Without `anchor`, it lines up with `item`. Then `place()` adds `horizontalOffset` and
+`verticalOffset` and keeps the popup 8 pixels inside the screen.
+
+`item` is usually the widget. It differs from `anchor` when a smaller button inside the widget opens the popup: pass
+the widget as `item` and set `anchor` to the button. The popup then keeps its gap from the widget but lines up with
+the button.
 
 BackdropPopup has no signals.
 

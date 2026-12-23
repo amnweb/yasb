@@ -50,6 +50,8 @@ LIST_CHANGES = {
     WlanNotificationAcm.DISCONNECTED,
     WlanNotificationAcm.PROFILE_CHANGE,
 }
+# Kept alive until destroyed, so watching always stops
+_instances: set[WifiNetworks] = set()
 
 
 def network_row(network: WifiNetwork) -> dict[str, Any]:
@@ -191,6 +193,7 @@ class WifiNetworks(QObject):
 
     settingsChanged = pyqtSignal()
     stateChanged = pyqtSignal()
+    scanningChanged = pyqtSignal()
     _networksRead = pyqtSignal(object)
     _scanned = pyqtSignal(str, object)
     _notified = pyqtSignal(int)
@@ -231,9 +234,10 @@ class WifiNetworks(QObject):
         self._error_timer.setInterval(ERROR_SHOWN_MS)
         self._error_timer.timeout.connect(self._clear_error)
 
-        client, worker, radio_watch = self._wlan, self._worker, self._radio_watch
+        client, worker, radio_watch, instances = self._wlan, self._worker, self._radio_watch, _instances
+        instances.add(self)
         # The radio watch and the WLAN handle exist only once the worker has run.
-        self.destroyed.connect(lambda: worker.stop(radio_watch.stop, client.close))
+        self.destroyed.connect(lambda: (instances.discard(self), worker.stop(radio_watch.stop, client.close)))
 
     def _get_watching(self) -> bool:
         return self._watching
@@ -252,8 +256,7 @@ class WifiNetworks(QObject):
             self._worker.submit(self._radio_watch.stop)
             self._worker.submit(self._wlan.close)
             self._scan_timer.stop()
-            self._scanning = False
-            self.stateChanged.emit()
+            self._set_scanning(False)
 
     # Scan and track networks while the popup is open.
     watching = pyqtProperty(bool, _get_watching, _set_watching, notify=settingsChanged)
@@ -273,7 +276,7 @@ class WifiNetworks(QObject):
     def enabled(self) -> bool:
         return self._enabled
 
-    @qml_property(bool, notify=stateChanged)
+    @qml_property(bool, notify=scanningChanged)
     def scanning(self) -> bool:
         return self._scanning
 
@@ -291,6 +294,11 @@ class WifiNetworks(QObject):
     @qml_property(str, notify=stateChanged)
     def error(self) -> str:
         return self._error
+
+    def _set_scanning(self, scanning: bool) -> None:
+        if scanning != self._scanning:
+            self._scanning = scanning
+            self.scanningChanged.emit()
 
     def _clear_error(self) -> None:
         if self._error:
@@ -318,9 +326,8 @@ class WifiNetworks(QObject):
     def scan(self) -> None:
         if self._scanning:
             return
-        self._scanning = True
         self._scan_timer.start()
-        self.stateChanged.emit()
+        self._set_scanning(True)
         client = self._wlan
 
         def scan() -> None:
@@ -332,21 +339,25 @@ class WifiNetworks(QObject):
 
     def _on_scanned(self, result: str, networks: list[WifiNetwork]) -> None:
         status = ScanStatus(result)
+        # A scan result that changes nothing must not announce a change, as a handler of stateChanged may scan again
+        before = (self._available, self._enabled, self._error)
         self._available = status != ScanStatus.UNAVAILABLE
         if status in (ScanStatus.SUCCESS, ScanStatus.ADAPTER_OFF):
             self._enabled = status == ScanStatus.SUCCESS
         if status != ScanStatus.SUCCESS:
             self._scan_timer.stop()
-            self._scanning = False
             self._error_timer.stop()
             self._error = SCAN_ERRORS.get(status, "")
             self._networks.update([])
-            self.stateChanged.emit()
+            self._set_scanning(False)
+            if (self._available, self._enabled, self._error) != before:
+                self.stateChanged.emit()
             return
         # Keep connection errors until their timer expires; clear scan errors on success.
         if not self._error_timer.isActive():
             self._error = ""
-        self.stateChanged.emit()
+        if (self._available, self._enabled, self._error) != before:
+            self.stateChanged.emit()
         self._on_networks(networks)
 
     def _read_networks(self) -> None:
@@ -385,9 +396,7 @@ class WifiNetworks(QObject):
 
     def _on_scan_finished(self) -> None:
         self._scan_timer.stop()
-        if self._scanning:
-            self._scanning = False
-            self.stateChanged.emit()
+        self._set_scanning(False)
 
     def _on_radio(self, on: bool) -> None:
         if on == self._enabled:
@@ -396,10 +405,10 @@ class WifiNetworks(QObject):
         if not on:
             # A scan cannot finish once the radio is off, and its results and errors no longer apply.
             self._scan_timer.stop()
-            self._scanning = False
             self._networks.update([])
             if self._error in SCAN_ERRORS.values():
                 self._error = ""
+            self._set_scanning(False)
         self.stateChanged.emit()
         if on and self._watching:
             self.scan()

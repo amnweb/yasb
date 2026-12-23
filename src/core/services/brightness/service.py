@@ -262,6 +262,8 @@ class BrightnessService(QObject):
                 break
             if self._stopped.wait(self._ddc_poll_interval):
                 break
+            if not self.receivers(self.brightness_changed):
+                continue
             with self._lock:
                 hmonitors = [h for h, m in self._monitors.items() if m.tested and m.supports_ddc]
             for hmonitor in hmonitors:

@@ -2,21 +2,28 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
+import Yasb.AppWindow
 
-Window {
+TitleBarWindow {
     id: window
 
     required property Cloud cloud
 
-    readonly property bool dark: Application.styleHints.colorScheme === Qt.Dark
-
-    // Set when Windows draws Mica behind the window, from Windows 11 22H2 on; until then it has the style's colour
-    property bool mica: false
+    readonly property bool signedIn: cloud.page === "backups" || cloud.page === "settings"
 
     title: "YASB Cloud"
-    color: mica ? "transparent" : palette.window
     minimumWidth: 820
     minimumHeight: 480
+    searchVisible: cloud.page === "backups"
+    searchPlaceholder: qsTr("Search backups")
+    searchMaximumLength: 20
+    onSearchTextChanged: searchDelay.restart()
+    titleBarItems: [
+        Account {
+            visible: window.signedIn
+            cloud: window.cloud
+        }
+    ]
 
     // A share of the free area of the screen, no less than the content needs and no more than it can use
     function fit(free: real, share: real, least: real, most: real): real {
@@ -33,82 +40,113 @@ Window {
 
     onClosing: cloud.shutdown()
 
-    ColumnLayout {
+    Timer {
+        id: searchDelay
+
+        interval: 300
+        onTriggered: window.cloud.search(window.searchText)
+    }
+
+    RowLayout {
         anchors.fill: parent
+        anchors.topMargin: window.titleBarHeight
         spacing: 0
 
-        StackLayout {
-            Layout.fillWidth: true
+        ColumnLayout {
+            Layout.fillWidth: false
+            Layout.preferredWidth: 68
             Layout.fillHeight: true
-            currentIndex: ["loading", "connect", "backups", "settings"].indexOf(window.cloud.page)
+            Layout.margins: 4
+            visible: window.signedIn
+            spacing: 4
+
+            RailItem {
+                glyph: "\uf760"
+                text: qsTr("Backups")
+                chosen: window.cloud.page === "backups"
+                selectionDown: window.cloud.page === "settings"
+                onClicked: window.cloud.closeSettings()
+            }
 
             Item {
-                BusyIndicator {
-                    anchors.centerIn: parent
-                    width: 48
-                    height: 48
-                    running: window.cloud.page === "loading"
-                }
+                Layout.fillHeight: true
             }
 
-            ConnectPage {
-                cloud: window.cloud
-            }
-
-            BackupsPage {
-                cloud: window.cloud
-            }
-
-            SettingsPage {
-                cloud: window.cloud
+            RailItem {
+                glyph: "\uE713"
+                text: qsTr("Settings")
+                chosen: window.cloud.page === "settings"
+                selectionDown: window.cloud.page === "settings"
+                onClicked: window.cloud.openSettings()
             }
         }
 
-        // Who is signed in, what the plan allows, and how much of it is used
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 48
-            visible: window.cloud.page === "backups" || window.cloud.page === "settings"
-            color: {
-                switch (window.cloud.accountState) {
-                case "critical": return window.dark ? "#442726" : "#fde7e9"
-                case "caution": return window.dark ? "#433519" : "#fff4ce"
-                default: return window.dark ? Qt.alpha("#ffffff", 0.05) : "#ffffff"
-                }
-            }
+            Layout.fillHeight: true
+            topLeftRadius: 8
+            color: window.signedIn ? Colors.layerFill : "transparent"
+            border.color: window.signedIn ? Colors.cardStroke : "transparent"
 
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: window.dark ? Qt.alpha("#ffffff", 0.08) : Qt.alpha("#000000", 0.06)
-            }
+            StackLayout {
+                id: pages
 
-            RowLayout {
+                property bool built: false
+
                 anchors.fill: parent
-                anchors.leftMargin: 20
-                anchors.rightMargin: 16
-                spacing: 10
-
-                Caption {
-                    Layout.fillWidth: true
-                    text: window.cloud.accountDetails
-                    elide: Text.ElideRight
-                    wrapMode: Text.NoWrap
+                currentIndex: ["loading", "connect", "backups", "settings"].indexOf(window.cloud.page)
+                transform: Translate {
+                    id: shift
+                }
+                Component.onCompleted: built = true
+                onCurrentIndexChanged: {
+                    if (!built)
+                        return
+                    entrance.complete()
+                    entrance.restart()
                 }
 
-                Caption {
-                    text: window.cloud.accountEmail
-                    wrapMode: Text.NoWrap
+                ParallelAnimation {
+                    id: entrance
+
+                    NumberAnimation {
+                        target: pages
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: 250
+                    }
+
+                    NumberAnimation {
+                        target: shift
+                        property: "y"
+                        from: 24
+                        to: 0
+                        duration: 250
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Colors.decelerate
+                    }
                 }
 
-                Button {
-                    text: qsTr("Manage account")
-                    onClicked: window.cloud.manageAccount()
+                Item {
+                    BusyIndicator {
+                        anchors.centerIn: parent
+                        width: 48
+                        height: 48
+                        running: window.cloud.page === "loading"
+                    }
                 }
 
-                Button {
-                    text: qsTr("Sign out")
-                    onClicked: window.cloud.signOut()
+                ConnectPage {
+                    cloud: window.cloud
+                }
+
+                BackupsPage {
+                    cloud: window.cloud
+                }
+
+                SettingsPage {
+                    cloud: window.cloud
                 }
             }
         }
@@ -133,6 +171,11 @@ Window {
 
     Connections {
         target: window.cloud
+
+        function onPageChanged() {
+            if (window.cloud.page === "connect")
+                window.searchText = ""
+        }
 
         function onMessageRequested(title: string, message: string) {
             messageDialog.title = title

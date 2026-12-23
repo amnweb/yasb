@@ -36,7 +36,7 @@ jobs:
           fi
 
       - name: Checkout Repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.version.outputs.ref }}
           fetch-depth: 0
@@ -50,14 +50,14 @@ jobs:
           private-key: ${{ secrets.YASB_APP_PRIVATE_KEY }}
 
       - name: Checkout Latest Agent Core
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: amnweb/yasb-agent-core
           token: ${{ secrets.YASB_AGENT_CORE }}
           path: agent-core
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.15'
 

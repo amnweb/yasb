@@ -217,10 +217,18 @@ class MemoryWorker(QThread):
         """Get or create the singleton worker instance."""
         if cls._instance is None:
             cls._instance = cls(update_interval)
+        cls._instance._users += 1
         return cls._instance
+
+    def release(self) -> None:
+        self._users -= 1
+        if not self._users:
+            self.stop()
 
     def __init__(self, update_interval: int, parent: QObject | None = None):
         super().__init__(parent)
+        self._users = 0
+        self.last: MemoryData | None = None
         self._update_interval = update_interval
         self._stop_event = threading.Event()
         app_inst = QCoreApplication.instance()
@@ -238,10 +246,9 @@ class MemoryWorker(QThread):
 
     def run(self):
         """Collect memory data in a loop until stopped."""
-        self._stop_event.clear()
         while not self._stop_event.is_set():
             try:
-                data = MemoryAPI.get_data()
+                data = self.last = MemoryAPI.get_data()
                 if not self._stop_event.is_set():
                     self.data_ready.emit(data)
             except Exception as e:

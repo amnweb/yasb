@@ -375,7 +375,7 @@ class SystrayModel(QObject):
 
     def _load_state(self) -> None:
         self._screen_id = screen_id(self.setting("screenName"))
-        file_path = app_data_path(f"systray_state_{self._screen_id}.json")
+        file_path = app_data_path(f"services/systray/{self._screen_id}.json")
         self._state = {}
         try:
             with open(file_path, encoding="utf-8") as f:
@@ -390,7 +390,7 @@ class SystrayModel(QObject):
         if self._tray is None:
             return
         self._update_state()
-        file_path = app_data_path(f"systray_state_{self._screen_id}.json")
+        file_path = app_data_path(f"services/systray/{self._screen_id}.json")
         saved_state: dict[str, Any] = {}
         try:
             with open(file_path, encoding="utf-8") as f:

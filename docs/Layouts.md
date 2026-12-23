@@ -49,6 +49,7 @@ A layout's root is [Bar](./(Type)-Bar), [IslandBar](./(Type)-IslandBar) or [BarB
 | `radius` | How round its corners are, in pixels. |
 | `border.width` and `border.color` | Its outline. |
 | `padding` | The space between the bar's ends and its first and last widgets. |
+| `leftPadding`, `rightPadding`, `topPadding` and `bottomPadding` | The space on one side of the bar. The bar's ends take `padding` and its other two sides `0` until you set them. |
 | `spacing` | The space between two widgets. |
 | `railHeight`, `edgeRadius` and `fillGradient` | On an IslandBar: how thick the rail is, how round the curve is where an island at an end of the bar meets the side of the screen, and a gradient for the fill. Its `radius` rounds the islands' corners. |
 

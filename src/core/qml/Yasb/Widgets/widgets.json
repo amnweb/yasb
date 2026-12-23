@@ -22,6 +22,13 @@
       "released": "2026-11-20"
     },
     {
+      "id": "Bin",
+      "title": "Recycle Bin",
+      "description": "The items in your Recycle Bin and their size",
+      "version": 1,
+      "released": "2026-12-22"
+    },
+    {
       "id": "Bluetooth",
       "title": "Bluetooth",
       "description": "Bluetooth and your paired devices",
@@ -38,7 +45,7 @@
     {
       "id": "Clock",
       "title": "Clock",
-      "description": "The time and date",
+      "description": "The time and date, with a calendar, alarms and timers",
       "version": 1,
       "released": "2026-11-20"
     },
@@ -48,6 +55,13 @@
       "description": "Your processor usage",
       "version": 1,
       "released": "2026-11-21"
+    },
+    {
+      "id": "Disk",
+      "title": "Disk",
+      "description": "Your disk space, speed, temperature and health",
+      "version": 1,
+      "released": "2026-12-20"
     },
     {
       "id": "Dnd",
@@ -160,6 +174,13 @@
       "description": "All your apps in one grid, with your own groups",
       "version": 1,
       "released": "2026-11-21"
+    },
+    {
+      "id": "Logitech",
+      "title": "Logitech",
+      "description": "The battery of your Logitech devices",
+      "version": 1,
+      "released": "2026-12-17"
     },
     {
       "id": "QuickLaunch",

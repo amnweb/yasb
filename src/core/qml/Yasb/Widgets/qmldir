@@ -3,10 +3,12 @@ module Yasb.Widgets
 ActiveWindow 1.0 ActiveWindow/ActiveWindow.qml
 AudioVisualizer 1.0 AudioVisualizer/AudioVisualizer.qml
 Battery 1.0 Battery/Battery.qml
+Bin 1.0 Bin/Bin.qml
 Bluetooth 1.0 Bluetooth/Bluetooth.qml
 Brightness 1.0 Brightness/Brightness.qml
 Clock 1.0 Clock/Clock.qml
 Cpu 1.0 Cpu/Cpu.qml
+Disk 1.0 Disk/Disk.qml
 Dnd 1.0 Dnd/Dnd.qml
 Gpu 1.0 Gpu/Gpu.qml
 Language 1.0 Language/Language.qml
@@ -23,6 +25,7 @@ Github 1.0 Github/Github.qml
 GlazewmWorkspaces 1.0 GlazewmWorkspaces/GlazewmWorkspaces.qml
 KomorebiWorkspaces 1.0 KomorebiWorkspaces/KomorebiWorkspaces.qml
 Launchpad 1.0 Launchpad/Launchpad.qml
+Logitech 1.0 Logitech/Logitech.qml
 QuickLaunch 1.0 QuickLaunch/QuickLaunch.qml
 ServerMonitor 1.0 ServerMonitor/ServerMonitor.qml
 Systray 1.0 Systray/Systray.qml

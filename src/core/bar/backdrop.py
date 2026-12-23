@@ -64,7 +64,13 @@ class Backdrop(QObject):
             logging.exception("Could not create the backdrop for a popup of bar %s", bar.name)
             return
         window.afterAnimating.connect(self._follow)
+        window.visibleChanged.connect(self._visible_changed)
         self._follow()
+
+    def _visible_changed(self, visible: bool) -> None:
+        if not visible and self._backdrop_window is not None:
+            self._backdrop_window.set_opacity(0)
+            self._shown = None
 
     def _follow(self) -> None:
         item, window, backdrop = self._item, self._window, self._backdrop_window

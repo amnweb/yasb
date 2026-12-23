@@ -1,5 +1,6 @@
 # pyright: reportPrivateUsage=false
 
+import json
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,6 +14,7 @@ from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QGuiApplication, QImage, QTextDocument
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
 
+from core.app.update import service
 from core.app.update.installer import Updater, download_installer
 from core.app.update.service import UPDATE_TOAST_ACTION, ReleaseInfo
 from core.app.windows import about as about_module
@@ -23,7 +25,7 @@ from core.utils.markdown import fit_images
 from core.utils.win32.bindings.ole32 import create_com_object
 from core.utils.win32.bindings.shell32 import INotificationActivationCallback
 from core.utils.win32.constants import CLSCTX_LOCAL_SERVER
-from settings import QML_IMPORT_PATH, TOAST_ACTIVATOR_CLSID
+from settings import QML_IMPORT_PATH
 from tests.support.qt import wait
 
 
@@ -63,6 +65,53 @@ def release(**changes: Any) -> ReleaseInfo:
         "architecture": "x64",
     }
     return ReleaseInfo(**(values | changes))
+
+
+def test_the_last_check_is_kept_and_waits_an_hour(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    checked = tmp_path / "update_check.json"
+    monkeypatch.setattr(service, "LAST_CHECK_FILE", checked)
+    updates = service.get_update_service()
+    assert updates.should_check_for_updates()
+    updates.update_last_check_time()
+    assert set(json.loads(checked.read_text())) == {"checked"}
+    assert not updates.should_check_for_updates()
+    checked.write_text(json.dumps({"checked": 0}))
+    assert updates.should_check_for_updates()
+
+
+def check_installer(monkeypatch: pytest.MonkeyPatch, url: str) -> ReleaseInfo | None:
+    asset = {"name": "yasb-2.0.9-x64.msi", "browser_download_url": url, "size": 1}
+    updates = service.get_update_service()
+    monkeypatch.setattr(service, "ARCHITECTURE", "x64")
+
+    def fetch(_channel: str, _timeout: int) -> dict[str, Any]:
+        return {"tag_name": "v2.0.9", "assets": [asset]}
+
+    monkeypatch.setattr(updates, "_fetch_release_data", fetch)
+    return updates.check_for_updates(channel="stable", skip_version_check=True)
+
+
+def test_an_installer_from_yasbs_releases_is_offered(monkeypatch: pytest.MonkeyPatch):
+    url = "https://github.com/amnweb/yasb/releases/download/v2.0.9/yasb-2.0.9-x64.msi"
+    found = check_installer(monkeypatch, url)
+    assert found is not None and found.download_url == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://api.yasb.dev/yasb-2.0.9-x64.msi",
+        "http://github.com/amnweb/yasb/releases/download/v2.0.9/yasb-2.0.9-x64.msi",
+        "https://github.com/someone/yasb/releases/download/v2.0.9/yasb-2.0.9-x64.msi",
+        "https://github.com.example.net/amnweb/yasb/releases/download/v2.0.9/yasb-2.0.9-x64.msi",
+        "https://github.com/amnweb/yasb/releases/download/../../../someone/yasb/releases/download/v1/yasb-2.0.9-x64.msi",
+        "https://github.com/amnweb/yasb/releases/download/v2.0.9/yasb-2.0.9-x64.msi?from=elsewhere",
+        "",
+    ],
+)
+def test_an_installer_from_anywhere_else_is_refused(monkeypatch: pytest.MonkeyPatch, url: str):
+    with pytest.raises(ValueError, match="isn't from YASB's GitHub releases"):
+        check_installer(monkeypatch, url)
 
 
 def test_the_download_reports_progress_and_keeps_the_file(server: tuple[str, dict[str, bytes]], tmp_path: Path):
@@ -178,12 +227,15 @@ def test_the_windows_load(qapp: QGuiApplication, name: str):
 
 def test_a_click_on_the_update_toast_reaches_its_action(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(toast, "_actions", {})
+    # A running YASB takes clicks for TOAST_ACTIVATOR_CLSID too, and Windows may hand this one to it
+    clsid = GUID.create_new()
+    monkeypatch.setattr("core.app.windows.toast._Activator._reg_clsid_", clsid)
     clicks: list[str] = []
     toast.on_toast(UPDATE_TOAST_ACTION, lambda: clicks.append(UPDATE_TOAST_ACTION))
     toast.register_activator()
     try:
         # As the notification center and the notification widget find and call it
-        activator = create_com_object(GUID(TOAST_ACTIVATOR_CLSID), INotificationActivationCallback, CLSCTX_LOCAL_SERVER)
+        activator = create_com_object(clsid, INotificationActivationCallback, CLSCTX_LOCAL_SERVER)
         assert activator is not None
         activator.Activate("YASB", UPDATE_TOAST_ACTION, None, 0)
         activator.Activate("YASB", "unknown", None, 0)

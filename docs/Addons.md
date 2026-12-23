@@ -22,6 +22,14 @@ Search YASB's widgets and yasb-addons by name, id, description, author or type:
 yasbc addons search clock
 ```
 
+See everything about one: its newest version, author, whole description, its folder in yasb-addons, the version you
+have, what changed in the newest version, and its homepage and release notes link if it has them. Add `--versions` to
+see only the versions you can install:
+
+```powershell
+yasbc addons show amnweb.clock
+```
+
 Install an addon by its id, the one the search shows:
 
 ```powershell
@@ -105,11 +113,24 @@ yasbc addons update --all
 ```
 
 `--all` updates everything except a config, because that replaces your whole config folder. Update a config by its id.
-`yasbc addons list` shows your addons and copies of YASB's widgets, with their version and where they came from.
-Widgets, themes and layouts without a `manifest.json`, such as your own or those a config brings, aren't listed, as
-nothing can update them.
+`yasbc addons list` shows the addons you installed from yasb-addons or a GitHub link, and copies of YASB's widgets,
+with their version and where they came from. Your own widgets, themes and layouts aren't listed, as nothing can update
+them.
 
-An update replaces the addon's folder, so files saved in it since it was installed are lost.
+An update replaces the addon's folder. If you changed files in it, YASB asks first, as the update replaces your changes.
+
+### Disabled addons
+
+When an addon, or one version of it, breaks something, the maintainers of yasb-addons can disable it. YASB then doesn't
+offer or install it. What you have installed stays: `yasbc addons update` and the Addons window say why it is disabled.
+An update never goes back to an older version: to leave a disabled version, install an older one yourself, or wait for
+a newer one.
+
+### Addons with known problems
+
+Every addon is checked against the newest YASB. When a version has problems, its author is told, and the Addons window
+and `yasbc addons install` warn you. You can still install it, but some parts may not work. `yasbc addons show` gives a
+link to the problems.
 
 ## From a GitHub link
 
@@ -147,9 +168,28 @@ Put your widget, theme, layout or config in a public GitHub repository, with a `
 - `title` and `description`: text on one line each.
 - `version`: a whole number. Raise it for each update, so `yasbc addons update` offers it.
 - `released`: the date of this version, as `YYYY-MM-DD`.
+- `homepage`, optional: the addon's own page, such as its GitHub repository.
+- `releaseNotesUrl`, optional: the full notes of this version, such as its release on GitHub.
+
+`yasbc addons show` prints both links for an addon in yasb-addons. Each starts with `https://`.
 
 The repository holds the addon's QML file, named after the part of the id after the dot, such as `clock.qml`, or
 `config.yaml` for a config, and any other files it needs, such as icons, more QML files or a `qmldir`. Files and
 folders whose names start with a dot are left out, and an addon can't hold `.exe` or `.dll` files. Others then install it with your repository's link.
+
+A config can bring addons along, such as `widgets/yourname.clock`. One may keep its own `manifest.json`, but its `id`
+must be the name of its folder, exactly. Otherwise YASB takes it for a copy and doesn't update it, and yasb-addons
+rejects the config.
+
+**Where your addon saves files.** An addon called `yourname.clock` has two folders on the PC it's installed on:
+
+- `C:\Users\you\.config\yasb\widgets\yourname.clock`: the files from your ZIP. An update deletes this folder and
+  puts the new version in, so don't save anything here.
+- `C:\Users\you\AppData\Local\YASB\data\yourname.clock`: its [DataFolder](./(Type)-DataFolder). Save every file here,
+  such as settings or a cache. It stays when the addon updates.
+
+Don't save anywhere else in `C:\Users\you\AppData\Local\YASB` either. That folder is YASB's and other addons'.
+yasb-addons tests every addon and doesn't accept one that saves a file anywhere other than its data folder. If your
+addon runs a script that saves a file, give the script the path from `dataFolder.file()`.
 
 To list it in the Addons window, it has to be in [amnweb/yasb-addons](https://github.com/amnweb/yasb-addons).

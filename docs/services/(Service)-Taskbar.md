@@ -4,7 +4,7 @@
 
 Pinned apps and open windows, grouped by app, with functions to start, switch, close and pin them, and live window
 thumbnails. Updates when windows open, close or change. All TaskbarApps objects share one window tracker and one set of
-pins, saved in `%LOCALAPPDATA%\YASB\taskbar_pinned.json`.
+pins, saved in `%LOCALAPPDATA%\YASB\services\taskbar\pins.json`.
 
 Two types:
 

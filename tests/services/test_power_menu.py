@@ -12,6 +12,7 @@ from core.bar.backdrop import Backdrop
 from core.qml_types import register_qml_types
 from core.services.power_menu import session as session_module
 from core.services.power_menu.session import PowerSession
+from core.services.user import account
 from core.widget_files import BUILTIN_WIDGETS_DIR
 from settings import QML_IMPORT_PATH
 from tests.support.bar import create_with_bar
@@ -30,20 +31,24 @@ class FakeOperations:
 def operations(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -> FakeOperations:
     operations = FakeOperations()
     monkeypatch.setattr(session_module, "PowerOperations", lambda: operations)
-    monkeypatch.setattr(session_module, "get_windows_username", lambda: "Ada Lovelace")
-    monkeypatch.setattr(session_module, "get_user_email", lambda: "ada@example.com")
-    monkeypatch.setattr(session_module, "get_account_type", lambda: "Administrator")
-    monkeypatch.setattr(session_module, "get_user_avatar_path", lambda: None)
+    monkeypatch.setattr(account, "get_windows_username", lambda: "Ada Lovelace")
+    monkeypatch.setattr(account, "get_user_email", lambda: "ada@example.com")
+    monkeypatch.setattr(account, "get_account_type", lambda: "Administrator")
+    monkeypatch.setattr(account, "get_user_avatar_path", lambda: None)
     monkeypatch.setattr(session_module, "GetTickCount64", lambda: 93_784_000)
     return operations
 
 
-def test_the_session_shows_the_user_and_runs_commands(operations: FakeOperations, caplog: pytest.LogCaptureFixture):
+def test_the_user_is_read_from_windows(operations: FakeOperations):
+    user = account.User()
+    assert user.property("name") == "Ada Lovelace"
+    assert user.property("email") == "ada@example.com"
+    assert user.property("accountType") == "Administrator"
+    assert user.property("picture") == QUrl()
+
+
+def test_the_session_counts_uptime_and_runs_commands(operations: FakeOperations, caplog: pytest.LogCaptureFixture):
     session = PowerSession()
-    assert session.property("userName") == "Ada Lovelace"
-    assert session.property("email") == "ada@example.com"
-    assert session.property("accountType") == "Administrator"
-    assert session.property("avatar") == QUrl()
     assert session.property("uptime") == 0
     session.refresh()
     assert session.property("uptime") == 93_784

@@ -425,7 +425,13 @@ class GpuWorker(QThread):
     def get_instance(cls, update_interval: int) -> GpuWorker:
         if cls._instance is None:
             cls._instance = cls(update_interval)
+        cls._instance._users += 1
         return cls._instance
+
+    def release(self) -> None:
+        self._users -= 1
+        if not self._users:
+            self.stop()
 
     def watch(self, index: int) -> None:
         """Collect this GPU too. Sensor libraries load when the worker starts, so a new index restarts it."""
@@ -435,6 +441,7 @@ class GpuWorker(QThread):
         if self.isRunning():
             self._stop_event.set()
             self.wait(2000)
+        self._stop_event.clear()
         self.start()
 
     def set_update_interval(self, update_interval: int) -> None:
@@ -442,6 +449,8 @@ class GpuWorker(QThread):
 
     def __init__(self, update_interval: int, parent: QObject | None = None):
         super().__init__(parent)
+        self._users = 0
+        self.last: list[GpuData] | None = None
         self._update_interval = update_interval
         self._gpu_indices: set[int] = set()
         self._stop_event = threading.Event()
@@ -455,7 +464,6 @@ class GpuWorker(QThread):
         GpuWorker._instance = None
 
     def run(self) -> None:
-        self._stop_event.clear()
         api = GpuApi(self._gpu_indices)
         try:
             api.prime()
@@ -467,7 +475,7 @@ class GpuWorker(QThread):
                 return
             while not self._stop_event.is_set():
                 try:
-                    data = api.collect()
+                    data = self.last = api.collect()
                     if not self._stop_event.is_set():
                         self.data_ready.emit(data)
                 except Exception as e:

@@ -2,10 +2,10 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.impl
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import Yasb
+import Yasb.AppWindow
 
 Item {
     id: page
@@ -34,13 +34,17 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 24
+        anchors.leftMargin: 24
+        anchors.rightMargin: 24
+        anchors.topMargin: 16
+        anchors.bottomMargin: 24
         spacing: 12
 
         RowLayout {
             spacing: 8
 
             Label {
+                Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: true
                 text: qsTr("Backups")
                 font.pixelSize: 20
@@ -62,20 +66,13 @@ Item {
                     qsTr("Enter an optional label or note for this snapshot (max 100 chars):"), "", qsTr("Backup"),
                     note => page.cloud.backup(note))
             }
+        }
 
-            Button {
-                implicitWidth: implicitContentWidth + leftPadding + rightPadding
-                leftPadding: 12
-                rightPadding: 12
-                Accessible.name: qsTr("Settings")
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Settings")
-                display: AbstractButton.IconOnly
-                icon.source: Qt.resolvedUrl("icons/gear.svg")
-                icon.width: 16
-                icon.height: 16
-                onClicked: page.cloud.openSettings()
-            }
+        InfoBar {
+            Layout.fillWidth: true
+            visible: page.cloud.accountProblem !== ""
+            severity: page.cloud.accountState === "critical" ? "critical" : "warning"
+            title: page.cloud.accountProblem
         }
 
         ListView {
@@ -93,7 +90,7 @@ Item {
             onCountChanged: Qt.callLater(page.loadMoreIfNear)
             onHeightChanged: page.loadMoreIfNear()
 
-            delegate: Frame {
+            delegate: Rectangle {
                 id: row
 
                 required property string snapshotId
@@ -103,19 +100,28 @@ Item {
                 required property bool pending
 
                 width: ListView.view.width
+                implicitHeight: Math.max(68, content.implicitHeight + 32)
+                radius: 4
+                color: Colors.cardFill
+                border.color: Colors.cardStroke
 
                 RowLayout {
-                    anchors.fill: parent
-                    spacing: 12
+                    id: content
 
-                    IconImage {
-                        Layout.preferredWidth: 16
-                        Layout.preferredHeight: 16
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 20
+
+                    Label {
+                        Layout.alignment: Qt.AlignVCenter
                         Layout.leftMargin: 2
-                        Layout.rightMargin: 2
-                        sourceSize: Qt.size(16, 16)
-                        source: Qt.resolvedUrl(row.shareUrl !== "" ? "icons/link.svg" : "icons/shield.svg")
-                        color: row.shareUrl !== "" ? system.accent : Qt.alpha(palette.windowText, 0.7)
+                        Layout.preferredWidth: 20
+                        horizontalAlignment: Text.AlignHCenter
+                        text: row.shareUrl !== "" ? "\ue72d" : "\uf760"
+                        font.family: "Segoe Fluent Icons"
+                        font.pixelSize: 20
+                        color: row.shareUrl !== "" ? system.accent : Colors.secondaryText
 
                         HoverHandler {
                             id: markHover
@@ -126,6 +132,7 @@ Item {
                     }
 
                     ColumnLayout {
+                        Layout.alignment: Qt.AlignVCenter
                         Layout.fillWidth: true
                         spacing: 0
 
@@ -135,20 +142,34 @@ Item {
                             elide: Text.ElideRight
                         }
 
-                        Caption {
+                        Label {
                             Layout.fillWidth: true
                             text: row.details
+                            font.pixelSize: 12
+                            color: Colors.secondaryText
                             elide: Text.ElideRight
-                            wrapMode: Text.NoWrap
                         }
                     }
 
                     Button {
                         id: actionsButton
 
-                        text: qsTr("Actions")
+                        Layout.alignment: Qt.AlignVCenter
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        padding: 0
+                        flat: true
                         enabled: !row.pending
+                        Accessible.name: qsTr("More")
                         onClicked: actions.show(row.snapshotId, row.note, row.shareUrl, actionsButton)
+
+                        contentItem: Label {
+                            text: "\ue712"
+                            font.family: "Segoe Fluent Icons"
+                            font.pixelSize: 16
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
                     }
                 }
             }
@@ -160,6 +181,7 @@ Item {
                 y: 12
                 visible: list.count === 0 && page.cloud.emptyMessage !== ""
                 text: page.cloud.emptyMessage
+                color: Colors.secondaryText
                 wrapMode: Text.Wrap
             }
         }
@@ -169,7 +191,7 @@ Item {
         id: system
     }
 
-    Menu {
+    FadeMenu {
         id: actions
 
         property string snapshotId
@@ -180,7 +202,14 @@ Item {
             actions.snapshotId = snapshotId
             actions.note = note
             actions.shareUrl = shareUrl
-            actions.popup(button, 0, button.height)
+            const shareItems = shareUrl === "" ? [shareItem] : [copyLinkItem, stopSharingItem]
+            for (let i = actions.count - 1; i >= 0; --i) {
+                const item = actions.itemAt(i)
+                if ([shareItem, copyLinkItem, stopSharingItem].includes(item) && !shareItems.includes(item))
+                    actions.takeItem(i)
+            }
+            shareItems.forEach((item, i) => actions.insertItem(2 + i, item))
+            actions.popup(button, button.width - actions.width, button.height)
         }
 
         MenuItem {
@@ -200,8 +229,8 @@ Item {
         }
 
         MenuItem {
-            visible: actions.shareUrl === ""
-            height: visible ? implicitHeight : 0
+            id: shareItem
+
             text: qsTr("Share publicly")
             onTriggered: page.confirm(qsTr("Share publicly?"),
                 qsTr("Anyone with the link can download this backup. Your configuration is published as it is, "
@@ -211,15 +240,15 @@ Item {
         }
 
         MenuItem {
-            visible: actions.shareUrl !== ""
-            height: visible ? implicitHeight : 0
+            id: copyLinkItem
+
             text: qsTr("Copy link")
             onTriggered: page.showShareLink(actions.shareUrl)
         }
 
         MenuItem {
-            visible: actions.shareUrl !== ""
-            height: visible ? implicitHeight : 0
+            id: stopSharingItem
+
             text: qsTr("Stop sharing")
             onTriggered: page.cloud.unshare(actions.snapshotId)
         }

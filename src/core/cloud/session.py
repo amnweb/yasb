@@ -20,8 +20,8 @@ from core.cloud.constants import (
     VAULT_FILE,
 )
 from core.cloud.encryption.cng import KEY_LEN
-from core.cloud.encryption.dpapi import protect, unprotect
 from core.cloud.errors import CloudError
+from core.utils.win32.bindings.crypt32 import CryptProtectData, CryptUnprotectData
 
 
 @dataclass(slots=True)
@@ -128,9 +128,9 @@ class Session:
         """Persist the session so the app opens signed in."""
         try:
             blob = json.dumps(self.tokens.to_json()).encode("utf-8")
-            (self.directory / SESSION_FILE).write_bytes(protect(blob, DPAPI_SESSION_ENTROPY))
+            (self.directory / SESSION_FILE).write_bytes(CryptProtectData(blob, DPAPI_SESSION_ENTROPY))
             if self.master_key is not None:
-                (self.directory / VAULT_FILE).write_bytes(protect(self.master_key, DPAPI_VAULT_ENTROPY))
+                (self.directory / VAULT_FILE).write_bytes(CryptProtectData(self.master_key, DPAPI_VAULT_ENTROPY))
         except CloudError, OSError:
             # A cache that will not write is not a failed sign-in. It costs one next launch.
             pass
@@ -147,9 +147,11 @@ class Session:
             return False
 
         try:
-            self.tokens = Tokens.from_json(json.loads(unprotect(session_path.read_bytes(), DPAPI_SESSION_ENTROPY)))
+            self.tokens = Tokens.from_json(
+                json.loads(CryptUnprotectData(session_path.read_bytes(), DPAPI_SESSION_ENTROPY))
+            )
             if vault_path.is_file():
-                self.master_key = unprotect(vault_path.read_bytes(), DPAPI_VAULT_ENTROPY)
+                self.master_key = CryptUnprotectData(vault_path.read_bytes(), DPAPI_VAULT_ENTROPY)
         except CloudError, OSError, ValueError:
             self.sign_out()
             return False

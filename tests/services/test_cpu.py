@@ -1,4 +1,5 @@
 import pytest
+from PyQt6 import sip
 from PyQt6.QtCore import QObject, QUrl, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
@@ -6,8 +7,8 @@ from PyQt6.QtQuick import QQuickItem
 
 from core.qml_types import register_qml_types
 from core.services.cpu import monitor as monitor_module
-from core.services.cpu.cpu_api import CpuData, CpuFreq
-from core.services.cpu.monitor import CpuMonitor
+from core.services.cpu.cpu_api import CpuAPI, CpuData, CpuFreq, CpuWorker
+from core.services.cpu.monitor import CpuMonitor, cpu_info
 from core.widget_files import BUILTIN_WIDGETS_DIR
 from settings import QML_IMPORT_PATH
 from tests.support.bar import create_with_bar
@@ -22,6 +23,7 @@ class FakeWorker(QObject):
     def __init__(self) -> None:
         super().__init__()
         self.interval = 0
+        self.last: CpuData | None = None
         self.running = False
 
     def set_update_interval(self, update_interval: int) -> None:
@@ -32,6 +34,9 @@ class FakeWorker(QObject):
 
     def start(self) -> None:
         self.running = True
+
+    def release(self) -> None:
+        pass
 
 
 @pytest.fixture
@@ -80,3 +85,19 @@ def test_the_widget_shows_the_usage_and_the_alternate_label(worker: FakeWorker):
         "alternateLabel", "{info[percent][core]:.0f} of {info[cores][total]} at {info[freq][max]} {x}"
     )
     assert label.property("text") == "40 45 of 2 at 4000 {x}"
+
+
+def test_the_reader_serves_every_widget_and_stops_with_the_last(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(CpuAPI, "get_data", lambda: SAMPLE)
+    first = CpuMonitor()
+    wait(100)
+    second = CpuMonitor()
+    wait(10)
+    assert first.property("data") == second.property("data") == cpu_info(SAMPLE)
+
+    worker = CpuWorker.get_instance(1000)
+    worker.release()
+    sip.delete(first)
+    assert worker.isRunning()
+    sip.delete(second)
+    assert worker.isFinished()

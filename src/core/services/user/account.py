@@ -2,6 +2,9 @@ import os
 import winreg
 from functools import cache
 
+from PyQt6.QtCore import QObject, QUrl
+
+from core.utils.qml import qml_property
 from core.utils.win32.bindings.advapi32 import GetUserName, OpenProcessToken, get_current_user_sid, get_token_group_sids
 from core.utils.win32.bindings.kernel32 import CloseHandle, GetCurrentProcess
 from core.utils.win32.bindings.secur32 import GetUserNameEx
@@ -73,3 +76,22 @@ def get_user_avatar_path() -> str | None:
         os.environ.get("ProgramData", r"C:\ProgramData"), "Microsoft", "User Account Pictures", "user-192.png"
     )
     return fallback if os.path.isfile(fallback) else None
+
+
+class User(QObject):
+    @qml_property(str, constant=True)
+    def name(self) -> str:
+        return get_windows_username()
+
+    @qml_property(str, constant=True)
+    def email(self) -> str:
+        return get_user_email() or ""
+
+    @qml_property(str, constant=True)
+    def accountType(self) -> str:
+        return get_account_type()
+
+    @qml_property(QUrl, constant=True)
+    def picture(self) -> QUrl:
+        path = get_user_avatar_path()
+        return QUrl.fromLocalFile(path) if path else QUrl()

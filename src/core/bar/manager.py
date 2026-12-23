@@ -56,6 +56,7 @@ class BarManager(QObject):
         self._app.aboutToQuit.connect(self.shutdown)
         self._app.screenAdded.connect(self.on_screens_update)
         self._app.screenRemoved.connect(self.on_screens_update)
+        self._app.primaryScreenChanged.connect(self._on_primary_screen_changed)
         self.config_modified.connect(self.on_config_modified)
 
         # Qt keeps a QScreen per display device, so when Windows hands the devices to other monitors,
@@ -78,6 +79,7 @@ class BarManager(QObject):
         with suppress(TypeError):
             self._app.screenAdded.disconnect(self.on_screens_update)
             self._app.screenRemoved.disconnect(self.on_screens_update)
+            self._app.primaryScreenChanged.disconnect(self._on_primary_screen_changed)
             self.config_modified.disconnect(self.on_config_modified)
 
     @pyqtSlot()
@@ -99,6 +101,11 @@ class BarManager(QObject):
         logging.info("Screens updated. Re-initialising all bars.")
         self._disconnect_reload_signals()
         reload_application("Reloading Application because of screen update.")
+
+    @pyqtSlot(QScreen)
+    def _on_primary_screen_changed(self, screen: QScreen) -> None:
+        if any(bar.enabled and "primary" in bar.screens for bar in self.config.bars.values()):
+            self.on_screens_update(screen)
 
     @pyqtSlot(QRect)
     def _on_screen_geometry_changed(self, _geometry: QRect) -> None:
@@ -232,6 +239,7 @@ class BarManager(QObject):
 
     @pyqtSlot()
     def shutdown(self) -> None:
+        self._disconnect_reload_signals()
         self._qml_timer.stop()
         self._page_out_timer.stop()
         self.close_bars()

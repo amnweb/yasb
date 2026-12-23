@@ -1,4 +1,5 @@
-"""The place each location id shows and its last forecast, kept in weather.json in YASB's app data folder."""
+"""The place each location id shows and its last forecast, kept in services/weather/locations.json in YASB's app data
+folder."""
 
 import json
 import logging
@@ -7,7 +8,7 @@ from typing import Any, cast
 
 from core.utils.system import app_data_path
 
-LOCATION_FILE = "weather.json"
+LOCATION_FILE = "services/weather/locations.json"
 # What a place keeps of the geocoding result it was picked from
 PLACE_FIELDS = ("name", "latitude", "longitude", "country", "admin1", "admin2", "admin3", "timezone")
 COORDINATES = ("latitude", "longitude")

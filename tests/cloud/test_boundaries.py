@@ -29,6 +29,7 @@ ALLOWED_PREFIXES = (
     "core.utils.process",
     # The argparse subclass every yasbc command uses; stdlib only.
     "core.cli.parser",
+    "core.services.user",
     "settings",
 )
 """Everything else in the tree is off limits - bar, widgets, setup, validation, events."""

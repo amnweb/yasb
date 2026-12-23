@@ -311,6 +311,9 @@ kernel32.GetApplicationUserModelId.restype = LONG
 kernel32.GetLogicalDrives.argtypes = []
 kernel32.GetLogicalDrives.restype = DWORD
 
+kernel32.QueryDosDeviceW.argtypes = [LPCWSTR, LPWSTR, DWORD]
+kernel32.QueryDosDeviceW.restype = DWORD
+
 kernel32.GetDriveTypeW.argtypes = [LPCWSTR]
 kernel32.GetDriveTypeW.restype = UINT
 
@@ -319,6 +322,12 @@ kernel32.GetDiskFreeSpaceExW.restype = BOOL
 
 kernel32.GetVolumeInformationW.argtypes = [LPCWSTR, LPWSTR, DWORD, LPDWORD, LPDWORD, LPDWORD, LPWSTR, DWORD]
 kernel32.GetVolumeInformationW.restype = BOOL
+
+kernel32.GetDevicePowerState.argtypes = [HANDLE, POINTER(BOOL)]
+kernel32.GetDevicePowerState.restype = BOOL
+
+kernel32.SetThreadErrorMode.argtypes = [DWORD, LPDWORD]
+kernel32.SetThreadErrorMode.restype = BOOL
 
 kernel32.FindFirstFileExW.argtypes = [LPCWSTR, c_int, POINTER(WIN32_FIND_DATAW), c_int, LPVOID, DWORD]
 kernel32.FindFirstFileExW.restype = HANDLE
@@ -544,6 +553,30 @@ def CreateFile(
     )
 
 
+def DeviceIoControl(
+    hDevice: int,
+    dwIoControlCode: int,
+    lpInBuffer: CArgObject | None,
+    nInBufferSize: int,
+    lpOutBuffer: CArgObject | None,
+    nOutBufferSize: int,
+    lpBytesReturned: CArgObject | None,
+    lpOverlapped: CArgObject | None,
+) -> bool:
+    return bool(
+        kernel32.DeviceIoControl(
+            hDevice,
+            dwIoControlCode,
+            lpInBuffer,
+            nInBufferSize,
+            lpOutBuffer,
+            nOutBufferSize,
+            lpBytesReturned,
+            lpOverlapped,
+        )
+    )
+
+
 def CreateMutex(lpMutexAttributes: int | None, bInitialOwner: bool, lpName: str) -> int:
     return kernel32.CreateMutexW(lpMutexAttributes, bInitialOwner, lpName)
 
@@ -722,6 +755,10 @@ def GetSystemWindowsDirectoryW(lpBuffer: Array[c_wchar], uSize: int) -> int:
     return kernel32.GetSystemWindowsDirectoryW(lpBuffer, uSize)
 
 
+def GetSystemPowerStatus(lpSystemPowerStatus: CArgObject) -> bool:
+    return bool(kernel32.GetSystemPowerStatus(lpSystemPowerStatus))
+
+
 def LocalFree(hMem: object) -> None:
     kernel32.LocalFree(hMem)
 
@@ -750,6 +787,12 @@ def GetApplicationUserModelId(hProcess: int) -> str | None:
 
 def GetLogicalDrives() -> int:
     return kernel32.GetLogicalDrives()
+
+
+def QueryDosDevice(lpDeviceName: str) -> str | None:
+    r"""The device behind a drive such as C:, like \Device\HarddiskVolume3."""
+    buffer = create_unicode_buffer(260)
+    return buffer.value if kernel32.QueryDosDeviceW(lpDeviceName, buffer, len(buffer)) else None
 
 
 def GetDriveType(lpRootPathName: str) -> int:

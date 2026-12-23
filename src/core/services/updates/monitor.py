@@ -16,7 +16,7 @@ from core.utils.worker import run_in_worker
 
 # Each source's module has NAME, installed() and check(), and winget and Scoop have install(ids)
 SOURCES: dict[str, ModuleType] = {"windows": windows, "winget": winget, "scoop": scoop}
-SKIPPED_FILE = "updates_skipped.json"
+SKIPPED_FILE = "services/updates/skipped.json"
 MIN_WINDOWS_INTERVAL_MS = 1800000
 MIN_PACKAGE_INTERVAL_MS = 600000
 MAX_INTERVAL_MS = 604800000

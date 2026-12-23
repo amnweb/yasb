@@ -5,9 +5,15 @@
 The path-traversal cases are the point of this file. Everything else is round-tripping.
 """
 
+import _winapi
 import os
+import stat
+import subprocess
+import sys
 import tempfile
 import zipfile
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 from core.cloud.errors import QuotaExceededError, RestoreError, SnapshotError, UnsafePathError
@@ -351,25 +357,143 @@ def test_rollback_restores_the_original_after_a_mid_restore_failure():
             zf.writestr("config.yaml", "replacement")
             zf.writestr("nested/file.qml", "more")
 
-        # Fail the directory swap, which happens after the old config has been removed.
-        # That is the worst moment for it: the folder is empty and only the safety archive
-        # can put it back.
-        original_replace = os.replace
+        # Fail on the last file, when the old config is out and part of the new one is in.
+        original_rename = os.rename
 
-        def failing_replace(src: object, dst: object, *args: object, **kwargs: object) -> None:
-            raise OSError(5, "simulated failure")
+        def failing_rename(src: Path, dst: Path) -> None:
+            if dst.name == "file.qml":
+                raise OSError(5, "simulated failure")
+            original_rename(src, dst)
 
-        os.replace = failing_replace
+        os.rename = failing_rename
         try:
             restore_archive(archive, target, safety_dir=safety_dir)
             raise AssertionError("the simulated failure did not propagate")
         except RestoreError:
             pass
         finally:
-            os.replace = original_replace
+            os.rename = original_rename
 
         assert (target / "config.yaml").read_bytes() == b"precious original", "rollback did not restore the original"
-        assert not (target / "nested" / "file.qml").exists(), "a partially restored file was left behind"
+        assert not (target / "nested").exists(), "a partially restored folder was left behind"
+        assert sorted(p.name for p in base.iterdir()) == ["config", "safety", "snap.zip"]
+
+
+@contextmanager
+def _terminal(folder: Path) -> Generator[None]:
+    """A program running in `folder`, which keeps Windows from removing it."""
+    with subprocess.Popen(
+        [sys.executable, "-c", "print(flush=True); input()"], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    ) as process:
+        assert process.stdout is not None
+        process.stdout.readline()  # it has the folder open by now
+        yield
+
+
+def test_restore_works_with_a_terminal_open_in_the_folders():
+    with tempfile.TemporaryDirectory() as raw:
+        base = Path(raw)
+        archive = base / "snap.zip"
+        create_archive(_tree(base / "src", CONFIG), archive)
+        target = _tree(base / "config", {"config.yaml": b"old", "themes/yasb.qml": b"old", "themes/later.qml": b"old"})
+
+        for folder in (target, target / "themes"):
+            with _terminal(folder):
+                restore_archive(archive, target)
+
+            assert {
+                p.relative_to(target).as_posix(): p.read_bytes() for p in target.rglob("*") if p.is_file()
+            } == CONFIG
+
+
+def test_a_terminal_in_a_folder_to_remove_stops_the_restore_before_anything_changes():
+    with tempfile.TemporaryDirectory() as raw:
+        base = Path(raw)
+        archive = base / "snap.zip"
+        create_archive(_tree(base / "src", CONFIG), archive)
+        old = {"config.yaml": b"old", "widgets/later/Later.qml": b"old", "widgets/later/parts/Part.qml": b"old"}
+        target = _tree(base / "config", old)
+
+        with _terminal(target / "widgets" / "later" / "parts"):
+            try:
+                restore_archive(archive, target)
+                raise AssertionError("the folder would have stayed behind, empty")
+            except RestoreError as exc:
+                assert "parts is in use" in str(exc)
+        assert {p.relative_to(target).as_posix(): p.read_bytes() for p in target.rglob("*") if p.is_file()} == old
+
+        restore_archive(archive, target)
+        assert not (target / "widgets").exists()
+
+
+def test_restore_removes_folders_that_were_already_empty():
+    with tempfile.TemporaryDirectory() as raw:
+        base = Path(raw)
+        archive = base / "snap.zip"
+        create_archive(_tree(base / "src", CONFIG), archive)
+        target = _tree(base / "config", {"config.yaml": b"old"})
+        (target / "widgets" / "left" / "behind").mkdir(parents=True)
+
+        restore_archive(archive, target)
+
+        assert sorted(p.name for p in target.iterdir()) == ["assets", "config.yaml", "scripts", "themes"]
+
+
+def test_a_file_in_use_stops_the_restore_before_anything_changes():
+    with tempfile.TemporaryDirectory() as raw:
+        base = Path(raw)
+        archive = base / "snap.zip"
+        create_archive(_tree(base / "src", CONFIG), archive)
+        old = {"config.yaml": b"old", "themes/yasb.qml": b"old"}
+        target = _tree(base / "config", old)
+
+        with open(target / "themes" / "yasb.qml", "rb"):
+            try:
+                restore_archive(archive, target, safety_dir=base / "safety")
+                raise AssertionError("a file in use was replaced")
+            except RestoreError as exc:
+                assert "yasb.qml is in use" in str(exc)
+
+        assert {p.relative_to(target).as_posix(): p.read_bytes() for p in target.rglob("*") if p.is_file()} == old
+        assert not (base / "safety").exists(), "a refused restore pushed out an older safety copy"
+
+
+def test_restore_replaces_read_only_files_and_leaves_git_alone():
+    with tempfile.TemporaryDirectory() as raw:
+        base = Path(raw)
+        archive = base / "snap.zip"
+        create_archive(_tree(base / "src", CONFIG), archive)
+        target = _tree(base / "config", {"config.yaml": b"old", "later.qml": b"old", ".git/objects/ab": b"history"})
+        (target / ".git" / "refs").mkdir()
+        for name in ("config.yaml", "later.qml", ".git/objects/ab"):
+            (target / name).chmod(stat.S_IREAD)
+
+        restore_archive(archive, target)
+
+        assert (target / "config.yaml").read_bytes() == CONFIG["config.yaml"]
+        assert not (target / "later.qml").exists()
+        assert (target / ".git" / "objects" / "ab").read_bytes() == b"history"
+        assert (target / ".git" / "refs").is_dir(), "git needs this folder even when it is empty"
+        assert sorted(p.name for p in base.iterdir()) == ["config", "snap.zip", "src"]
+
+
+def test_restore_into_a_linked_folder_and_past_a_link_inside_it():
+    with tempfile.TemporaryDirectory() as raw:
+        base = Path(raw)
+        archive = base / "snap.zip"
+        create_archive(_tree(base / "src", CONFIG), archive)
+        dotfiles = _tree(base / "dotfiles" / "yasb", {"config.yaml": b"old"})
+        elsewhere = _tree(base / "elsewhere", {"mine.txt": b"not part of the config"})
+        target = base / "config"
+        _winapi.CreateJunction(str(dotfiles), str(target))
+        _winapi.CreateJunction(str(elsewhere), str(dotfiles / "themes"))
+
+        restore_archive(archive, target)
+
+        assert target.is_junction(), "the link was replaced by a folder"
+        assert (dotfiles / "config.yaml").read_bytes() == CONFIG["config.yaml"]
+        assert not (dotfiles / "themes").is_junction()
+        assert [p.name for p in elsewhere.iterdir()] == ["mine.txt"], "a restore reached through a link"
 
 
 # --- User exclude rules ------------------------------------------------------------------
@@ -466,7 +590,7 @@ def test_an_explicit_rule_naming_config_still_cannot_exclude_it():
 
 
 def test_a_failed_rollback_is_reported_not_swallowed():
-    """The folder is emptied before the swap, so if the copy will not go back either the
+    """The old files are moved out before the new ones go in, so if they will not go back the
     user is left with nothing and no idea the safety archive exists. That has to reach the
     error they see, because there is no log in a GUI build to find it in."""
     with tempfile.TemporaryDirectory() as raw:
@@ -478,29 +602,27 @@ def test_a_failed_rollback_is_reported_not_swallowed():
         with zipfile.ZipFile(archive, "w") as zf:
             zf.writestr("config.yaml", "replacement")
 
-        original_replace = os.replace
-        original_extractall = zipfile.ZipFile.extractall
+        original_rename = os.rename
 
-        def failing_replace(src: object, dst: object, *args: object, **kwargs: object) -> None:
-            raise OSError(5, "simulated failure")
+        def failing_rename(src: Path, dst: Path) -> None:
+            if src != dst and dst == target.resolve() / "config.yaml":
+                raise OSError(5, "simulated failure")  # neither the new file nor the old one goes in
+            original_rename(src, dst)
 
-        def failing_extractall(self: zipfile.ZipFile, *args: object, **kwargs: object) -> None:
-            raise OSError(5, "the rollback failed too")
-
-        os.replace = failing_replace
-        zipfile.ZipFile.extractall = failing_extractall
+        os.rename = failing_rename
         try:
             restore_archive(archive, target, safety_dir=safety_dir)
             raise AssertionError("the failure did not propagate")
         except RestoreError as exc:
             message = str(exc)
         finally:
-            os.replace = original_replace
-            zipfile.ZipFile.extractall = original_extractall
+            os.rename = original_rename
 
         assert "could not be put back" in message, message
         assert "safety" in message, "the message does not say where the copy is"
         assert list(safety_dir.glob("config-*.zip")), "no safety archive was written"
+        kept = [path.read_bytes() for path in base.glob(".config.restore-*-old/config.yaml")]
+        assert kept == [b"precious original"], "the files that would not go back were deleted"
 
 
 def test_extract_archive_writes_the_snapshot_into_the_folder():

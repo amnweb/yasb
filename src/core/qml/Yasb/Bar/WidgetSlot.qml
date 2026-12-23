@@ -35,8 +35,8 @@ Item {
         return null
     }
 
-    implicitWidth: vertical ? (bar ? bar.width : 0) : contentLength
-    implicitHeight: vertical ? contentLength : (bar ? bar.height : 0)
+    implicitWidth: vertical ? (bar ? bar.width - bar.leftPadding - bar.rightPadding : 0) : contentLength
+    implicitHeight: vertical ? contentLength : (bar ? bar.height - bar.topPadding - bar.bottomPadding : 0)
 
     Component.onCompleted: {
         if (!bar)

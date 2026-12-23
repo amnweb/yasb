@@ -1,13 +1,11 @@
-import logging
 import threading
-import urllib.error
 from typing import Any
 
 from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QDesktopServices, QGuiApplication
 
 from core.services.github import auth
-from core.services.github.api import GitHubDataManager
+from core.services.github.api import GitHubDataManager, NotificationsCallback
 from core.utils.qml import qml_property
 
 MIN_INTERVAL_MS = 60000
@@ -85,7 +83,7 @@ class GitHubNotifications(QObject):
     stateChanged = pyqtSignal()
     settingsChanged = pyqtSignal()
     authChanged = pyqtSignal()
-    _fetched = pyqtSignal(int, object, str, bool)
+    _updated = pyqtSignal()
     _authEvent = pyqtSignal(int, str, object)
 
     token = _setting(str, "token", settingsChanged)
@@ -105,32 +103,30 @@ class GitHubNotifications(QObject):
             "reasonFilters": [],
             "showCommentCount": True,
         }
-        self._token: str = ""
         self._from_sign_in = False
-        self._rejected = False
-        self._all: list[dict[str, Any]] = []
         self._notifications: list[dict[str, Any]] = []
         self._unread_count = 0
         self._loading = False
         self._error = ""
-        self._request = 0
+        self._needs_sign_in = True
         self._auth_session: int = 0
         self._auth_busy = False
         self._auth_code = ""
         self._auth_url = ""
-        self._fetched.connect(self._receive)
+        self._updated.connect(self._publish)
         self._authEvent.connect(self._receive_auth)
+
+        # The manager calls it on the thread that changed its data, which may be a fetch's
+        callback: NotificationsCallback = lambda _data: self._updated.emit()
+        GitHubDataManager.register_callback(callback)
+        self.destroyed.connect(lambda: GitHubDataManager.unregister_callback(callback))
 
         # QML sets the settings after creating the object, so the first fetch waits for them
         self._fetch_timer = QTimer(self)
         self._fetch_timer.setSingleShot(True)
         self._fetch_timer.setInterval(0)
-        self._fetch_timer.timeout.connect(self.refresh)
+        self._fetch_timer.timeout.connect(self._apply)
         self._fetch_timer.start()
-        self._poll_timer = QTimer(self)
-        self._poll_timer.setInterval(self._settings["updateInterval"])
-        self._poll_timer.timeout.connect(self.refresh)
-        self._poll_timer.start()
 
     def setting(self, name: str) -> Any:
         return self._settings[name]
@@ -144,9 +140,7 @@ class GitHubNotifications(QObject):
             return
         self._settings[name] = value
         self.settingsChanged.emit()
-        if name == "updateInterval":
-            self._poll_timer.setInterval(value)
-        elif name in REFETCH_SETTINGS:
+        if name == "updateInterval" or name in REFETCH_SETTINGS:
             self._fetch_timer.start()
         else:
             self._publish()
@@ -170,7 +164,7 @@ class GitHubNotifications(QObject):
     # No token, or GitHub rejected the one from YASB's own sign-in
     @qml_property(bool, notify=stateChanged)
     def needsSignIn(self) -> bool:
-        return not self._token or (self._rejected and self._from_sign_in)
+        return self._needs_sign_in
 
     @qml_property(bool, notify=authChanged)
     def authBusy(self) -> bool:
@@ -188,64 +182,28 @@ class GitHubNotifications(QObject):
 
     @pyqtSlot()
     def refresh(self) -> None:
-        self._request += 1
-        token, from_sign_in = self._resolve_token()
-        if token != self._token:
-            self._token, self._from_sign_in, self._rejected, self._all = token, from_sign_in, False, []
-            self._publish()
-        self._loading = bool(token)
-        self.stateChanged.emit()
-        if not token:
-            return
-        request, maximum, comments = (
-            self._request,
-            self._settings["maxNotifications"],
-            self._settings["showCommentCount"],
+        # A sign-in saved since the last fetch is used from now on
+        if not self._apply():
+            GitHubDataManager.refresh()
+
+    def _apply(self) -> bool:
+        """Gives the manager this widget's token and settings; True when that started a fetch."""
+        self._fetch_timer.stop()
+        token, self._from_sign_in = self._resolve_token()
+        started = GitHubDataManager.initialize(
+            token,
+            only_unread=False,
+            max_notification=self._settings["maxNotifications"],
+            update_interval=self._settings["updateInterval"] // 1000,
+            show_comment_count=self._settings["showCommentCount"],
         )
-
-        def fetch() -> None:
-            data, error, rejected = None, "", False
-            try:
-                data = GitHubDataManager.fetch_all_notifications(token, maximum, comments)
-            except urllib.error.HTTPError as e:
-                error, rejected = f"GitHub returned HTTP {e.code}.", e.code == 401
-            except TimeoutError:
-                error = "GitHub took too long to respond."
-            except OSError:
-                # URLError, connection resets and SSL errors
-                error = "Could not connect to GitHub."
-            except Exception:
-                error = "Could not fetch GitHub notifications."
-                logging.exception(error)
-            try:
-                self._fetched.emit(request, data, error, rejected)
-            except RuntimeError:
-                # The widget was destroyed while GitHub answered
-                pass
-
-        threading.Thread(target=fetch, daemon=True).start()
-
-    @pyqtSlot(int, object, str, bool)
-    def _receive(self, request: int, data: list[dict[str, Any]] | None, error: str, rejected: bool) -> None:
-        if request != self._request:
-            return
-        self._rejected = rejected
-        if rejected:
-            data = []
-            error = (
-                "GitHub signed YASB out. Sign in again."
-                if self._from_sign_in
-                else "GitHub rejected the token. Update or remove it."
-            )
-        if data is not None:
-            self._all = data
-            self._publish()
-        self._loading, self._error = False, error
-        self.stateChanged.emit()
+        self._publish()
+        return started
 
     def _publish(self) -> None:
         reasons = {reason.lower() for reason in self._settings["reasonFilters"] if reason}
-        items = [item for item in self._all if not reasons or item.get("reason", "").lower() in reasons]
+        everything = GitHubDataManager.get_data()
+        items = [item for item in everything if not reasons or item.get("reason", "").lower() in reasons]
         unread_count = sum(bool(item.get("unread")) for item in items)
         if self._settings["onlyUnread"]:
             items = [item for item in items if item.get("unread")]
@@ -259,33 +217,41 @@ class GitHubNotifications(QObject):
             self._notifications, self._unread_count = notifications, unread_count
             self.dataChanged.emit()
 
-    def _mark_read(self, ids: set[str]) -> None:
-        self._all = [{**item, "unread": False} if item.get("id") in ids else item for item in self._all]
-        self._publish()
+        loading, error, rejected = GitHubDataManager.get_state()
+        if rejected:
+            error = (
+                "GitHub signed YASB out. Sign in again."
+                if self._from_sign_in
+                else "GitHub rejected the token. Update or remove it."
+            )
+        needs_sign_in = not GitHubDataManager.get_token() or (rejected and self._from_sign_in)
+        if (loading, error, needs_sign_in) != (self._loading, self._error, self._needs_sign_in):
+            self._loading = loading
+            self._error = error
+            self._needs_sign_in = needs_sign_in
+            self.stateChanged.emit()
 
     @pyqtSlot(str)
     def markRead(self, notification_id: str) -> None:
-        if self._token:
-            self._mark_read({notification_id})
-            GitHubDataManager.mark_as_read(notification_id, token=self._token)
+        if token := GitHubDataManager.get_token():
+            GitHubDataManager.mark_as_read(notification_id, token=token)
 
     @pyqtSlot()
     def markAllRead(self) -> None:
-        if not self._token:
+        token = GitHubDataManager.get_token()
+        if not token:
             return
         if self._settings["reasonFilters"]:
             # GitHub can only mark everything read, which would include notifications this widget hides
-            ids = {item["id"] for item in self._notifications if item.get("unread")}
-            self._mark_read(ids)
-            for notification_id in ids:
-                GitHubDataManager.mark_as_read(notification_id, token=self._token)
+            for notification_id in {item["id"] for item in self._notifications if item.get("unread")}:
+                GitHubDataManager.mark_as_read(notification_id, token=token)
         else:
-            self._mark_read({item["id"] for item in self._all})
-            GitHubDataManager.mark_all_as_read(self._token)
+            GitHubDataManager.mark_all_as_read(token)
 
     @pyqtSlot(str)
     def openNotification(self, notification_id: str) -> None:
-        item = next((item for item in self._all if item.get("id") == notification_id), None)
+        everything = GitHubDataManager.get_data()
+        item = next((item for item in everything if item.get("id") == notification_id), None)
         if item is None:
             return
         url = QUrl(item.get("url", ""))

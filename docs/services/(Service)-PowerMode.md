@@ -58,4 +58,4 @@ PowerModes has no signals.
 
 ## Used by
 
-No YASB widget uses it.
+YASB's own Battery widget, listed in [Widgets](./Widgets).

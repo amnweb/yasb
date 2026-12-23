@@ -1,9 +1,12 @@
 # pyright: reportPrivateUsage=false
 
+import contextlib
 import threading
 import urllib.error
+import urllib.request
 from collections.abc import Callable, Iterator
 from email.message import Message
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -53,7 +56,8 @@ SAMPLE: list[dict[str, Any]] = [
     },
 ]
 
-type Fetch = Callable[[str, int, bool], list[dict[str, Any]]]
+# GitHubDataManager._get_all_notifications: token, only unread, maximum, reason filters, comment count
+type Fetch = Callable[..., list[dict[str, Any]]]
 
 
 def until(condition: Callable[[], Any]) -> None:
@@ -83,22 +87,46 @@ class GitHub:
         self.read: list[tuple[str, str | None]] = []
         self.all_read: list[str] = []
         self.fetch: Fetch = sample
-        monkeypatch.setattr(GitHubDataManager, "fetch_all_notifications", staticmethod(self._fetch))
-        monkeypatch.setattr(GitHubDataManager, "mark_as_read", staticmethod(self._mark_read))
-        monkeypatch.setattr(GitHubDataManager, "mark_all_as_read", staticmethod(self.all_read.append))
+        # GitHub itself is left out; the manager's shared data and callbacks are real
+        monkeypatch.setattr(GitHubDataManager, "_get_all_notifications", staticmethod(self._fetch))
+        monkeypatch.setattr(urllib.request, "urlopen", self._send)
 
-    def _fetch(self, token: str, maximum: int, comments: bool) -> list[dict[str, Any]]:
+    def _fetch(self, token: str, *args: Any) -> list[dict[str, Any]]:
         self.tokens.append(token)
-        return self.fetch(token, maximum, comments)
+        return self.fetch(token, *args)
 
-    def _mark_read(self, notification_id: str, token: str | None = None) -> None:
-        self.read.append((notification_id, token))
+    def _send(self, request: urllib.request.Request, timeout: float) -> contextlib.nullcontext[None]:
+        """Marking read: a PATCH of one thread, or a PUT of them all."""
+        token = str(request.get_header("Authorization", "")).removeprefix("token ")
+        if request.get_method() == "PATCH":
+            self.read.append((request.full_url.rsplit("/", 1)[-1], token))
+        else:
+            self.all_read.append(token)
+        return contextlib.nullcontext()
 
 
 @pytest.fixture
-def github(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -> GitHub:
+def github(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -> Iterator[GitHub]:
     monkeypatch.setattr(auth, "get_saved_token", lambda: "")
-    return GitHub(monkeypatch)
+    # Each test starts with a manager no earlier test set up
+    fresh: dict[str, Any] = {
+        "_shared_data": [],
+        "_callbacks": [],
+        "_timer": None,
+        "_token": None,
+        "_only_unread": True,
+        "_max_notification": 50,
+        "_reason_filters": None,
+        "_show_comment_count": False,
+        "_fetch_running": False,
+        "_request": 0,
+        "_error": "",
+        "_rejected": False,
+    }
+    for name, value in fresh.items():
+        monkeypatch.setattr(GitHubDataManager, name, value)
+    yield GitHub(monkeypatch)
+    GitHubDataManager.stop()
 
 
 @pytest.fixture
@@ -110,8 +138,12 @@ def service(github: GitHub) -> Iterator[GitHubNotifications]:
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
 
 
+def applied(service: GitHubNotifications) -> Callable[[], bool]:
+    return lambda: not service._fetch_timer.isActive()
+
+
 def settled(service: GitHubNotifications) -> Callable[[], bool]:
-    return lambda: not service.property("loading") and bool(service._request)
+    return lambda: applied(service)() and not service.property("loading")
 
 
 @pytest.mark.parametrize(
@@ -221,7 +253,7 @@ def test_a_rejected_sign_in_asks_to_sign_in_again(github: GitHub, monkeypatch: p
 
 def test_no_token_asks_to_sign_in_without_fetching(github: GitHub):
     service = GitHubNotifications()
-    until(lambda: service._request)
+    until(applied(service))
     assert service.property("needsSignIn") and not service.property("loading") and github.tokens == []
     service.deleteLater()
 
@@ -250,7 +282,9 @@ def test_marking_read_updates_the_filtered_view(github: GitHub, service: GitHubN
     until(settled(service))
     service.markRead("1")
     assert [item["id"] for item in service.property("notifications")] == ["2"]
-    assert service.property("unreadCount") == 1 and github.read == [("1", TOKEN)]
+    assert service.property("unreadCount") == 1
+    # GitHub is told in the background
+    until(lambda: github.read == [("1", TOKEN)])
     service.setProperty("onlyUnread", False)
     assert [item["unread"] for item in service.property("notifications")] == [False, True]
 
@@ -258,7 +292,9 @@ def test_marking_read_updates_the_filtered_view(github: GitHub, service: GitHubN
 def test_mark_all_read_marks_everything_without_filters(github: GitHub, service: GitHubNotifications):
     until(settled(service))
     service.markAllRead()
-    assert service.property("unreadCount") == 0 and github.all_read == [TOKEN] and github.read == []
+    assert service.property("unreadCount") == 0
+    until(lambda: github.all_read == [TOKEN])
+    assert github.read == []
 
 
 def test_mark_all_read_with_reason_filters_leaves_hidden_notifications_unread(
@@ -267,12 +303,41 @@ def test_mark_all_read_with_reason_filters_leaves_hidden_notifications_unread(
     service.setProperty("reasonFilters", ["mention"])
     until(settled(service))
     service.markAllRead()
-    assert github.all_read == [] and github.read == [("2", TOKEN)]
+    until(lambda: github.read == [("2", TOKEN)])
+    assert github.all_read == []
     service.setProperty("reasonFilters", [])
     assert [item["unread"] for item in service.property("notifications")] == [True, False]
 
 
-def device_code(_name: str = "notifications") -> dict[str, Any]:
+def test_every_bar_shares_one_fetch_and_what_is_read(github: GitHub):
+    first, second = GitHubNotifications(), GitHubNotifications()
+    first.setProperty("token", TOKEN)
+    second.setProperty("token", TOKEN)
+    # Filters stay each bar's own
+    second.setProperty("onlyUnread", True)
+    until(lambda: settled(first)() and settled(second)())
+    assert github.tokens == [TOKEN]
+    first.markRead("1")
+    assert [item["id"] for item in second.property("notifications")] == ["2"]
+    second.markAllRead()
+    assert first.property("unreadCount") == 0 and second.property("notifications") == []
+    until(lambda: github.read == [("1", TOKEN)] and github.all_read == [TOKEN])
+    first.deleteLater()
+    second.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+    # The timer stops with the last bar
+    assert GitHubDataManager._timer is None
+
+
+def test_a_saved_token_is_encrypted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    file = tmp_path / "token"
+    monkeypatch.setattr(auth, "_TOKEN_FILE", file)
+    auth.save_token("gho_secret")
+    assert b"gho_secret" not in file.read_bytes()
+    assert auth.get_saved_token() == "gho_secret"
+
+
+def device_code() -> dict[str, Any]:
     return {"device_code": "device", "user_code": "TEST-CODE", "verification_uri": "https://github.com/login/device"}
 
 
@@ -313,7 +378,7 @@ def test_a_sign_in_saves_the_token_on_the_gui_thread_and_fetches(
     monkeypatch.setattr(auth, "poll_for_token", poll)
     monkeypatch.setattr(auth, "save_token", save)
     service = GitHubNotifications()
-    until(lambda: service._request)
+    until(applied(service))
     monkeypatch.setattr(auth, "get_saved_token", lambda: saved[-1][0] if saved else "")
     service.signIn()
     until(lambda: github.tokens == ["new-token"] and settled(service)())

@@ -10,7 +10,7 @@ from PyQt6.QtGui import QImage, QImageIOHandler, QImageReader
 from core.utils.qml import qml_property
 from core.utils.system import app_data_path
 
-FOLDER = app_data_path("wallpaper_thumbnails")
+FOLDER = app_data_path("services/wallpapers/thumbnails")
 MAX_BYTES = 100 * 1024 * 1024
 MAX_AGE_SECONDS = 30 * 24 * 60 * 60
 CACHE_VERSION = 1

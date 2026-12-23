@@ -8,8 +8,18 @@ from ctypes import byref, c_long, c_void_p, create_string_buffer, sizeof, wstrin
 from ctypes.wintypes import DWORD, ULONG
 from dataclasses import dataclass
 
-from core.utils.win32.bindings.kernel32 import kernel32
-from core.utils.win32.bindings.setupapi import setupapi
+from core.utils.win32.bindings.kernel32 import (
+    CloseHandle,
+    CreateFile,
+    DeviceIoControl,
+    GetSystemPowerStatus,
+)
+from core.utils.win32.bindings.setupapi import (
+    SetupDiDestroyDeviceInfoList,
+    SetupDiEnumDeviceInterfaces,
+    SetupDiGetClassDevs,
+    SetupDiGetDeviceInterfaceDetail,
+)
 from core.utils.win32.constants import (
     AC_LINE_ONLINE,
     BATTERY_CHARGING,
@@ -126,9 +136,7 @@ class BatteryAPI:
         if self._device_path:
             return self._device_path
 
-        h_dev_info = setupapi.SetupDiGetClassDevsW(
-            byref(self._battery_guid), None, None, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE
-        )
+        h_dev_info = SetupDiGetClassDevs(byref(self._battery_guid), None, None, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE)
 
         if h_dev_info == INVALID_HANDLE_VALUE:
             return None
@@ -137,15 +145,11 @@ class BatteryAPI:
             interface_data = SP_DEVICE_INTERFACE_DATA()
             interface_data.cbSize = sizeof(SP_DEVICE_INTERFACE_DATA)
 
-            if not setupapi.SetupDiEnumDeviceInterfaces(
-                h_dev_info, None, byref(self._battery_guid), 0, byref(interface_data)
-            ):
+            if not SetupDiEnumDeviceInterfaces(h_dev_info, None, byref(self._battery_guid), 0, byref(interface_data)):
                 return None
 
             required_size = DWORD(0)
-            setupapi.SetupDiGetDeviceInterfaceDetailW(
-                h_dev_info, byref(interface_data), None, 0, byref(required_size), None
-            )
+            SetupDiGetDeviceInterfaceDetail(h_dev_info, byref(interface_data), None, 0, byref(required_size), None)
 
             if required_size.value == 0:
                 return None
@@ -156,9 +160,7 @@ class BatteryAPI:
             detail_data = ctypes.cast(buffer, ctypes.POINTER(SP_DEVICE_INTERFACE_DETAIL_DATA_W))
             detail_data.contents.cbSize = 8 if sizeof(c_void_p) == 8 else 6
 
-            if not setupapi.SetupDiGetDeviceInterfaceDetailW(
-                h_dev_info, byref(interface_data), buffer, buffer_size, None, None
-            ):
+            if not SetupDiGetDeviceInterfaceDetail(h_dev_info, byref(interface_data), buffer, buffer_size, None, None):
                 return None
 
             path_offset = 4
@@ -167,12 +169,12 @@ class BatteryAPI:
             return device_path
 
         finally:
-            setupapi.SetupDiDestroyDeviceInfoList(h_dev_info)
+            SetupDiDestroyDeviceInfoList(h_dev_info)
 
     def _get_basic_status(self) -> tuple[int, bool, bool, int] | None:
         """Get basic battery status from GetSystemPowerStatus."""
         status = SYSTEM_POWER_STATUS()
-        if not kernel32.GetSystemPowerStatus(byref(status)):
+        if not GetSystemPowerStatus(byref(status)):
             return None
 
         if (status.BatteryFlag & BATTERY_FLAG_NO_BATTERY) or status.BatteryLifePercent == BATTERY_PERCENTAGE_UNKNOWN:
@@ -193,7 +195,7 @@ class BatteryAPI:
         """Get extended battery info via IOCTL."""
         result = BatteryExtendedInfo()
 
-        h_battery = kernel32.CreateFileW(
+        h_battery = CreateFile(
             device_path,
             GENERIC_READ | GENERIC_WRITE,
             FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -211,7 +213,7 @@ class BatteryAPI:
             wait_timeout = ULONG(0)
             battery_tag = ULONG(0)
 
-            if not kernel32.DeviceIoControl(
+            if not DeviceIoControl(
                 h_battery,
                 IOCTL_BATTERY_QUERY_TAG,
                 byref(wait_timeout),
@@ -232,7 +234,7 @@ class BatteryAPI:
             query_info.AtRate = 0
 
             battery_info = BATTERY_INFORMATION()
-            if kernel32.DeviceIoControl(
+            if DeviceIoControl(
                 h_battery,
                 IOCTL_BATTERY_QUERY_INFORMATION,
                 byref(query_info),
@@ -262,7 +264,7 @@ class BatteryAPI:
             wait_status.HighCapacity = 0xFFFFFFFF
 
             battery_status = BATTERY_STATUS()
-            if kernel32.DeviceIoControl(
+            if DeviceIoControl(
                 h_battery,
                 IOCTL_BATTERY_QUERY_STATUS,
                 byref(wait_status),
@@ -287,7 +289,7 @@ class BatteryAPI:
             # Query temperature if supported
             query_info.InformationLevel = BATTERY_INFO_LEVEL_TEMPERATURE
             temperature = ULONG(0)
-            if kernel32.DeviceIoControl(
+            if DeviceIoControl(
                 h_battery,
                 IOCTL_BATTERY_QUERY_INFORMATION,
                 byref(query_info),
@@ -309,7 +311,7 @@ class BatteryAPI:
                 logging.warning("Error getting extended battery info: %s", e)
                 self._last_error_logged = True
         finally:
-            kernel32.CloseHandle(h_battery)
+            CloseHandle(h_battery)
 
         return result
 
@@ -359,7 +361,7 @@ class BatteryAPI:
     def is_available(self) -> bool:
         """Check if a battery is present in the system."""
         status = SYSTEM_POWER_STATUS()
-        if not kernel32.GetSystemPowerStatus(byref(status)):
+        if not GetSystemPowerStatus(byref(status)):
             return False
         return not (
             (status.BatteryFlag & BATTERY_FLAG_NO_BATTERY) or status.BatteryLifePercent == BATTERY_PERCENTAGE_UNKNOWN

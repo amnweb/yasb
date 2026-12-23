@@ -30,3 +30,5 @@ def set_defaults():
     os.environ["QT_QPA_DISABLE_REDIRECTION_SURFACE"] = "1"
     # Qt reads it from the C runtime's copy of the environment, programs YASB starts get Windows' copy
     SetEnvironmentVariable("QT_QPA_DISABLE_REDIRECTION_SURFACE", None)
+    os.environ.setdefault("QT_D3D_NO_VBLANK_THREAD", "1")
+    SetEnvironmentVariable("QT_D3D_NO_VBLANK_THREAD", None)

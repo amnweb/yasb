@@ -16,7 +16,7 @@ TextField {
         }
     }
 
-    AddonsMenu {
+    FadeMenu {
         id: textMenu
 
         readonly property bool selected: field.selectedText.length > 0

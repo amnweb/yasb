@@ -38,7 +38,7 @@ class BackupModel(QAbstractListModel):
                 device = snapshot.device_name or "Unknown PC"
                 version = snapshot.app_version or "Unknown"
                 when = relative_time(snapshot.created_at)
-                return f"{when} - {format_size(snapshot.size_bytes)} - {device} (v{version})"
+                return f"{when}  ·  {format_size(snapshot.size_bytes)}  ·  {device}  ·  v{version}"
             case "shareUrl":
                 return snapshot.share_url
             case _:

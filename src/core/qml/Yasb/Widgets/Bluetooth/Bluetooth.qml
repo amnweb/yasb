@@ -36,7 +36,7 @@ Item {
         property string onIcon: "\ue702"
         property string connectedIcon: "\ue702"
         property int popupWidth: 344
-        // Popup alignment relative to the widget on a horizontal bar: left, right or center
+        // Where the popup lines up with the widget: left, center or right; top, center or bottom on a vertical bar
         property string popupAlignment: "center"
         // Scroll the device list when it exceeds this height
         property int maxListHeight: 320
@@ -147,31 +147,7 @@ Item {
     }
 
     function placePopup() {
-        const start = mapToGlobal(0, 0)
-        const gap = settings.popupGap
-        const margin = 8
-        let px
-        let py
-        switch (edge) {
-        case "left":
-            px = start.x + width + gap
-            py = start.y + (height - popup.height) / 2
-            break
-        case "right":
-            px = start.x - popup.width - gap
-            py = start.y + (height - popup.height) / 2
-            break
-        default:
-            px = settings.popupAlignment === "left" ? start.x
-                : settings.popupAlignment === "right" ? start.x + width - popup.width : start.x + (width - popup.width) / 2
-            py = edge === "bottom" ? start.y - popup.height - gap : start.y + height + gap
-            break
-        }
-        const screen = bluetooth.Screen
-        px = Math.max(screen.virtualX + margin, Math.min(px, screen.virtualX + screen.width - popup.width - margin))
-        py = Math.max(screen.virtualY + margin, Math.min(py, screen.virtualY + screen.desktopAvailableHeight - popup.height - margin))
-        popup.x = Math.round(px)
-        popup.y = Math.round(py)
+        popup.place(bluetooth, edge, settings.popupGap, settings.popupAlignment)
     }
 
     function togglePopup() {

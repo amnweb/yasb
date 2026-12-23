@@ -33,9 +33,7 @@ Item {
 
     function openPanel() {
         closeTimer.stop()
-        const start = mapToGlobal(0, 0)
-        panel.x = Math.round(start.x + (width - panel.width) / 2)
-        panel.y = bar.edge === "bottom" ? start.y - panel.height : start.y + height
+        panel.place(root, bar.edge, 0, "center")
         panel.show()
         reveal.to = 1
         reveal.restart()
@@ -142,8 +140,29 @@ example does.
 
 ## PopupWindow
 
-PopupWindow has all of [Window](https://doc.qt.io/qt-6/qml-qtquick-window.html)'s properties, functions and signals,
-and adds none of its own. It changes these defaults:
+PopupWindow has all of [Window](https://doc.qt.io/qt-6/qml-qtquick-window.html)'s properties, functions and signals.
+
+### Properties
+
+#### horizontalOffset, verticalOffset : real
+
+How far `place()` moves the window, in pixels, from where it puts it next to the bar. The window still stays on screen.
+
+Default: `0`
+
+### Functions
+
+#### place(item: Item, edge: string, gap: real, alignment: string)
+
+Sets `x` and `y` to put the window next to the bar. The window is `gap` pixels past `item`, on the side away from the
+bar's `edge`, which is `bar.edge`. `alignment` lines it up with `item` along the bar: `"left"`, `"center"` or
+`"right"` on a top or bottom bar, `"top"`, `"center"` or `"bottom"` on a left or right bar. A value for the other kind
+of bar centres it. Then `place()` adds `horizontalOffset` and `verticalOffset` and keeps the window 8 pixels inside
+the screen.
+
+### Changed defaults
+
+PopupWindow changes these defaults of Window:
 
 #### flags
 

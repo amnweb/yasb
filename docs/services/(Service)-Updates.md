@@ -108,7 +108,7 @@ The versions skipped, each an object:
 - `version` : string, the version skipped.
 
 Skipped versions are shared by all AvailableUpdates objects, and saved in
-`%LOCALAPPDATA%\YASB\updates_skipped.json`.
+`%LOCALAPPDATA%\YASB\services\updates\skipped.json`.
 
 ### Functions
 

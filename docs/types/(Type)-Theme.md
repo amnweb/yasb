@@ -216,7 +216,7 @@ Default: `dark ? "#FCE100" : "#9D5D00"`
 
 #### critical : color
 
-Default: `dark ? "#FF99A4" : "#C42B1C"`
+Default: `dark ? "#FF6464" : "#C42B1C"`
 
 ## Bar
 

@@ -23,7 +23,7 @@ from core.utils.shell_utils import shell_open
 from core.utils.system import app_data_path
 from core.utils.win32.window_actions import force_foreground_focus
 
-LAYOUT_FILE = "launchpad.json"
+LAYOUT_FILE = "services/launchpad/layout.json"
 NEW_GROUP = "New group"
 ACTIONS = ("run_as_admin", "open_file_location", "uninstall")
 ROLES = ("group", "appId", "name", "apps")
