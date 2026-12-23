@@ -31,7 +31,7 @@ Default: `{}`
 
 #### connected : bool `read-only`
 
-`true` when komorebi is running and YASB receives its events.
+`true` when komorebi is running and YASB has its state.
 
 #### monitorIndex : int `read-only`
 
@@ -43,7 +43,7 @@ komorebi's number for the bar's monitor, from 0. `-1` when komorebi doesn't mana
 
 #### paused : bool `read-only`
 
-`true` when komorebi is paused.
+`true` when komorebi is paused. It doesn't switch workspaces until it resumes.
 
 #### workspaces : list `read-only`
 

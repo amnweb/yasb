@@ -189,7 +189,7 @@ class KomorebiWorkspacesModel(QObject):
         self.settingsChanged.emit()
         self._publish()
 
-    # Whether komorebi is running and YASB gets its events
+    # Whether komorebi is running and YASB has its state
     @qml_property(bool, notify=dataChanged)
     def connected(self) -> bool:
         return self._connected
@@ -204,7 +204,7 @@ class KomorebiWorkspacesModel(QObject):
     def floatOverride(self) -> bool:
         return self._float_override
 
-    # Whether komorebi is paused and leaves windows alone
+    # Whether komorebi is paused, when it leaves windows alone and doesn't switch workspaces
     @qml_property(bool, notify=dataChanged)
     def paused(self) -> bool:
         return self._paused

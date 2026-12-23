@@ -221,16 +221,31 @@ class KomorebiEventListener(QThread):
 
     def _wait_until_komorebi_online(self):
         warned = False
+        paused = False
         while self._app_running:
             # Stays empty while komorebi isn't running, which is no fault, such as after quitting it
             error_message = ""
             if is_process_running("komorebi.exe"):
+                state = self._komorebic.query_state()
+                if state is not None and state.get("is_paused"):
+                    # Komorebi ignores subscribe while paused, but komorebic still reports success
+                    if not paused:
+                        logging.info("Komorebi is paused, YASB connects once it resumes")
+                        paused = True
+                    self.state_changed.emit(state)
+                    if self._stop_event.wait(5):
+                        return
+                    continue
                 stderr, proc = self._komorebic.wait_until_subscribed_to_pipe(self.pipe_name)
                 if proc.returncode == 0:
                     break
                 stderr_str = " ".join(stderr.decode("utf-8").replace("\n", " ").replace("\r", " ").split())
                 if "(os error 10061)" not in stderr_str:
                     error_message = stderr_str
+            if paused:
+                # Komorebi quit while it was paused
+                paused = False
+                self.state_changed.emit(None)
             if not warned:
                 if error_message:
                     logging.warning("Komorebi failed to subscribe named pipe. %s", error_message)

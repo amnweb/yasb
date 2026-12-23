@@ -22,7 +22,10 @@ Item {
     component Settings: QtObject {
         required property Theme theme
 
+        // Shown instead of the workspaces while komorebi isn't running, and while it is paused
         property string offlineLabel: "Komorebi Offline"
+        property string pausedLabel: "Komorebi Paused"
+        // Hides the widget in both cases
         property bool hideIfOffline: false
         // Button text for workspaces without windows, with windows, and the one the monitor shows.
         // Each can use {name}, {index} and {monitor_index}
@@ -80,7 +83,10 @@ Item {
     readonly property QtObject model: workspaceModel
     readonly property bool dark: theme.dark
     readonly property bool vertical: bar.vertical
-    readonly property bool shown: workspaceModel.connected || (!settings.hideIfOffline && settings.offlineLabel !== "")
+    // A paused komorebi doesn't switch workspaces
+    readonly property bool online: workspaceModel.connected && !workspaceModel.paused
+    readonly property string offlineText: workspaceModel.paused ? settings.pausedLabel : settings.offlineLabel
+    readonly property bool shown: online || (!settings.hideIfOffline && offlineText !== "")
     // The workspace clicked or scrolled to shows as active at once. komorebi reports the switch a moment later, and
     // until then the old workspace would still look active
     property int switchingTo: -1
@@ -89,8 +95,8 @@ Item {
     readonly property int activeIndex: activeWorkspace?.index ?? -1
     property real scrolled: 0
 
-    implicitWidth: !shown ? 0 : workspaceModel.connected ? buttons.implicitWidth : offline.implicitWidth
-    implicitHeight: !shown ? 0 : workspaceModel.connected ? buttons.implicitHeight : offline.implicitHeight
+    implicitWidth: !shown ? 0 : online ? buttons.implicitWidth : offline.implicitWidth
+    implicitHeight: !shown ? 0 : online ? buttons.implicitHeight : offline.implicitHeight
     visible: shown
 
     function label(workspace: var): string {
@@ -113,7 +119,7 @@ Item {
         target: workspaceModel
 
         function onDataChanged() {
-            if (!workspaceModel.connected || workspaceModel.workspaces[komorebiWorkspaces.switchingTo]?.active)
+            if (!komorebiWorkspaces.online || workspaceModel.workspaces[komorebiWorkspaces.switchingTo]?.active)
                 komorebiWorkspaces.switchingTo = -1
         }
     }
@@ -144,8 +150,8 @@ Item {
 
         objectName: "offline"
         anchors.verticalCenter: parent.verticalCenter
-        visible: !workspaceModel.connected && komorebiWorkspaces.shown
-        text: komorebiWorkspaces.settings.offlineLabel
+        visible: !komorebiWorkspaces.online && komorebiWorkspaces.shown
+        text: komorebiWorkspaces.offlineText
         textFormat: Text.PlainText
         color: komorebiWorkspaces.settings.textColor
         font: komorebiWorkspaces.settings.font
@@ -157,7 +163,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         flow: komorebiWorkspaces.vertical ? Flow.TopToBottom : Flow.LeftToRight
         spacing: komorebiWorkspaces.settings.spacing
-        visible: workspaceModel.connected
+        visible: komorebiWorkspaces.online
 
         Repeater {
             model: workspaceModel.workspaces
@@ -248,7 +254,7 @@ Item {
     }
 
     WheelHandler {
-        enabled: komorebiWorkspaces.settings.enableScrollSwitching && workspaceModel.connected
+        enabled: komorebiWorkspaces.settings.enableScrollSwitching && komorebiWorkspaces.online
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
             // A touchpad scrolls in small steps, which add up to one workspace per mouse wheel notch

@@ -19,6 +19,7 @@ from core.utils.win32.bindings.kernel32 import CloseHandle, CreateFile, WriteFil
 from core.utils.win32.constants import GENERIC_WRITE, INVALID_HANDLE_VALUE, OPEN_EXISTING
 
 FIRST_STATE: dict[str, Any] = {"monitors": {"elements": [], "focused": 0}}
+PAUSED_STATE = FIRST_STATE | {"is_paused": True}
 
 
 class Komorebi:
@@ -27,11 +28,13 @@ class Komorebi:
 
     def __init__(self) -> None:
         self.connects = True
+        self.running = True
+        self.paused = False
         self.subscribed = threading.Event()
         self._pipe = 0
 
     def subscribe(self, pipe_name: str) -> tuple[bytes, subprocess.CompletedProcess[bytes]]:
-        if self.connects:
+        if self.connects and not self.paused:
             self._pipe = CreateFile(rf"\\.\pipe\{pipe_name}", GENERIC_WRITE, 0, None, OPEN_EXISTING, 0, None)
             assert self._pipe != INVALID_HANDLE_VALUE
         self.subscribed.set()
@@ -51,10 +54,10 @@ def komorebi(monkeypatch: pytest.MonkeyPatch) -> Iterator[Komorebi]:
     fake = Komorebi()
 
     def running(_name: str) -> bool:
-        return True
+        return fake.running
 
     def query_state(_client: KomorebiClient) -> dict[str, Any]:
-        return FIRST_STATE
+        return PAUSED_STATE if fake.paused else FIRST_STATE
 
     monkeypatch.setattr(event_listener, "is_process_running", running)
     monkeypatch.setattr(KomorebiClient, "wait_until_subscribed_to_pipe", fake.subscribe)
@@ -140,3 +143,24 @@ def test_stop_ends_the_wait_for_komorebi_to_open_the_pipe(komorebi: Komorebi, li
 
     assert listener.wait(1000)
     assert received == [None]
+
+
+def test_a_paused_komorebi_connects_once_it_resumes(komorebi: Komorebi, listen: Listen):
+    komorebi.paused = True
+    _, received = listen()
+    assert until(lambda: PAUSED_STATE in received)
+
+    komorebi.paused = False
+
+    assert until(lambda: received[-1] == FIRST_STATE, 7)
+    assert None not in received
+
+
+def test_komorebi_quitting_while_paused_is_reported(komorebi: Komorebi, listen: Listen):
+    komorebi.paused = True
+    _, received = listen()
+    assert until(lambda: PAUSED_STATE in received)
+
+    komorebi.running = False
+
+    assert until(lambda: received[-1] is None, 7)

@@ -359,6 +359,30 @@ def test_the_widget_labels_workspaces_by_their_state(listeners: list[FakeListene
     sip.delete(widget)
 
 
+def test_the_widget_treats_a_paused_komorebi_like_an_offline_one(listeners: list[FakeListener]):
+    engine = QQmlEngine()
+    widget, warnings = make_widget(engine, {})
+    # Qt never shows a hidden item again while it has no parent
+    parent = QQuickItem()
+    widget.setParentItem(parent)
+    label = find_item(widget, "offline")
+    assert label is not None
+
+    send(listeners[0], three_workspaces(focused=0) | {"is_paused": True})
+    assert label.isVisible() and label.property("text") == "Komorebi Paused"
+    assert labels(widget) == []
+
+    settings = widget.property("settings")
+    settings.setProperty("hideIfOffline", True)
+    assert not widget.property("visible") and widget.property("implicitWidth") == 0
+
+    send(listeners[0], three_workspaces(focused=0))
+    assert widget.property("visible") and labels(widget) == ["1", "2", "3"]
+    assert not label.isVisible()
+    assert not warnings
+    sip.delete(widget)
+
+
 def test_the_widget_shows_float_override_and_the_layer(listeners: list[FakeListener]):
     engine = QQmlEngine()
     widget, warnings = make_widget(engine, {"showWorkspaceLayer": True})
