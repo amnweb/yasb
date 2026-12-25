@@ -65,6 +65,8 @@ Item {
                 id: sort
 
                 Layout.alignment: Qt.AlignVCenter
+                popup.y: -popup.contentHeight / 4
+                popup.background: MenuBackground {}
                 model: [qsTr("Newest"), qsTr("Popular"), qsTr("Name")]
             }
         }

@@ -203,7 +203,7 @@ Item {
                         Accessible.name: qsTr("More")
                         ToolTip.visible: hovered
                         ToolTip.text: qsTr("More")
-                        onClicked: menu.popup()
+                        onClicked: menu.popup(width - menu.width, height)
 
                         contentItem: Glyph {
                             text: "\uE712"

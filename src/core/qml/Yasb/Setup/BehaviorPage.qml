@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb.AppWindow
 import Yasb.Cloud
 
 // How the bar acts around windows
@@ -52,6 +53,8 @@ SetupPage {
             Layout.preferredWidth: 240
             textRole: "text"
             valueRole: "value"
+            popup.y: -popup.contentHeight / 4
+            popup.background: MenuBackground {}
             model: [
                 { value: "never", text: qsTr("Never") },
                 { value: "always", text: qsTr("Always") },

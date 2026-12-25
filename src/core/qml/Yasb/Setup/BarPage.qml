@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
+import Yasb.AppWindow
 import Yasb.Cloud
 
 // Where the bar sits and how it looks
@@ -23,6 +24,8 @@ SetupPage {
             Layout.preferredWidth: 180
             textRole: "text"
             valueRole: "value"
+            popup.y: -popup.contentHeight / 4
+            popup.background: MenuBackground {}
             model: [
                 { value: "top", text: qsTr("Top") },
                 { value: "bottom", text: qsTr("Bottom") }
@@ -47,6 +50,8 @@ SetupPage {
             Layout.preferredWidth: 180
             textRole: "text"
             valueRole: "value"
+            popup.y: -popup.contentHeight / 4
+            popup.background: MenuBackground {}
             model: [
                 { value: "bar", text: qsTr("Full bar") },
                 { value: "floating", text: qsTr("Floating") },
@@ -80,6 +85,8 @@ SetupPage {
             Layout.preferredWidth: 180
             textRole: "text"
             valueRole: "value"
+            popup.y: -popup.contentHeight / 4
+            popup.background: MenuBackground {}
             model: [
                 { value: "*", text: qsTr("All screens") },
                 { value: "primary", text: qsTr("Main screen only") }

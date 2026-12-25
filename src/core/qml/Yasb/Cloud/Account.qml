@@ -71,6 +71,7 @@ AbstractButton {
         width: 320
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         onAboutToShow: y = account.height + account.mapToItem(null, 0, 0).y
+        background: MenuBackground {}
 
         contentItem: ColumnLayout {
             spacing: 16
