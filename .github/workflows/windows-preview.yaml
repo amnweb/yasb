@@ -157,6 +157,7 @@ jobs:
           src/dist/yasbc.exe
           src/dist/yasb_cloud.exe
           src/dist/yasb_addons.exe
+          src/dist/yasb_settings.exe
 
     - name: Submit EXE signing request
       id: sign_exes

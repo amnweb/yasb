@@ -19,12 +19,13 @@ from core.addons.window import Addons
 from core.app.windows.setup import Setup
 from core.cloud.ui.cloud import Cloud
 from core.qml_types import QML_SINGLETONS, QML_TYPES, QML_UNCREATABLE_TYPES, QML_URI, QML_VERSION
+from core.settings.config_editor import ConfigEditor
 from settings import QML_TYPES_PATH
 
 DEFAULT_OUTPUT_DIR = Path(QML_TYPES_PATH)
 DEPENDENCIES = ("QtQml 2.0", "QtQuick 2.0")
-# With Addons and Cloud, which their own programs register, and Setup, which registers itself when the setup opens
-UNCREATABLE_TYPES: tuple[type[QObject], ...] = (*QML_UNCREATABLE_TYPES, Addons, Cloud, Setup)
+# With those the Addons, Cloud and Settings programs register, and Setup, which registers itself when the setup opens
+UNCREATABLE_TYPES: tuple[type[QObject], ...] = (*QML_UNCREATABLE_TYPES, Addons, Cloud, ConfigEditor, Setup)
 
 
 class GenerationError(ValueError):

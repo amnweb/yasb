@@ -82,7 +82,7 @@ def test_the_setup_opens_for_a_missing_or_2x_config(home: Path, text: str | None
 def test_the_config_keeps_the_widgets_order_and_a_floating_bar_its_gap():
     picked = choices(style="floating", widgets={"right": ["Volume"], "center": [], "left": ["Clock", "Media"]})
     bar = build_config(picked)["bars"]["yasb-bar"]
-    assert list(bar["widgets"].items()) == [("left", ["Clock", "Media"]), ("right", ["Volume"])]
+    assert list(bar["widgets"].items()) == [("left", ["Clock", "Media"]), ("center", []), ("right", ["Volume"])]
     assert bar["margin"] == {"top": 6, "left": 6, "right": 6}
 
 

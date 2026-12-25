@@ -217,6 +217,14 @@ executables = [
         target_name="yasb_addons",
         manifest="assets/yasb.manifest",
     ),
+    Executable(
+        "core/settings/app.py",
+        base="gui",
+        icon=icon_ico,
+        copyright=f"Copyright (C) {datetime.datetime.now().year} AmN",
+        target_name="yasb_settings",
+        manifest="assets/yasb.manifest",
+    ),
 ]
 
 setup(
