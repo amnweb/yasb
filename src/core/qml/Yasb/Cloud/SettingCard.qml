@@ -36,6 +36,7 @@ Rectangle {
                 text: card.glyph
                 font.family: "Segoe Fluent Icons"
                 font.pixelSize: 20
+                renderType: Text.CurveRendering
             }
 
             ColumnLayout {

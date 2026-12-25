@@ -1,11 +1,12 @@
 # pyright: reportPrivateUsage=false
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from PyQt6.QtGui import QGuiApplication
 
-from core.cloud.models import Account
+from core.cloud.models import Access, Account
 from core.cloud.ui.cloud import Cloud
 
 MB = 1024 * 1024
@@ -56,6 +57,13 @@ def test_a_payment_problem_is_named(cloud: Cloud):
     cloud._account = _account(reason="payment_past_due")
 
     assert cloud.accountProblem == "Payment failed"
+
+
+def test_only_the_warning_says_when_the_backups_are_deleted(cloud: Cloud):
+    cloud._account = replace(_account(), access=Access(can_read=True, read_until="2027-01-08T12:00:00Z"))
+
+    assert cloud.accountPlan == "Subscription ended"
+    assert cloud.accountProblem == "Subscription ended · Backups deleted 08 Jan"
 
 
 def test_nearly_full_storage_is_named(cloud: Cloud):

@@ -96,11 +96,10 @@ def _period_text(subscription: Subscription | None) -> str:
 
 
 def _plan_text(account: Account) -> str:
-    subscription = account.subscription
     if reason := _reason(account.access):
-        parts = [reason, _read_deadline(account.access)]
-    else:
-        parts = [subscription.plan_id.title() if subscription else "No subscription", _period_text(subscription)]
+        return reason
+    subscription = account.subscription
+    parts = [subscription.plan_id.title() if subscription else "No subscription", _period_text(subscription)]
     return " · ".join(part for part in parts if part)
 
 
@@ -217,8 +216,8 @@ class Cloud(QObject):
     def accountProblem(self) -> str:
         if not self._account:
             return ""
-        if _reason(self._account.access):
-            return _plan_text(self._account)
+        if reason := _reason(self._account.access):
+            return " · ".join(part for part in (reason, _read_deadline(self._account.access)) if part)
         if _storage_nearly_full(self._account):
             return f"Storage almost full · {_storage_text(self._account)}"
         return ""
