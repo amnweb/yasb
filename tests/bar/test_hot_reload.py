@@ -9,6 +9,7 @@ from ctypes.wintypes import DWORD, HANDLE
 from pathlib import Path
 from types import SimpleNamespace, TracebackType
 from typing import Any, cast
+from unittest.mock import Mock
 
 import pytest
 from PyQt6 import sip
@@ -21,6 +22,7 @@ from core.app import watcher
 from core.app.watcher import FileModifiedEventHandler
 from core.bar import manager as bar_manager
 from core.bar import window
+from core.bar.hotkeys import widget_items
 from core.bar.manager import QML_RELOAD_DELAY_MS, BarManager
 from core.bar.window import BAR_QML, BarWindow
 from core.qml_types import register_qml_types
@@ -120,6 +122,47 @@ def test_editing_the_bar_file_reloads_it_in_the_same_window(make_manager: MakeMa
     assert bar.hwnd == window
 
 
+def _save_config(manager: BarManager, monkeypatch: pytest.MonkeyPatch, **bars: dict[str, Any]) -> None:
+    monkeypatch.setattr(bar_manager, "get_config", Mock(return_value=YasbConfig.model_validate({"bars": bars})))
+    manager.config_modified.emit()
+
+
+def test_changed_widgets_reload_in_the_same_window(
+    make_manager: MakeManager, folder: Path, monkeypatch: pytest.MonkeyPatch
+):
+    for name in "abc":
+        _widget(folder, name, name)
+    side = {"edge": "left", "widgets": {"left": ["a"]}}
+    manager = make_manager(top={"widgets": {"left": ["a", "b"]}}, side=side)
+    before, side_item = list(manager.bars), manager.bars[1].item
+
+    for left in (["b", "a"], ["c", "b"]):
+        _save_config(manager, monkeypatch, top={"widgets": {"left": left}}, side=side)
+        assert manager.bars == before and manager.bars[1].item is side_item
+        assert before[0].item is not None
+        assert [name for name, _ in widget_items(before[0].item)] == left
+
+    _save_config(manager, monkeypatch, top={"thickness": 30, "widgets": {"left": ["c", "b"]}}, side=side)
+    assert manager.bars[0] is not before[0]
+
+
+def test_widgets_in_slots_the_layout_lacks_are_reported_once(
+    make_manager: MakeManager, folder: Path, alerts: list[str], monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(window, "USER_LAYOUTS_DIR", folder / "bars")
+    file = _widget(folder, "a", "a")
+    make_manager(good={"widgets": {"left": ["a"], "tray": []}}, broken={"layout": "none", "widgets": {"tray": ["a"]}})
+    assert alerts == ["Failed to load the layout of bar 'broken'"]
+    alerts.clear()
+
+    bar = {"screens": ["**"], "widgets": {"tray": ["a"]}}
+    manager = make_manager(one=bar, two=bar)
+    assert alerts == ["Some widgets aren't shown"]
+    _widget(folder, "a", "b")
+    _changed(manager, file)
+    assert len(alerts) == 1
+
+
 def test_a_broken_bar_file_keeps_the_current_bar(
     make_manager: MakeManager, folder: Path, alerts: list[str], caplog: pytest.LogCaptureFixture
 ):
@@ -198,6 +241,19 @@ def test_a_layout_is_found_by_name_in_the_layouts_folder(
     assert str(named.bar_file) == str(layouts / "Islands.qml")
     assert _color(named) == QColor("#00ff00")
     assert builtin.bar_file == BAR_QML
+
+
+def test_a_layout_added_while_the_bar_runs_is_found(
+    make_manager: MakeManager, folder: Path, alerts: list[str], monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(window, "USER_LAYOUTS_DIR", folder / "bars")
+    _bar_file(folder, "#111111")
+    manager = make_manager(main={"layout": "top"})
+    (folder / "bars" / "new.qml").write_text('import Yasb.Bar\n\nBar {\n    color: "#222222"\n}\n')
+    config = YasbConfig.model_validate({"bars": {"main": {"layout": "new"}}})
+    monkeypatch.setattr(bar_manager, "get_config", Mock(return_value=config))
+    manager.on_config_modified()
+    assert _color(manager.bars[0]) == QColor("#222222") and alerts == []
 
 
 def test_qml_files_no_bar_loads_are_left_alone(

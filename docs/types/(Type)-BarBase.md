@@ -169,6 +169,6 @@ property or the bar auto-hides for them.
 Items you put in a BarBase are laid out inside the bar, inset by `padding` from each end. Every Label among them uses
 the theme's bar font.
 
-If config.yaml lists a slot the layout has no WidgetSlot for, its widgets aren't shown and YASB logs a warning.
+If config.yaml lists a slot the layout has no WidgetSlot for, its widgets aren't shown and an alert says so.
 
 BarBase has no functions or signals for layouts.

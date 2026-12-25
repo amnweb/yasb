@@ -68,13 +68,12 @@ Fix the file and save it again. The details say which file and which line.
 | Some of your widgets no longer fit this YASB | Your copy of one of YASB's widgets is from an older YASB. | Uses YASB's own widget. Run `yasbc addons update`, see [Addons](./Addons#when-yasb-updates-its-widget). |
 | Failed to load the theme of bar '...' | The bar's theme file has an error. | Uses the default theme. |
 | Failed to load the layout of bar '...' | The bar's layout file has an error. | Shows its built-in bar. |
+| Some widgets aren't shown | A bar lists widgets under a slot its layout doesn't have. | Leaves them out. See [Layouts](./Layouts#custom-slots). |
 
 ## Warnings in the log
 
 Some problems don't show an alert, only a warning in the log:
 
-- A bar lists widgets under a slot its layout doesn't have. Those widgets aren't shown. See
-  [Layouts](./Layouts#custom-slots).
 - A widget's shortcut isn't valid, or another app already uses it. See [Hotkey](./(Type)-Hotkey).
 - A layout's `backdropShapes` isn't valid, so the bar has no blur. See [BarBase](./(Type)-BarBase).
 - `File name case mismatch` for a widget file: the file was added to the widget's folder after YASB had read

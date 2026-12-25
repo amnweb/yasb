@@ -91,9 +91,19 @@ class BarManager(QObject):
             return
         if config is None or config == self.config:
             return
-        self.config = config
         logging.info("Configuration updated, reloading the bars.")
+        only_widgets_changed = _same_except_widgets(self.config, config)
+        self.config = config
+        if only_widgets_changed:
+            for bar in self.bars:
+                if bar.config != config.bars[bar.name]:
+                    bar.config = config.bars[bar.name]
+                    bar.rebuild()
+            self._finish_loading()
+            return
         self.close_bars()
+        # Qt keeps each folder's list of files, and refuses a layout or theme added since
+        self.engine.clearComponentCache()
         self.initialize_bars()
 
     @pyqtSlot(QScreen)
@@ -200,6 +210,23 @@ class BarManager(QObject):
                 details=details,
             )
 
+    def _report_missing_slots(self) -> None:
+        missing: dict[str, str] = {}
+        for bar in self.bars:
+            # A layout that failed to load has its own alert
+            if bar.item is None or bar.shown_file != bar.bar_file:
+                continue
+            slots: list[str] = sorted(bar.item.property("slotNames"))
+            for slot, names in bar.config.widgets.items():
+                if names and slot not in slots:
+                    missing[f'"{slot}" in bar "{bar.name}"'] = f"its layout has {', '.join(slots) or 'no slots'}"
+        if missing:
+            show_alert(
+                title="Some widgets aren't shown",
+                message="They are in slots that the bar's layout doesn't have.",
+                details="\n".join(f" - {slot}: {reason}" for slot, reason in missing.items()),
+            )
+
     def qml_folders(self) -> set[Path]:
         return {file.parent for file in self.named_files()}
 
@@ -230,10 +257,13 @@ class BarManager(QObject):
                 targets = explicit[name]
             for screen in targets:
                 self.bars.append(BarWindow(self.engine, name, screen, bar, self.revisions))
+        self._finish_loading()
 
+    def _finish_loading(self) -> None:
         widget_files.report_undefined_widgets(self.config)
         widget_files.report_outdated_widgets(self.config)
         self._report_widget_errors()
+        self._report_missing_slots()
         self.hotkeys.restart(self.bars)
         self._page_out_timer.start()
 
@@ -251,6 +281,11 @@ class BarManager(QObject):
         self.bars.clear()
         # The bars' QML items must be deleted while their engine still exists
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
+
+
+def _same_except_widgets(old: YasbConfig, new: YasbConfig) -> bool:
+    widgets = {"bars": {"__all__": {"widgets"}}}
+    return old.model_dump(exclude=widgets) == new.model_dump(exclude=widgets)
 
 
 def _page_out_idle_memory() -> None:

@@ -339,6 +339,9 @@ class BarWindow(QQuickWindow):
             self.reposition()
             logging.info("Bar %s reloaded its theme", self.name)
             return False
+        return self.rebuild()
+
+    def rebuild(self) -> bool:
         path = self.bar_file
         item, context, errors = self._create(path)
         if item is None and self.shown_file == BAR_QML and path != BAR_QML:
