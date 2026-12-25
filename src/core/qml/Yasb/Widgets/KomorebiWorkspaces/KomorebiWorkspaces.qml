@@ -27,7 +27,7 @@ Item {
         property string offlineLabel: "Komorebi Offline"
         property string pausedLabel: "Komorebi Paused"
         // Hides the widget in both cases
-        property bool hideIfOffline: false
+        property bool hideIfOffline: true
         // Button text for workspaces without windows, with windows, and the one the monitor shows.
         // Each can use {name}, {index} and {monitor_index}
         property string emptyLabel: "{index}"

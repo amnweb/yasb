@@ -27,7 +27,7 @@ Item {
         property string serverUri: "ws://localhost:6123"
         property bool monitorExclusive: true
         property string offlineLabel: "GlazeWM Offline"
-        property bool hideIfOffline: false
+        property bool hideIfOffline: true
         property string populatedLabel: ""
         property string emptyLabel: ""
         property string activePopulatedLabel: ""

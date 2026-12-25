@@ -335,6 +335,7 @@ def test_the_widget_labels_workspaces_by_their_state(listeners: list[FakeListene
             "populatedLabel": "{name}*",
             "activeLabel": "[{name}@{monitor_index}]",
             "defaultName": "ws{index}",
+            "hideIfOffline": False,
         },
     )
     offline = find_item(widget, "offline")
@@ -361,7 +362,7 @@ def test_the_widget_labels_workspaces_by_their_state(listeners: list[FakeListene
 
 def test_the_widget_treats_a_paused_komorebi_like_an_offline_one(listeners: list[FakeListener]):
     engine = QQmlEngine()
-    widget, warnings = make_widget(engine, {})
+    widget, warnings = make_widget(engine, {"hideIfOffline": False})
     # Qt never shows a hidden item again while it has no parent
     parent = QQuickItem()
     widget.setParentItem(parent)
@@ -385,7 +386,7 @@ def test_the_widget_treats_a_paused_komorebi_like_an_offline_one(listeners: list
 
 def test_the_widget_shows_float_override_and_the_layer(listeners: list[FakeListener]):
     engine = QQmlEngine()
-    widget, warnings = make_widget(engine, {"showWorkspaceLayer": True})
+    widget, warnings = make_widget(engine, {"showWorkspaceLayer": True, "hideIfOffline": False})
     float_override, layer = find_item(widget, "float-override"), find_item(widget, "layer")
     assert float_override is not None and layer is not None
 
