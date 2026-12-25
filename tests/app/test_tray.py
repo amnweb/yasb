@@ -5,6 +5,7 @@ import logging
 from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 from typing import Any, cast
+from unittest.mock import Mock
 
 import pytest
 from PyQt6.QtGui import QGuiApplication
@@ -12,7 +13,7 @@ from PyQt6.QtGui import QGuiApplication
 from core.app import tray as tray_module
 from core.app.tray import TRAY_MESSAGE, SystemTrayManager
 from core.utils.win32.bindings.user32 import RegisterWindowMessage, user32
-from core.utils.win32.constants import NIM_ADD, NIM_DELETE, NIM_MODIFY, WM_LBUTTONUP, WM_RBUTTONUP
+from core.utils.win32.constants import MF_CHECKED, NIM_ADD, NIM_DELETE, NIM_MODIFY, WM_LBUTTONUP, WM_RBUTTONUP
 from core.utils.win32.structs import NOTIFYICONDATAW
 
 
@@ -72,6 +73,21 @@ def test_a_right_click_opens_the_menu_and_a_left_click_does_not(
     assert opened == []
     user32.SendMessageW(tray._hwnd, TRAY_MESSAGE, 0, WM_RBUTTONUP)
     assert opened == [True]
+
+
+@pytest.mark.parametrize("autostart", [True, False])
+def test_the_menu_checks_autostart(tray: SystemTrayManager, monkeypatch: pytest.MonkeyPatch, autostart: bool):
+    append = Mock()
+    monkeypatch.setattr(tray_module, "AppendMenu", append)
+    monkeypatch.setattr(tray_module, "SetForegroundWindow", Mock())
+    monkeypatch.setattr(tray_module, "TrackPopupMenu", Mock(return_value=0))
+    monkeypatch.setattr(tray_module, "AUTOSTART_FILE", "yasb.exe")
+    monkeypatch.setattr(tray_module, "is_autostart_enabled", Mock(return_value=autostart))
+    monkeypatch.setattr(tray_module.os.path, "exists", Mock(return_value=True))
+    tray._show_context_menu()
+    items = {label: flags for _, flags, _, label in (call.args for call in append.call_args_list) if label}
+    assert " ".join(items) == "Settings Addons Cloud Config folder Reload Autostart About Exit"
+    assert [label for label, flags in items.items() if flags == MF_CHECKED] == ["Autostart"] * autostart
 
 
 def test_the_icon_comes_back_after_explorer_restarts(tray: SystemTrayManager, shell: Shell):

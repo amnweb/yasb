@@ -8,7 +8,7 @@ can change their options, and keep those copies up to date.
 
 ### In the Addons window
 
-Open **YASB Addons** from YASB's tray menu. **Home** lists the addons in
+Open **Addons** from YASB's tray menu. **Home** lists the addons in
 [amnweb/yasb-addons](https://github.com/amnweb/yasb-addons), sorted into Widgets, Themes, Layouts and Configs. Open
 one to see its pictures and description, then install it. **Installed** lists your addons and copies of YASB's widgets,
 with **Update all**, and **Install from a GitHub link...** for an addon that isn't in yasb-addons.

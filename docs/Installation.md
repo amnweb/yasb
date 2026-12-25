@@ -64,8 +64,8 @@ To run YASB from its source code, or build the installer yourself, see [Contribu
 
 ## Start with Windows
 
-The setup's last page can start YASB with Windows. To change it later, right-click YASB's tray icon and click **Enable
-Autostart** or **Disable Autostart**. From a terminal:
+The setup's last page can start YASB with Windows. To change it later, right-click YASB's tray icon and click
+**Autostart**. From a terminal:
 
 ```powershell
 yasbc enable-autostart

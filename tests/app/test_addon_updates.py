@@ -5,6 +5,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from PyQt6.QtGui import QGuiApplication
@@ -13,6 +14,7 @@ from core.addons import operations
 from core.addons import settings as addon_settings
 from core.app import addon_updates
 from core.app.addon_updates import ADDONS_TOAST_ACTION, AddonUpdateChecker, Update, find_updates, message
+from core.app.windows import toast
 from tests.support.qt import wait
 
 
@@ -110,6 +112,18 @@ def test_each_update_is_told_once(qapp: QGuiApplication, app_data: Path, toasts:
     checker._tell([("a.clock", "Clock", 1)])
     checker._tell([("a.clock", "Clock", 1), ("a.note", "Notes", 3)])
     assert len(toasts) == 3
+    checker.deleteLater()
+
+
+def test_a_click_opens_the_installed_addons(qapp: QGuiApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    program = tmp_path / "yasb_addons.exe"
+    program.touch()
+    monkeypatch.setattr(addon_updates, "ADDONS_EXE_PATH", str(program))
+    monkeypatch.setattr(addon_updates, "shell_open", opened := Mock())
+    monkeypatch.setattr(toast, "_actions", {})
+    checker = AddonUpdateChecker()
+    toast._actions[ADDONS_TOAST_ACTION]()
+    opened.assert_called_once_with(str(program), parameters="--installed")
     checker.deleteLater()
 
 

@@ -6,7 +6,7 @@ shows what they are, how YASB picks up your changes, and where to look when some
 ## Your config folder
 
 Your config folder is `%USERPROFILE%\.config\yasb`. To keep it somewhere else, set the `YASB_CONFIG_HOME`
-environment variable to that folder. Right-click YASB's tray icon and click **Open Config** to open it, or run
+environment variable to that folder. Right-click YASB's tray icon and click **Config folder**, or run
 `yasbc config-dir`. `yasbc --config` prints its path.
 
 ```text
@@ -40,7 +40,7 @@ YASB watches your config folder:
   it load it again, without a restart. If the file has an error, YASB lists the errors and the bars keep the version
   they're showing.
 - Other QML files in your config folder are left alone, so you can keep drafts there.
-- YASB reads `.env` when it starts. After you change it, right-click the tray icon and click **Reload YASB**, or run
+- YASB reads `.env` when it starts. After you change it, right-click the tray icon and click **Reload**, or run
   `yasbc reload`.
 
 ## When something goes wrong

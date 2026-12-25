@@ -8,7 +8,6 @@ from functools import cache, partial
 from PyQt6.QtCore import QCoreApplication, QObject, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QPainter
 
-from core.app.addon_updates import ADDONS_TOAST_ACTION
 from core.app.controller import exit_application, reload_application
 from core.app.update.installer import show_update
 from core.app.update.service import (
@@ -41,6 +40,7 @@ from core.utils.win32.bindings.user32 import (
 )
 from core.utils.win32.bindings.uxtheme import AllowDarkModeForWindow, FlushMenuThemes, SetPreferredAppMode
 from core.utils.win32.constants import (
+    MF_CHECKED,
     MF_SEPARATOR,
     MF_STRING,
     NIF_ICON,
@@ -64,12 +64,9 @@ from settings import (
     APP_ICON,
     APP_NAME,
     DEFAULT_CONFIG_DIRECTORY,
-    GITHUB_WIKI_URL,
     SCRIPT_PATH,
 )
 
-CLOUD_EXE_PATH = os.path.join(SCRIPT_PATH, "yasb_cloud.exe")
-ADDONS_EXE_PATH = os.path.join(SCRIPT_PATH, "yasb_addons.exe")
 TRAY_WINDOW_CLASS = "YasbTray"
 # The message the shell sends the tray window for clicks on the icon
 TRAY_MESSAGE = WM_APP + 1
@@ -118,13 +115,6 @@ def _app_icon(badge: bool = False) -> int:
     return int(icon) if icon is not None else 0
 
 
-def _open_installed_addons() -> None:
-    if os.path.exists(ADDONS_EXE_PATH):
-        shell_open(ADDONS_EXE_PATH, parameters="--installed")
-    else:
-        logging.warning("YASB Addons is not at %s", ADDONS_EXE_PATH)
-
-
 class SystemTrayManager(QObject):
     """YASB's icon in the notification area, with a native menu, made directly with Shell_NotifyIcon."""
 
@@ -159,7 +149,6 @@ class SystemTrayManager(QObject):
         # Click's COM call returns before the dialog opens
         self._toast_clicked.connect(self._open_update_from_toast, Qt.ConnectionType.QueuedConnection)
         on_toast(UPDATE_TOAST_ACTION, self._toast_clicked.emit)
-        on_toast(ADDONS_TOAST_ACTION, _open_installed_addons)
         register_activator()
         app = QCoreApplication.instance()
         if app is not None:
@@ -265,9 +254,9 @@ class SystemTrayManager(QObject):
     def _show_context_menu(self) -> None:
         actions: list[Callable[[], object]] = []
 
-        def add_item(menu: int, label: str, action: Callable[[], object]) -> None:
+        def add_item(menu: int, label: str, action: Callable[[], object], checked: bool = False) -> None:
             actions.append(action)
-            AppendMenu(menu, MF_STRING, len(actions), label)
+            AppendMenu(menu, MF_CHECKED if checked else MF_STRING, len(actions), label)
 
         def add_separator(menu: int) -> None:
             AppendMenu(menu, MF_SEPARATOR, 0, "")
@@ -275,26 +264,25 @@ class SystemTrayManager(QObject):
         menu = CreatePopupMenu()
         try:
             if self._update_available:
-                add_item(menu, "Update Available", self._open_update_dialog)
+                add_item(menu, "Update available", self._open_update_dialog)
                 add_separator(menu)
-            add_item(menu, "Open Config", partial(shell_open, DEFAULT_CONFIG_DIRECTORY))
-            add_item(menu, "Reload YASB", partial(reload_application, "Reloading Application from tray..."))
-            apps = [
-                (label, path)
-                for label, path in (("YASB Cloud", CLOUD_EXE_PATH), ("YASB Addons", ADDONS_EXE_PATH))
-                if os.path.exists(path)
-            ]
-            if apps:
-                add_separator(menu)
-                for label, path in apps:
+            for label, program in (
+                ("Settings", "yasb_settings.exe"),
+                ("Addons", "yasb_addons.exe"),
+                ("Cloud", "yasb_cloud.exe"),
+            ):
+                path = os.path.join(SCRIPT_PATH, program)
+                if os.path.exists(path):
                     add_item(menu, label, partial(shell_open, path))
+            add_separator(menu)
+            add_item(menu, "Config folder", partial(shell_open, DEFAULT_CONFIG_DIRECTORY))
+            add_item(menu, "Reload", partial(reload_application, "Reloading Application from tray..."))
             add_separator(menu)
             if AUTOSTART_FILE:
                 if is_autostart_enabled(APP_NAME):
-                    add_item(menu, "Disable Autostart", partial(disable_autostart, APP_NAME))
+                    add_item(menu, "Autostart", partial(disable_autostart, APP_NAME), checked=True)
                 else:
-                    add_item(menu, "Enable Autostart", partial(enable_autostart, APP_NAME, AUTOSTART_FILE))
-            add_item(menu, "Help", partial(shell_open, GITHUB_WIKI_URL))
+                    add_item(menu, "Autostart", partial(enable_autostart, APP_NAME, AUTOSTART_FILE))
             add_item(menu, "About", self._show_about_dialog)
             add_separator(menu)
             add_item(menu, "Exit", partial(exit_application, "Exiting Application from tray..."))
