@@ -346,6 +346,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
 
@@ -364,7 +365,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && !network.bar.vertical
             text: network.text
             textFormat: Text.PlainText
             color: network.settings.textColor
@@ -416,7 +417,8 @@ Item {
             border.color: network.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: network.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: network.edge === "bottom" ? Item.Bottom : network.edge === "left" ? Item.Left
+                : network.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

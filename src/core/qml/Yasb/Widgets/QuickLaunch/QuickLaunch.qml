@@ -379,6 +379,7 @@ Item {
     Text {
         id: label
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         y: Math.round((parent.height - height) / 2)
         width: quickLaunch.settings.iconSize
         height: quickLaunch.settings.iconSize

@@ -262,6 +262,7 @@ Item {
 
     Row {
         id: row
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 4
 
@@ -279,7 +280,7 @@ Item {
             id: labelText
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && (!networkTraffic.bar.vertical || networkTraffic.settings.icon === "")
             width: networkTraffic.settings.labelWidth > 0 ? networkTraffic.settings.labelWidth : implicitWidth
             text: networkTraffic.text
             textFormat: Text.PlainText
@@ -311,7 +312,8 @@ Item {
         delay: 400
         text: monitor.error || qsTr("Download: %1\nUpload: %2")
             .arg(networkTraffic.speed(monitor.data.downloadRate, 0)).arg(networkTraffic.speed(monitor.data.uploadRate, 0))
-        y: networkTraffic.edge === "bottom" ? -implicitHeight - 6 : networkTraffic.height + 6
+        x: networkTraffic.edge === "left" ? networkTraffic.width + 6 : networkTraffic.edge === "right" ? -implicitWidth - 6 : (networkTraffic.width - implicitWidth) / 2
+        y: networkTraffic.bar.vertical ? (networkTraffic.height - implicitHeight) / 2 : networkTraffic.edge === "bottom" ? -implicitHeight - 6 : networkTraffic.height + 6
     }
 
     BackdropPopup {

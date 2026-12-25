@@ -324,17 +324,15 @@ def test_a_bar_file_sets_the_look(make_bar: MakeBar, widget_dir: Path):
 
 
 @pytest.mark.parametrize(
-    ("edge", "sides", "first", "last"),
+    ("edge", "sides"),
     [
-        ("top", "leftPadding: 20; topPadding: 5; bottomPadding: 3", "left", "right"),
-        ("left", "topPadding: 20; leftPadding: 5; rightPadding: 3", "top", "bottom"),
+        ("top", "leftPadding: 20; topPadding: 5; bottomPadding: 3"),
+        ("left", "topPadding: 20; leftPadding: 5; rightPadding: 3"),
     ],
 )
-def test_each_side_of_the_bar_has_its_own_padding(
-    make_bar: MakeBar, widget_dir: Path, edge: str, sides: str, first: str, last: str
-):
+def test_each_side_of_the_bar_has_its_own_padding(make_bar: MakeBar, widget_dir: Path, edge: str, sides: str):
     file = _bar_file(widget_dir, f"import Yasb.Bar\n\nBar {{\n    {sides}\n}}\n")
-    bar = make_bar(edge=edge, length=600, widgets={first: ["a"], last: ["d"]}, layout=file)
+    bar = make_bar(edge=edge, length=600, widgets={"left": ["a"], "right": ["d"]}, layout=file)
     wait(50)
     a, d = find_item(_root(bar), "a"), find_item(_root(bar), "d")
     assert a is not None and d is not None
@@ -757,9 +755,9 @@ def _tall_widgets(folder: Path, heights: dict[str, int]) -> None:
 
 def test_a_vertical_bar_stacks_its_slots_top_to_bottom(make_bar: MakeBar, widget_dir: Path):
     _tall_widgets(widget_dir, {"t": 20, "m": 40, "b": 30})
-    bar = make_bar(edge="left", length=600, widgets={"top": ["t"], "center": ["m"], "bottom": ["b"]})
+    bar = make_bar(edge="left", length=600, widgets={"left": ["t"], "center": ["m"], "right": ["b"]})
     wait(50)
-    assert set(_root(bar).property("slotNames")) == {"top", "center", "bottom"}
+    assert set(_root(bar).property("slotNames")) == {"left", "center", "right"}
     assert _position(bar, "t").y() == PADDING
     assert abs(_position(bar, "m").y() + 20 - 300) < 1
     assert _position(bar, "b").y() + 30 == 600 - PADDING
@@ -786,7 +784,7 @@ def test_a_vertical_island_bar_curves_into_the_screen_edges(
     strip: tuple[int, int],
 ):
     _tall_widgets(widget_dir, {"t": 40})
-    bar = make_bar(edge=edge, align="top", widgets={"top": ["t"]}, layout=_bar_file(widget_dir, EDGE_CURVES_BAR))
+    bar = make_bar(edge=edge, align="top", widgets={"left": ["t"]}, layout=_bar_file(widget_dir, EDGE_CURVES_BAR))
     bar.show()
     wait(100)
     assert (bar.width(), _root(bar).width(), _root(bar).x()) == (44, 30, item_x)

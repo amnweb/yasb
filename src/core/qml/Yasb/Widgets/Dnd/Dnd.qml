@@ -67,6 +67,7 @@ Item {
     Text {
         id: icon
         objectName: "icon"
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         anchors.verticalCenter: parent.verticalCenter
         text: dnd.status === "priority" ? dnd.settings.priorityIcon : dnd.status === "alarms" ? dnd.settings.alarmsIcon : dnd.settings.offIcon
         color: dnd.iconColor
@@ -97,6 +98,7 @@ Item {
         delay: 400
         text: dnd.description
         // Away from the bar's edge
-        y: dnd.edge === "bottom" ? -implicitHeight - 6 : dnd.height + 6
+        x: dnd.edge === "left" ? dnd.width + 6 : dnd.edge === "right" ? -implicitWidth - 6 : (dnd.width - implicitWidth) / 2
+        y: dnd.bar.vertical ? (dnd.height - implicitHeight) / 2 : dnd.edge === "bottom" ? -implicitHeight - 6 : dnd.height + 6
     }
 }

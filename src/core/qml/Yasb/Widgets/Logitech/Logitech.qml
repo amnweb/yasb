@@ -281,9 +281,9 @@ Item {
         required property bool blinking
         property bool blinkOn: true
 
-        y: Math.round((parent.height - height) / 2)
-        width: logitech.settings.iconSize
-        height: logitech.settings.iconSize
+        Layout.alignment: Qt.AlignCenter
+        Layout.preferredWidth: logitech.settings.iconSize
+        Layout.preferredHeight: logitech.settings.iconSize
         visible: text !== ""
         color: blinkOn ? steadyColor : blinkColor
         font.pixelSize: logitech.settings.iconSize
@@ -305,7 +305,7 @@ Item {
         }
     }
 
-    component BarDevice: Row {
+    component BarDevice: RowLayout {
         id: barDevice
 
         required property string name
@@ -325,7 +325,7 @@ Item {
         }
 
         objectName: "device"
-        height: parent.height
+        Layout.alignment: Qt.AlignCenter
         spacing: 4
         visible: onBar
         opacity: online ? 1 : logitech.settings.offlineOpacity
@@ -340,8 +340,7 @@ Item {
 
         Label {
             objectName: "label"
-            anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && !logitech.bar.vertical
             text: logitech.format(logitech.showAlternate ? logitech.settings.alternateLabel : logitech.settings.label,
                 barDevice.name, barDevice.kind, barDevice.percent, barDevice.level, barDevice.charging)
             textFormat: Text.PlainText
@@ -350,11 +349,14 @@ Item {
         }
     }
 
-    Row {
+    GridLayout {
         id: row
 
-        height: parent.height
-        spacing: 10
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
+        flow: logitech.bar.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+        columnSpacing: 10
+        rowSpacing: 10
 
         BlinkingGlyph {
             objectName: "barIcon"
@@ -376,10 +378,10 @@ Item {
         // With hideEmpty off and nothing on the bar
         Glyph {
             objectName: "emptyIcon"
-            y: Math.round((parent.height - height) / 2)
+            Layout.alignment: Qt.AlignCenter
             visible: logitech.shownCount === 0 && logitech.settings.icon === ""
-            width: logitech.settings.iconSize
-            height: logitech.settings.iconSize
+            Layout.preferredWidth: logitech.settings.iconSize
+            Layout.preferredHeight: logitech.settings.iconSize
             text: logitech.settings.genericIcon
             color: logitech.settings.textColor
             opacity: logitech.settings.offlineOpacity
@@ -409,7 +411,8 @@ Item {
         delay: 400
         text: logitech.tooltipText()
         // Away from the bar's edge
-        y: logitech.edge === "bottom" ? -implicitHeight - 6 : logitech.height + 6
+        x: logitech.edge === "left" ? logitech.width + 6 : logitech.edge === "right" ? -implicitWidth - 6 : (logitech.width - implicitWidth) / 2
+        y: logitech.bar.vertical ? (logitech.height - implicitHeight) / 2 : logitech.edge === "bottom" ? -implicitHeight - 6 : logitech.height + 6
     }
 
     BackdropPopup {
@@ -442,7 +445,8 @@ Item {
             border.color: logitech.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: logitech.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: logitech.edge === "bottom" ? Item.Bottom : logitech.edge === "left" ? Item.Left
+                : logitech.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

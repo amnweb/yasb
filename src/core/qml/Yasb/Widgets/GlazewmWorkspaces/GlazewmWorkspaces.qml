@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
 import Yasb.Themes
@@ -108,6 +109,7 @@ Item {
         id: offline
 
         objectName: "offline"
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         anchors.verticalCenter: parent.verticalCenter
         visible: !workspaceList.connected && glazewmWorkspaces.shown
         text: glazewmWorkspaces.settings.offlineLabel
@@ -116,12 +118,14 @@ Item {
         font: glazewmWorkspaces.settings.font
     }
 
-    Flow {
+    GridLayout {
         id: buttons
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         anchors.verticalCenter: parent.verticalCenter
-        flow: glazewmWorkspaces.vertical ? Flow.TopToBottom : Flow.LeftToRight
-        spacing: glazewmWorkspaces.settings.spacing
+        flow: glazewmWorkspaces.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+        columnSpacing: glazewmWorkspaces.settings.spacing
+        rowSpacing: glazewmWorkspaces.settings.spacing
         visible: workspaceList.connected
 
         Repeater {
@@ -137,6 +141,7 @@ Item {
                 readonly property bool active: glazewmWorkspaces.settings.monitorExclusive && modelData.displayed
 
                 objectName: "workspace-" + modelData.name
+                Layout.alignment: Qt.AlignCenter
                 leftPadding: 4
                 rightPadding: 4
                 topPadding: 4
@@ -167,12 +172,14 @@ Item {
                     onClicked: workspaceList.activateWorkspace(button.modelData.name)
                 }
 
-                contentItem: Row {
-                    spacing: 4
+                contentItem: GridLayout {
+                    flow: glazewmWorkspaces.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+                    columnSpacing: 4
+                    rowSpacing: 4
 
                     Label {
                         objectName: "label"
-                        anchors.verticalCenter: parent.verticalCenter
+                        Layout.alignment: Qt.AlignCenter
                         visible: !glazewmWorkspaces.settings.appIcons.hideLabel || button.modelData.icons.length === 0
                         text: glazewmWorkspaces.label(button.modelData)
                         textFormat: Text.PlainText
@@ -188,9 +195,9 @@ Item {
                             required property var modelData
 
                             objectName: "app-icon"
-                            anchors.verticalCenter: parent?.verticalCenter
-                            width: Math.max(1, glazewmWorkspaces.settings.appIcons.size)
-                            height: width
+                            Layout.alignment: Qt.AlignCenter
+                            Layout.preferredWidth: Math.max(1, glazewmWorkspaces.settings.appIcons.size)
+                            Layout.preferredHeight: Layout.preferredWidth
                             sourceSize: Qt.size(width, height)
                             source: modelData.source
                         }

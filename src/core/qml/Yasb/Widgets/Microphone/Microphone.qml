@@ -149,6 +149,7 @@ Item {
 
     Row {
         id: row
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
         Text {
@@ -165,7 +166,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && !microphone.bar.vertical
             text: microphone.text
             textFormat: Text.PlainText
             color: microphone.settings.textColor
@@ -263,7 +264,8 @@ Item {
             border.color: microphone.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: microphone.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: microphone.edge === "bottom" ? Item.Bottom : microphone.edge === "left" ? Item.Left
+                : microphone.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

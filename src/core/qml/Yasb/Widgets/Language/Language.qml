@@ -162,6 +162,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 4
 
@@ -180,7 +181,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && (!languageWidget.bar.vertical || languageWidget.settings.icon === "")
             text: languageWidget.text
             textFormat: Text.PlainText
             color: languageWidget.labelColor
@@ -224,7 +225,8 @@ Item {
             border.color: languageWidget.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: languageWidget.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: languageWidget.edge === "bottom" ? Item.Bottom : languageWidget.edge === "left" ? Item.Left
+                : languageWidget.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: column

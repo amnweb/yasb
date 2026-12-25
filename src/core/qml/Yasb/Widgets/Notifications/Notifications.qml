@@ -187,6 +187,7 @@ Item {
 
     Item {
         id: label
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         y: Math.round((parent.height - height) / 2)
         implicitWidth: notifications.settings.iconSize
         implicitHeight: notifications.settings.iconSize
@@ -294,7 +295,8 @@ Item {
             border.color: notifications.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: notifications.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: notifications.edge === "bottom" ? Item.Bottom : notifications.edge === "left" ? Item.Left
+                : notifications.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

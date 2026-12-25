@@ -331,46 +331,46 @@ Item {
         }
     }
 
-    Row {
+    GridLayout {
         id: row
 
-        height: parent.height
-        spacing: 10
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
+        flow: obs.bar.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+        columnSpacing: 10
+        rowSpacing: 10
 
         // Nothing is recorded or streamed: OBS's own record glyph, faint while OBS is not connected
         Glyph {
             objectName: "idle"
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !obs.recording && !obs.streaming
+            Layout.alignment: Qt.AlignCenter
+            visible: text !== "" && !obs.recording && !obs.streaming
             text: obs.settings.icon
             color: obs.settings.textColor
             opacity: studio.connected ? 1 : 0.4
             font.pixelSize: obs.settings.iconSize
         }
 
-        Row {
+        RowLayout {
             objectName: "recording"
-            anchors.verticalCenter: parent.verticalCenter
+            Layout.alignment: Qt.AlignCenter
             visible: obs.recording
             spacing: 6
 
             RecordDot {
-                anchors.verticalCenter: parent.verticalCenter
                 visible: !obs.paused
                 blinking: obs.settings.blinkingIcon && obs.recording && !obs.paused
             }
 
             Glyph {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: obs.paused
+                visible: text !== "" && obs.paused
                 text: obs.settings.pausedIcon
                 color: obs.settings.pausedColor
                 font.pixelSize: sceneLabel.font.pixelSize
             }
 
             Label {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: obs.settings.showRecordTime
+                visible: obs.settings.showRecordTime && !obs.bar.vertical
                 text: obs.clock(studio.recording.duration)
                 textFormat: Text.PlainText
                 color: obs.settings.textColor
@@ -379,22 +379,21 @@ Item {
             }
         }
 
-        Row {
+        RowLayout {
             objectName: "streaming"
-            anchors.verticalCenter: parent.verticalCenter
+            Layout.alignment: Qt.AlignCenter
             visible: obs.streaming
             spacing: 6
 
             Glyph {
-                anchors.verticalCenter: parent.verticalCenter
+                visible: text !== ""
                 text: obs.settings.streamIcon
                 color: obs.settings.liveColor
                 font.pixelSize: obs.settings.iconSize
             }
 
             Label {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: obs.settings.showStreamTime
+                visible: obs.settings.showStreamTime && !obs.bar.vertical
                 text: obs.clock(studio.streaming.duration)
                 textFormat: Text.PlainText
                 color: obs.settings.textColor
@@ -403,16 +402,16 @@ Item {
         }
 
         Glyph {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: obs.settings.showVirtualCam && studio.virtualCam
+            Layout.alignment: Qt.AlignCenter
+            visible: text !== "" && obs.settings.showVirtualCam && studio.virtualCam
             text: obs.settings.virtualCamIcon
             color: obs.settings.textColor
             font.pixelSize: obs.settings.iconSize
         }
 
         Glyph {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: obs.settings.showStudioMode && studio.studioMode
+            Layout.alignment: Qt.AlignCenter
+            visible: text !== "" && obs.settings.showStudioMode && studio.studioMode
             text: obs.settings.studioModeIcon
             color: obs.settings.textColor
             font.pixelSize: obs.settings.iconSize
@@ -422,8 +421,8 @@ Item {
             id: sceneLabel
 
             objectName: "scene"
-            anchors.verticalCenter: parent.verticalCenter
-            visible: obs.settings.showSceneName && studio.scene !== ""
+            Layout.alignment: Qt.AlignCenter
+            visible: obs.settings.showSceneName && studio.scene !== "" && !obs.bar.vertical
             text: studio.scene
             textFormat: Text.PlainText
             color: obs.settings.textColor
@@ -450,7 +449,8 @@ Item {
                 obs.streaming ? qsTr("Streaming") : "",
                 studio.scene !== "" ? qsTr("Scene: %1").arg(studio.scene) : ""].filter(line => line).join("\n")
         // Away from the bar's edge
-        y: obs.edge === "bottom" ? -implicitHeight - 6 : obs.height + 6
+        x: obs.edge === "left" ? obs.width + 6 : obs.edge === "right" ? -implicitWidth - 6 : (obs.width - implicitWidth) / 2
+        y: obs.bar.vertical ? (obs.height - implicitHeight) / 2 : obs.edge === "bottom" ? -implicitHeight - 6 : obs.height + 6
     }
 
     BackdropPopup {
@@ -483,7 +483,8 @@ Item {
             border.color: obs.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: obs.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: obs.edge === "bottom" ? Item.Bottom : obs.edge === "left" ? Item.Left
+                : obs.edge === "right" ? Item.Right : Item.Top
             clip: true
 
             ColumnLayout {

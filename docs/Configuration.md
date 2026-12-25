@@ -114,10 +114,11 @@ bars:
 
 ## Widgets in a bar
 
-`widgets` maps each slot of the bar to its widgets, in the order they show. The layout decides the slots. YASB's layouts
-have `left`, `center` and `right` on a bar at the top or bottom, and `top`, `center` and `bottom` on a bar at the left
-or right. A layout can add slots of its own, as [Layouts](./Layouts) shows. A slot's name starts with a letter and has
-only letters, digits, `-` and `_`. Widgets in a slot the layout doesn't have aren't shown, and `yasb.log` notes it.
+List your widgets under a slot, in the order you want to see them. YASB's layouts have three slots: `left`, `center` and
+`right`. On a left or right bar, `left` is the top and `right` is the bottom.
+
+[Your own layout](./Layouts#custom-slots) can have other slots. A slot name starts with a letter and can have letters,
+digits, `-` and `_`.
 
 A widget's name is one of:
 

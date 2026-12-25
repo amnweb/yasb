@@ -170,6 +170,7 @@ Item {
 
     Row {
         id: row
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
         Item {
@@ -199,7 +200,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && !volume.bar.vertical
             text: volume.text
             textFormat: Text.PlainText
             color: volume.settings.textColor
@@ -304,7 +305,8 @@ Item {
             palette.inactive.accent: volume.settings.accentColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: volume.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: volume.edge === "bottom" ? Item.Bottom : volume.edge === "left" ? Item.Left
+                : volume.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

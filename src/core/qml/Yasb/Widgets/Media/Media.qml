@@ -195,6 +195,7 @@ Item {
 
     Row {
         id: row
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
 
@@ -243,7 +244,7 @@ Item {
         Label {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, media.settings.maxLabelWidth)
-            visible: player.available
+            visible: player.available && !media.bar.vertical
             text: media.label
             textFormat: Text.PlainText
             elide: Text.ElideRight
@@ -337,7 +338,8 @@ Item {
             border.color: media.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: media.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: media.edge === "bottom" ? Item.Bottom : media.edge === "left" ? Item.Left
+                : media.edge === "right" ? Item.Right : Item.Top
 
             WheelHandler {
                 onWheel: event => {

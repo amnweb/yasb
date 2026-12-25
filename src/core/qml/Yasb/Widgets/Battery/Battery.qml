@@ -295,6 +295,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 4
 
@@ -341,7 +342,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && (!battery.bar.vertical || !icon.visible)
             text: battery.text
             textFormat: Text.PlainText
             color: battery.settings.textColor
@@ -423,7 +424,8 @@ Item {
             border.color: battery.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: battery.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: battery.edge === "bottom" ? Item.Bottom : battery.edge === "left" ? Item.Left
+                : battery.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

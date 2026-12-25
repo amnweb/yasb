@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import Yasb
 import Yasb.Bar
 import Yasb.Themes
@@ -149,6 +150,7 @@ Item {
         id: offline
 
         objectName: "offline"
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         anchors.verticalCenter: parent.verticalCenter
         visible: !komorebiWorkspaces.online && komorebiWorkspaces.shown
         text: komorebiWorkspaces.offlineText
@@ -157,12 +159,14 @@ Item {
         font: komorebiWorkspaces.settings.font
     }
 
-    Flow {
+    GridLayout {
         id: buttons
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         anchors.verticalCenter: parent.verticalCenter
-        flow: komorebiWorkspaces.vertical ? Flow.TopToBottom : Flow.LeftToRight
-        spacing: komorebiWorkspaces.settings.spacing
+        flow: komorebiWorkspaces.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+        columnSpacing: komorebiWorkspaces.settings.spacing
+        rowSpacing: komorebiWorkspaces.settings.spacing
         visible: komorebiWorkspaces.online
 
         Repeater {
@@ -175,6 +179,7 @@ Item {
                 readonly property bool active: modelData.index === komorebiWorkspaces.activeIndex
 
                 objectName: "workspace-" + modelData.index
+                Layout.alignment: Qt.AlignCenter
                 visible: !komorebiWorkspaces.settings.hideEmptyWorkspaces || active || modelData.populated
                 horizontalPadding: komorebiWorkspaces.settings.horizontalPadding
                 verticalPadding: komorebiWorkspaces.settings.verticalPadding
@@ -191,13 +196,15 @@ Item {
                     color: button.active ? komorebiWorkspaces.settings.activeColor : button.hovered ? komorebiWorkspaces.settings.hoveredColor : "transparent"
                 }
 
-                contentItem: Row {
-                    spacing: 4
+                contentItem: GridLayout {
+                    flow: komorebiWorkspaces.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
+                    columnSpacing: 4
+                    rowSpacing: 4
 
                     Label {
                         objectName: "label"
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: !komorebiWorkspaces.settings.appIcons.hideLabel || button.modelData.icons.length === 0
+                        Layout.alignment: Qt.AlignCenter
+                        visible: text !== "" && (!komorebiWorkspaces.settings.appIcons.hideLabel || button.modelData.icons.length === 0)
                         text: komorebiWorkspaces.label(button.modelData)
                         textFormat: Text.PlainText
                         color: komorebiWorkspaces.settings.textColor
@@ -212,10 +219,9 @@ Item {
                             required property var modelData
 
                             objectName: "app-icon"
-                            // The Repeater makes each icon before the Row takes it, and lets go of it first
-                            anchors.verticalCenter: parent?.verticalCenter
-                            width: Math.max(1, komorebiWorkspaces.settings.appIcons.size)
-                            height: width
+                            Layout.alignment: Qt.AlignCenter
+                            Layout.preferredWidth: Math.max(1, komorebiWorkspaces.settings.appIcons.size)
+                            Layout.preferredHeight: Layout.preferredWidth
                             sourceSize: Qt.size(width, height)
                             source: modelData.source
                         }
@@ -231,7 +237,7 @@ Item {
             rightPadding: komorebiWorkspaces.settings.horizontalPadding
             topPadding: komorebiWorkspaces.settings.verticalPadding
             bottomPadding: komorebiWorkspaces.settings.verticalPadding
-            visible: workspaceModel.floatOverride && komorebiWorkspaces.activeWorkspace !== null && text !== ""
+            visible: !komorebiWorkspaces.vertical && workspaceModel.floatOverride && komorebiWorkspaces.activeWorkspace !== null && text !== ""
             text: komorebiWorkspaces.settings.floatOverrideLabel
             textFormat: Text.PlainText
             color: komorebiWorkspaces.settings.textColor
@@ -244,7 +250,7 @@ Item {
             rightPadding: komorebiWorkspaces.settings.horizontalPadding
             topPadding: komorebiWorkspaces.settings.verticalPadding
             bottomPadding: komorebiWorkspaces.settings.verticalPadding
-            visible: komorebiWorkspaces.settings.showWorkspaceLayer && text !== ""
+            visible: !komorebiWorkspaces.vertical && komorebiWorkspaces.settings.showWorkspaceLayer && text !== ""
             text: komorebiWorkspaces.activeWorkspace?.layer === "Tiling" ? komorebiWorkspaces.settings.tilingLabel
                 : komorebiWorkspaces.activeWorkspace?.layer === "Floating" ? komorebiWorkspaces.settings.floatingLabel : ""
             textFormat: Text.PlainText

@@ -308,7 +308,8 @@ Item {
             delay: 400
             text: button.tip
             // Away from the bar's edge
-            y: systray.edge === "bottom" ? -implicitHeight - 6 : button.height + 6
+            x: systray.edge === "left" ? button.width + 6 : systray.edge === "right" ? -implicitWidth - 6 : (button.width - implicitWidth) / 2
+            y: systray.bar.vertical ? (button.height - implicitHeight) / 2 : systray.edge === "bottom" ? -implicitHeight - 6 : button.height + 6
         }
     }
 
@@ -560,7 +561,8 @@ Item {
             border.color: systray.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: systray.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: systray.edge === "bottom" ? Item.Bottom : systray.edge === "left" ? Item.Left
+                : systray.edge === "right" ? Item.Right : Item.Top
 
             DropArea {
                 id: unpinnedDrop

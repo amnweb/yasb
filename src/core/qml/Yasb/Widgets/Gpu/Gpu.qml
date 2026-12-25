@@ -206,6 +206,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 4
 
@@ -223,7 +224,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && (!gpu.bar.vertical || gpu.settings.icon === "")
             text: gpu.text
             textFormat: Text.PlainText
             color: gpu.settings.textColor
@@ -290,7 +291,8 @@ Item {
             border.color: gpu.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: gpu.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: gpu.edge === "bottom" ? Item.Bottom : gpu.edge === "left" ? Item.Left
+                : gpu.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

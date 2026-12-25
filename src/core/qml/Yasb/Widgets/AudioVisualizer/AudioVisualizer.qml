@@ -74,8 +74,8 @@ Item {
     readonly property real ratio: Screen.devicePixelRatio || 1
     readonly property int heightPx: Math.floor(settings.graphHeight * ratio)
 
-    implicitWidth: shown ? graphWidth : 0
-    implicitHeight: shown ? settings.graphHeight : 0
+    implicitWidth: !shown ? 0 : bar.vertical ? settings.graphHeight : graphWidth
+    implicitHeight: !shown ? 0 : bar.vertical ? graphWidth : settings.graphHeight
     visible: shown
 
     // How visible a column centred at x is, with the edge fade
@@ -122,7 +122,9 @@ Item {
     Item {
         id: graph
 
+        x: Math.round((audioVisualizer.width - width) / 2)
         y: Math.round((audioVisualizer.height - height) / 2)
+        rotation: audioVisualizer.bar.vertical ? 90 : 0
         width: audioVisualizer.graphWidth
         height: audioVisualizer.settings.graphHeight
 

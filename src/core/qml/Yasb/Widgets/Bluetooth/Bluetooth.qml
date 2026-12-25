@@ -379,6 +379,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
 
@@ -395,7 +396,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && !bluetooth.bar.vertical
             text: bluetooth.text
             textFormat: Text.PlainText
             color: bluetooth.settings.textColor
@@ -427,7 +428,8 @@ Item {
             ? [qsTr("Connected devices"), ...bluetooth.names.map(name => `\u2022 ${name}`)].join("\n")
             : bluetooth.settings.noDeviceLabel
         // Away from the bar's edge
-        y: bluetooth.edge === "bottom" ? -implicitHeight - 6 : bluetooth.height + 6
+        x: bluetooth.edge === "left" ? bluetooth.width + 6 : bluetooth.edge === "right" ? -implicitWidth - 6 : (bluetooth.width - implicitWidth) / 2
+        y: bluetooth.bar.vertical ? (bluetooth.height - implicitHeight) / 2 : bluetooth.edge === "bottom" ? -implicitHeight - 6 : bluetooth.height + 6
     }
 
     BackdropPopup {
@@ -462,7 +464,8 @@ Item {
             border.color: bluetooth.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: bluetooth.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: bluetooth.edge === "bottom" ? Item.Bottom : bluetooth.edge === "left" ? Item.Left
+                : bluetooth.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

@@ -191,6 +191,7 @@ Item {
 
     Row {
         id: content
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
 
@@ -236,7 +237,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && !github.bar.vertical
             text: github.text
             textFormat: Text.PlainText
             color: github.settings.textColor
@@ -358,7 +359,8 @@ Item {
             border.color: github.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: github.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: github.edge === "bottom" ? Item.Bottom : github.edge === "left" ? Item.Left
+                : github.edge === "right" ? Item.Right : Item.Top
 
             RowLayout {
                 id: toolbar

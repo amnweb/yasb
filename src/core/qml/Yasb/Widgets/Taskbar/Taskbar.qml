@@ -1022,7 +1022,8 @@ Item {
                     text: button.running ? button.windows.map(window => window.title).join("\n")
                         : (button.app?.name ?? "")
                     // Away from the bar's edge
-                    y: taskbar.edge === "bottom" ? -implicitHeight - 6 : button.height + 6
+                    x: taskbar.edge === "left" ? button.width + 6 : taskbar.edge === "right" ? -implicitWidth - 6 : (button.width - implicitWidth) / 2
+                    y: taskbar.bar.vertical ? (button.height - implicitHeight) / 2 : taskbar.edge === "bottom" ? -implicitHeight - 6 : button.height + 6
                 }
             }
 

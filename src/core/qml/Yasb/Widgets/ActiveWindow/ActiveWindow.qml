@@ -60,6 +60,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
 
@@ -75,6 +76,7 @@ Item {
         Label {
             objectName: "title"
             anchors.verticalCenter: parent.verticalCenter
+            visible: !activeWindow.bar.vertical
             text: windowTracker.text
             textFormat: Text.PlainText
             color: activeWindow.settings.textColor

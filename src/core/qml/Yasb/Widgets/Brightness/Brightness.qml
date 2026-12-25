@@ -180,6 +180,7 @@ Item {
 
     Row {
         id: row
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
 
@@ -197,7 +198,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && !brightnessWidget.bar.vertical
             text: brightnessWidget.text
             textFormat: Text.PlainText
             color: brightnessWidget.settings.textColor
@@ -230,7 +231,8 @@ Item {
         delay: 400
         text: qsTr("Brightness %1%").arg(brightnessWidget.percent)
         // Away from the bar's edge
-        y: brightnessWidget.edge === "bottom" ? -implicitHeight - 6 : brightnessWidget.height + 6
+        x: brightnessWidget.edge === "left" ? brightnessWidget.width + 6 : brightnessWidget.edge === "right" ? -implicitWidth - 6 : (brightnessWidget.width - implicitWidth) / 2
+        y: brightnessWidget.bar.vertical ? (brightnessWidget.height - implicitHeight) / 2 : brightnessWidget.edge === "bottom" ? -implicitHeight - 6 : brightnessWidget.height + 6
     }
 
     component LevelRow: RowLayout {
@@ -298,7 +300,8 @@ Item {
             border.color: brightnessWidget.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: brightnessWidget.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: brightnessWidget.edge === "bottom" ? Item.Bottom : brightnessWidget.edge === "left" ? Item.Left
+                : brightnessWidget.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

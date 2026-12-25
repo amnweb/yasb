@@ -164,6 +164,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 4
 
@@ -181,7 +182,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && (!cpu.bar.vertical || cpu.settings.icon === "")
             text: cpu.text
             textFormat: Text.PlainText
             color: cpu.settings.textColor
@@ -244,7 +245,8 @@ Item {
             border.color: cpu.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: cpu.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: cpu.edge === "bottom" ? Item.Bottom : cpu.edge === "left" ? Item.Left
+                : cpu.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

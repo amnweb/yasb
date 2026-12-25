@@ -286,6 +286,31 @@ Because the popup's `anchor` is the widget, clicking the widget again closes the
 time. `backdropItem` is the item the blur follows, including its rounded corners. Each `Label` in the popup uses the
 popup's `font` and gets its text color from the theme.
 
+## Left and right bars
+
+`bar.vertical` is `true` when the bar is on the left or right edge of the screen. There is little room for text there, so
+YASB's widgets show only their icon:
+
+```qml
+Row {
+    spacing: 6
+
+    Label {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "\uEEA1"
+        font: root.bar.theme.bar.iconFont
+    }
+
+    Label {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !root.bar.vertical
+        text: `${root.usage.toFixed(0)}%`
+    }
+}
+```
+
+On these bars, `implicitHeight` is the space the widget needs along the bar.
+
 ## Keep a token out of the file
 
 A widget that calls an API often needs a key or a token. Put it in the `.env` file in your config folder, one

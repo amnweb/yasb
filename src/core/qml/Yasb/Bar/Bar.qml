@@ -42,7 +42,7 @@ BarBase {
         id: startItem
 
         objectName: `slot-${name}`
-        name: root.vertical ? "top" : "left"
+        name: "left"
         bar: root
         alignment: root.vertical ? "top" : "left"
         width: root.vertical ? parent.width : root.lengths[0]
@@ -66,7 +66,7 @@ BarBase {
         id: endItem
 
         objectName: `slot-${name}`
-        name: root.vertical ? "bottom" : "right"
+        name: "right"
         bar: root
         alignment: root.vertical ? "bottom" : "right"
         x: root.vertical ? 0 : centerItem.x + centerItem.width

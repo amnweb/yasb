@@ -174,6 +174,7 @@ Item {
     Text {
         id: label
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         y: Math.round((parent.height - height) / 2)
         width: switcher.settings.iconSize
         height: switcher.settings.iconSize

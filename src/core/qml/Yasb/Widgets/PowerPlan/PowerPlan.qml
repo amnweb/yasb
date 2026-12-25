@@ -130,6 +130,7 @@ Item {
 
     Row {
         id: barRow
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
 
@@ -145,7 +146,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && (!powerPlan.bar.vertical || powerPlan.settings.icon === "")
             text: (powerPlan.showAlternate ? powerPlan.settings.alternateLabel : powerPlan.settings.label)
                 .replace(/\{active_plan\}/g, () => powerPlan.activePlan)
             textFormat: Text.PlainText
@@ -174,7 +175,8 @@ Item {
         visible: powerPlan.settings.tooltip && area.containsMouse && !popup.visible
         delay: 400
         text: powerPlan.Accessible.name
-        y: powerPlan.edge === "bottom" ? -implicitHeight - 6 : powerPlan.height + 6
+        x: powerPlan.edge === "left" ? powerPlan.width + 6 : powerPlan.edge === "right" ? -implicitWidth - 6 : (powerPlan.width - implicitWidth) / 2
+        y: powerPlan.bar.vertical ? (powerPlan.height - implicitHeight) / 2 : powerPlan.edge === "bottom" ? -implicitHeight - 6 : powerPlan.height + 6
     }
 
     BackdropPopup {

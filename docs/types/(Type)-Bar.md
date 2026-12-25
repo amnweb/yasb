@@ -2,9 +2,9 @@
 
 `import Yasb.Bar` · inherits [BarBase](./(Type)-BarBase)
 
-A layout with three slots: `left`, `center` and `right`, or `top`, `center` and `bottom` on a bar at the left or right
-edge. Each slot shows the widgets listed under its name in config.yaml, in a row along the bar. Widgets in the left slot
-are aligned to its start, the center slot to its middle, and the right slot to its end.
+A layout with three slots: `left`, `center` and `right`. Each slot shows the widgets listed under its name in
+config.yaml, in a row along the bar. Widgets in the left slot are aligned to its start, the center slot to its middle,
+and the right slot to its end. On a left or right bar, `left` is the top and `right` is the bottom.
 
 Everything from [BarBase](./(Type)-BarBase) applies, such as `color`, `radius`, `padding` and `spacing`.
 
@@ -56,7 +56,7 @@ Bar {
 }
 ```
 
-config.yaml lists the widgets under `left`, `center` and `right`, or `top`, `center` and `bottom`.
+config.yaml lists the widgets under `left`, `center` and `right`.
 
 ## Bar
 

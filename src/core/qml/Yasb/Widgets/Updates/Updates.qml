@@ -381,6 +381,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
 
@@ -398,7 +399,7 @@ Item {
 
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && (!updatesWidget.bar.vertical || updatesWidget.settings.icon === "")
             text: updatesWidget.text
             textFormat: Text.PlainText
             color: updatesWidget.settings.textColor
@@ -431,7 +432,8 @@ Item {
                 ...available.sources.filter(source => source.count > 0).map(source => `${source.name}: ${source.count}`)]
                 .join("\n")
         // Away from the bar's edge
-        y: updatesWidget.edge === "bottom" ? -implicitHeight - 6 : updatesWidget.height + 6
+        x: updatesWidget.edge === "left" ? updatesWidget.width + 6 : updatesWidget.edge === "right" ? -implicitWidth - 6 : (updatesWidget.width - implicitWidth) / 2
+        y: updatesWidget.bar.vertical ? (updatesWidget.height - implicitHeight) / 2 : updatesWidget.edge === "bottom" ? -implicitHeight - 6 : updatesWidget.height + 6
     }
 
     BackdropPopup {
@@ -485,7 +487,8 @@ Item {
             border.color: updatesWidget.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: updatesWidget.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: updatesWidget.edge === "bottom" ? Item.Bottom : updatesWidget.edge === "left" ? Item.Left
+                : updatesWidget.edge === "right" ? Item.Right : Item.Top
             clip: true
 
             ColumnLayout {

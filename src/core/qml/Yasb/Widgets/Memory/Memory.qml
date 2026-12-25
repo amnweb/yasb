@@ -205,6 +205,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 4
 
@@ -222,7 +223,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && (!memory.bar.vertical || memory.settings.icon === "")
             text: memory.text
             textFormat: Text.PlainText
             color: memory.settings.textColor
@@ -282,7 +283,8 @@ Item {
             border.color: memory.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: memory.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: memory.edge === "bottom" ? Item.Bottom : memory.edge === "left" ? Item.Left
+                : memory.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

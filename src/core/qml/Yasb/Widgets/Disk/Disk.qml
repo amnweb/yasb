@@ -406,6 +406,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 4
 
@@ -423,7 +424,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && (!disk.bar.vertical || disk.settings.icon === "")
             text: disk.text
             textFormat: Text.PlainText
             color: disk.usedColor(disk.drive?.percent ?? 0, disk.settings.textColor)
@@ -476,7 +477,8 @@ Item {
             border.color: disk.settings.popupBorderColor
             opacity: popup.reveal
             scale: 0.85 + popup.reveal * 0.15
-            transformOrigin: disk.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: disk.edge === "bottom" ? Item.Bottom : disk.edge === "left" ? Item.Left
+                : disk.edge === "right" ? Item.Right : Item.Top
 
             ColumnLayout {
                 id: popupContent

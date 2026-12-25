@@ -68,6 +68,7 @@ Item {
     Row {
         id: row
 
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 4
 
@@ -85,7 +86,7 @@ Item {
         Label {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
-            visible: text !== ""
+            visible: text !== "" && !bin.bar.vertical
             text: bin.settings.label.replace("{count}", String(service.itemCount)).replace("{size}", bin.size(service.sizeBytes))
             textFormat: Text.PlainText
             color: bin.color
@@ -115,6 +116,7 @@ Item {
         delay: 400
         text: bin.description
         // Away from the bar's edge
-        y: bin.edge === "bottom" ? -implicitHeight - 6 : bin.height + 6
+        x: bin.edge === "left" ? bin.width + 6 : bin.edge === "right" ? -implicitWidth - 6 : (bin.width - implicitWidth) / 2
+        y: bin.bar.vertical ? (bin.height - implicitHeight) / 2 : bin.edge === "bottom" ? -implicitHeight - 6 : bin.height + 6
     }
 }
