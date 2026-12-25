@@ -8,7 +8,6 @@ from PyQt6.QtQml import QQmlComponent, QQmlEngine
 
 from core.utils.win32.bindings.user32 import user32
 from core.utils.win32.constants import MB_ICONERROR
-from core.utils.win32.dwm import enable_mica
 from settings import QML_IMPORT_PATH
 
 # Each alert has an engine of its own, so it shows even when the bars' QML fails to load or no bar exists yet
@@ -55,7 +54,6 @@ def _show(app: QCoreApplication, title: str, message: str, details: str, on_clos
 
     _alerts[dialog] = engine
     dialog.visibleChanged.connect(closed)
-    dialog.setProperty("mica", enable_mica(int(dialog.winId())))
     dialog.show()
     dialog.requestActivate()
     user32.MessageBeep(MB_ICONERROR)
