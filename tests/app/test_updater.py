@@ -3,6 +3,7 @@
 import json
 import threading
 from collections.abc import Iterator
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,8 +15,8 @@ from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QGuiApplication, QImage, QTextDocument
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
 
-from core.app.update import service
-from core.app.update.installer import Updater, download_installer
+from core.app.update import installer, service
+from core.app.update.installer import Updater, download_installer, launch_installer
 from core.app.update.service import UPDATE_TOAST_ACTION, ReleaseInfo
 from core.app.windows import about as about_module
 from core.app.windows import toast
@@ -242,3 +243,19 @@ def test_a_click_on_the_update_toast_reaches_its_action(qapp: QGuiApplication, m
     finally:
         toast.revoke_activator()
     assert clicks == [UPDATE_TOAST_ACTION]
+
+
+def _record(ran: list[str], command: str, **_options: object) -> None:
+    ran.append(command)
+
+
+def test_the_installer_closes_the_open_programs_in_one_command(monkeypatch: pytest.MonkeyPatch):
+    ran: list[str] = []
+    run = partial(_record, ran)
+    monkeypatch.setattr(installer, "subprocess", SimpleNamespace(Popen=run, run=run, CREATE_NO_WINDOW=0))
+    monkeypatch.setattr(installer, "exit_application", ran.append)
+    launch_installer(Path("yasb.msi"))
+    assert len(ran) == 3 and ran[0].startswith("msiexec /i")
+    assert (
+        ran[2] == "taskkill /f /im yasb.exe /im yasbc.exe /im yasb_settings.exe /im yasb_addons.exe /im yasb_cloud.exe"
+    )
