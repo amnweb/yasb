@@ -1,5 +1,4 @@
 import http.client
-import logging
 import re
 import socket
 import ssl
@@ -9,8 +8,6 @@ from datetime import UTC, datetime
 from time import perf_counter
 from typing import TypedDict
 from urllib.parse import urlsplit
-
-logger = logging.getLogger("server_monitor")
 
 _DER_EXPLICIT_VERSION = 0xA0
 _DER_UTC_TIME = 0x17
@@ -26,7 +23,7 @@ class ServerStatus(TypedDict):
     ssl: int | None
 
 
-def _build_url(server: str, ssl_check: bool) -> str:
+def build_url(server: str, ssl_check: bool) -> str:
     server = server.strip()
     if _EXPLICIT_SCHEME.match(server):
         return server
@@ -70,7 +67,7 @@ def _cert_not_after(der: bytes) -> datetime:
 
 
 def check_server(name: str, server: str, ssl_verify: bool, ssl_check: bool, timeout: int) -> ServerStatus:
-    url = _build_url(server, ssl_check)
+    url = build_url(server, ssl_check)
     result: ServerStatus = {
         "url": url,
         "name": name,
@@ -94,8 +91,7 @@ def check_server(name: str, server: str, ssl_verify: bool, ssl_check: bool, time
         except urllib.error.HTTPError as response:
             with response:
                 code, final_url = response.code, response.url
-    except (OSError, ValueError, http.client.HTTPException) as exc:
-        logger.warning("Server '%s' is unreachable: %s", url, exc)
+    except OSError, ValueError, http.client.HTTPException:
         return result
 
     if code is None:
@@ -119,6 +115,6 @@ def _check_ssl_expiry(url: str, context: ssl.SSLContext, timeout: int) -> int | 
                 der = ssock.getpeercert(binary_form=True)
         if der:
             return (_cert_not_after(der) - datetime.now(UTC)).days
-    except (OSError, ValueError, IndexError) as exc:
-        logger.warning("SSL check failed for '%s': %s", url, exc)
+    except OSError, ValueError, IndexError:
+        pass
     return None

@@ -14,7 +14,8 @@ Item {
     component Settings: QtObject {
         required property Theme theme
 
-        // Accepts URL strings or entries such as { name: "Router", url: "http://192.168.1.1" }.
+        // Accepts URL strings or entries such as { name: "Router", url: "http://192.168.1.1" }. Servers added in the
+        // popup come after these.
         property var servers: []
         // Seconds between checks and timeout per network operation.
         property int updateInterval: 300
@@ -75,6 +76,13 @@ Item {
         popupStrongFont.family: theme.popup.font.family
         popupStrongFont.pixelSize: 13
         popupStrongFont.weight: 600
+        property font popupIconFont
+        popupIconFont.family: theme.popup.iconFont.family
+        popupIconFont.weight: theme.popup.iconFont.weight
+        popupIconFont.variableAxes: theme.popup.iconFont.variableAxes
+        property int popupIconSize: 14
+        property string editIcon: "\ue70f"
+        property string removeIcon: "\ue74d"
     }
 
     required property BarBase bar
@@ -150,6 +158,23 @@ Item {
 
     function refresh() { monitor.refresh() }
 
+    // An empty URL adds a server
+    function openForm(url: string, name: string) {
+        popup.editedUrl = url
+        popup.editedName = name
+        urlField.text = url
+        nameField.text = name === url ? "" : name
+        popup.editing = true
+        urlField.forceActiveFocus()
+    }
+
+    function saveServer() {
+        if (urlField.text.trim() === "")
+            return
+        monitor.saveServer(popup.editedUrl, popup.editedName, urlField.text, nameField.text)
+        popup.editing = false
+    }
+
     implicitWidth: barRow.implicitWidth
     implicitHeight: barRow.implicitHeight
     activeFocusOnTab: true
@@ -187,6 +212,7 @@ Item {
 
     Row {
         id: barRow
+        x: Math.max(0, Math.round((parent.width - width) / 2))
         height: parent.height
         spacing: 6
 
@@ -207,7 +233,7 @@ Item {
             objectName: "label"
             anchors.verticalCenter: parent.verticalCenter
             text: serverMonitor.labelText(serverMonitor.showAlternate ? serverMonitor.settings.alternateLabel : serverMonitor.settings.label)
-            visible: text !== ""
+            visible: text !== "" && (!serverMonitor.bar.vertical || serverMonitor.settings.icon === "")
             textFormat: Text.PlainText
             color: serverMonitor.settings.textColor
             font: serverMonitor.settings.font
@@ -234,13 +260,17 @@ Item {
         visible: serverMonitor.settings.tooltip && mouse.containsMouse && !popup.visible
         delay: 400
         text: serverMonitor.summary || serverMonitor.placeholder
-        y: serverMonitor.edge === "bottom" ? -implicitHeight - 6 : serverMonitor.height + 6
+        x: serverMonitor.edge === "left" ? serverMonitor.width + 6 : serverMonitor.edge === "right" ? -implicitWidth - 6 : (serverMonitor.width - implicitWidth) / 2
+        y: serverMonitor.bar.vertical ? (serverMonitor.height - implicitHeight) / 2 : serverMonitor.edge === "bottom" ? -implicitHeight - 6 : serverMonitor.height + 6
     }
 
     BackdropPopup {
         id: popup
 
         property real reveal: 0
+        property bool editing: false
+        property string editedUrl: ""
+        property string editedName: ""
 
         objectName: "menu"
         title: qsTr("Server Monitor")
@@ -253,8 +283,10 @@ Item {
         enter: NumberAnimation { target: popup; property: "reveal"; to: 1; duration: serverMonitor.settings.popupOpenDuration; easing.type: Easing.OutCubic }
         exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: serverMonitor.settings.popupCloseDuration; easing.type: Easing.InCubic }
         onVisibleChanged: {
-            if (!visible)
+            if (!visible) {
                 reveal = 0
+                editing = false
+            }
         }
         onHeightChanged: { if (visible) serverMonitor.placePopup() }
         onWidthChanged: { if (visible) serverMonitor.placePopup() }
@@ -278,6 +310,51 @@ Item {
                 textFormat: Text.PlainText
             }
 
+            component IconButton: AbstractButton {
+                id: iconButton
+
+                implicitWidth: 28
+                implicitHeight: 28
+                hoverEnabled: true
+                contentItem: PopupText {
+                    text: iconButton.text
+                    color: serverMonitor.settings.popupSecondaryTextColor
+                    font.family: serverMonitor.settings.popupIconFont.family
+                    font.weight: serverMonitor.settings.popupIconFont.weight
+                    font.variableAxes: serverMonitor.settings.popupIconFont.variableAxes
+                    font.pixelSize: serverMonitor.settings.popupIconSize
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                background: Rectangle {
+                    radius: 4
+                    color: iconButton.hovered || iconButton.visualFocus ? serverMonitor.settings.popupHoverColor : "transparent"
+                }
+            }
+
+            component FooterButton: Button {
+                id: footerButton
+
+                hoverEnabled: true
+                leftPadding: 8
+                rightPadding: 8
+                HoverHandler {
+                    enabled: footerButton.enabled
+                    cursorShape: Qt.PointingHandCursor
+                }
+                contentItem: PopupText {
+                    text: footerButton.text
+                    color: !footerButton.enabled ? serverMonitor.settings.popupTertiaryTextColor
+                        : footerButton.hovered || footerButton.visualFocus ? serverMonitor.settings.popupTextColor : serverMonitor.settings.popupSecondaryTextColor
+                    font: serverMonitor.settings.popupSmallFont
+                }
+                background: Rectangle {
+                    radius: 4
+                    color: footerButton.hovered || footerButton.visualFocus
+                        ? serverMonitor.settings.popupHoverColor : "transparent"
+                }
+            }
+
             ColumnLayout {
                 id: popupContent
                 anchors.fill: parent
@@ -293,11 +370,13 @@ Item {
 
                     PopupText {
                         Layout.fillWidth: true
-                        text: qsTr("Server Monitor")
+                        text: !popup.editing ? qsTr("Server Monitor")
+                            : popup.editedUrl === "" ? qsTr("Add server") : qsTr("Edit server")
                         font: serverMonitor.settings.popupTitleFont
                     }
                     PopupText {
                         objectName: "summary"
+                        visible: !popup.editing
                         text: serverMonitor.summary
                         font: serverMonitor.settings.popupSmallFont
                         color: serverMonitor.settings.popupTertiaryTextColor
@@ -313,7 +392,7 @@ Item {
                 PopupText {
                     Layout.fillWidth: true
                     Layout.margins: 16
-                    visible: !serverMonitor.results.length || !!monitor.error
+                    visible: !popup.editing && (!serverMonitor.results.length || !!monitor.error)
                     text: serverMonitor.placeholder
                     wrapMode: Text.Wrap
                     font: serverMonitor.settings.popupSmallFont
@@ -325,7 +404,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.min(contentHeight, serverMonitor.settings.maxListHeight,
                         Math.max(80, serverMonitor.Screen.desktopAvailableHeight - 124))
-                    visible: serverMonitor.results.length > 0
+                    visible: !popup.editing && serverMonitor.results.length > 0
                     clip: true
                     contentHeight: rows.implicitHeight
                     boundsBehavior: Flickable.StopAtBounds
@@ -348,6 +427,7 @@ Item {
                                 readonly property bool hasWarning: serverMonitor.warning(modelData)
                                 readonly property string status: offline ? qsTr("Offline")
                                     : hasWarning ? qsTr("Online with certificate warning") : qsTr("Online")
+                                readonly property bool canOpen: /^https?:\/\//i.test(modelData.url)
 
                                 objectName: "serverRow" + index
                                 width: rows.width
@@ -355,18 +435,21 @@ Item {
                                 leftPadding: 16
                                 rightPadding: 16
                                 hoverEnabled: true
-                                enabled: /^https?:\/\//i.test(modelData.url)
                                 Accessible.name: qsTr("%1, %2").arg(modelData.name).arg(status)
                                 Accessible.description: serverMonitor.details(modelData)
-                                onClicked: Qt.openUrlExternally(modelData.url)
+                                onClicked: {
+                                    if (canOpen)
+                                        Qt.openUrlExternally(modelData.url)
+                                }
 
+                                // Stays hovered over the edit button too
                                 HoverHandler {
-                                    enabled: serverRow.enabled
-                                    cursorShape: Qt.PointingHandCursor
+                                    id: rowHover
+                                    cursorShape: serverRow.canOpen ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 }
 
                                 background: Rectangle {
-                                    color: serverRow.hovered || serverRow.visualFocus
+                                    color: rowHover.hovered || serverRow.visualFocus
                                         ? serverMonitor.settings.popupHoverColor : "transparent"
                                 }
 
@@ -390,6 +473,16 @@ Item {
                                             font: serverMonitor.settings.popupStrongFont
                                             elide: Text.ElideRight
                                         }
+                                        IconButton {
+                                            objectName: "edit"
+                                            // Keeps the row's height
+                                            Layout.topMargin: -6
+                                            Layout.bottomMargin: -6
+                                            visible: serverRow.modelData.saved && (rowHover.hovered || serverRow.visualFocus || visualFocus)
+                                            text: serverMonitor.settings.editIcon
+                                            Accessible.name: qsTr("Edit %1").arg(serverRow.modelData.name)
+                                            onClicked: serverMonitor.openForm(serverRow.modelData.url, serverRow.modelData.name)
+                                        }
                                         StatusMark {
                                             ring: serverRow.offline || serverRow.hasWarning
                                             ink: serverRow.offline ? serverMonitor.settings.offlineColor
@@ -409,7 +502,68 @@ Item {
                     }
                 }
 
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: 16
+                    visible: popup.editing
+                    spacing: 8
+
+                    TextField {
+                        id: urlField
+                        objectName: "url"
+                        ContextMenu.menu: null
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Address")
+                        onAccepted: serverMonitor.saveServer()
+                    }
+
+                    RowLayout {
+                        spacing: 8
+
+                        TextField {
+                            id: nameField
+                            objectName: "name"
+                            ContextMenu.menu: null
+                            Layout.fillWidth: true
+                            placeholderText: qsTr("Name")
+                            onAccepted: serverMonitor.saveServer()
+                        }
+                        IconButton {
+                            objectName: "remove"
+                            visible: popup.editedUrl !== ""
+                            text: serverMonitor.settings.removeIcon
+                            Accessible.name: qsTr("Delete server")
+                            onClicked: {
+                                monitor.removeServer(popup.editedUrl, popup.editedName)
+                                popup.editing = false
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.topMargin: 8
+                        spacing: 8
+
+                        Button {
+                            objectName: "save"
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            text: qsTr("Save")
+                            highlighted: true
+                            enabled: urlField.text.trim() !== ""
+                            onClicked: serverMonitor.saveServer()
+                        }
+                        Button {
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            text: qsTr("Cancel")
+                            onClicked: popup.editing = false
+                        }
+                    }
+                }
+
                 Rectangle {
+                    visible: !popup.editing
                     Layout.fillWidth: true
                     Layout.leftMargin: 1
                     Layout.rightMargin: 1
@@ -431,30 +585,17 @@ Item {
                         anchors.rightMargin: 16
                         spacing: 8
 
-                        Button {
-                            id: refreshButton
+                        FooterButton {
                             objectName: "refresh"
                             text: qsTr("Refresh")
                             enabled: monitor.configured && !monitor.loading
-                            hoverEnabled: true
-                            leftPadding: 8
-                            rightPadding: 8
                             onClicked: serverMonitor.refresh()
-                            HoverHandler {
-                                enabled: refreshButton.enabled
-                                cursorShape: Qt.PointingHandCursor
-                            }
-                            contentItem: PopupText {
-                                text: refreshButton.text
-                                color: !refreshButton.enabled ? serverMonitor.settings.popupTertiaryTextColor
-                                    : refreshButton.hovered || refreshButton.visualFocus ? serverMonitor.settings.popupTextColor : serverMonitor.settings.popupSecondaryTextColor
-                                font: serverMonitor.settings.popupSmallFont
-                            }
-                            background: Rectangle {
-                                radius: 4
-                                color: refreshButton.hovered || refreshButton.visualFocus
-                                    ? serverMonitor.settings.popupHoverColor : "transparent"
-                            }
+                        }
+
+                        FooterButton {
+                            objectName: "add"
+                            text: qsTr("Add server")
+                            onClicked: serverMonitor.openForm("", "")
                         }
 
                         PopupText {

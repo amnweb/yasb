@@ -1,5 +1,6 @@
 # pyright: reportPrivateUsage=false
 
+import json
 import socket
 import ssl
 import threading
@@ -11,14 +12,18 @@ from typing import Any
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QMetaObject, QObject, QUrl
+from PyQt6.QtCore import QMetaObject, QObject, QPoint, QPointF, Qt, QUrl
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
 from PyQt6.QtQuick import QQuickItem, QQuickWindow
+from PyQt6.QtTest import QTest
 
 from core.qml_types import register_qml_types
 from core.services.server_monitor import service
-from core.services.server_monitor.worker import _build_url, _cert_not_after, check_server
+from core.services.server_monitor.servers import SERVERS_FILE, SavedServers
+from core.services.server_monitor.service import ServerChecks
+from core.services.server_monitor.worker import ServerStatus, _cert_not_after, build_url, check_server
+from core.utils.system import app_data_path
 from core.widget_files import find_widget_file
 from settings import QML_IMPORT_PATH
 from tests.support.bar import create_with_bar
@@ -129,7 +134,7 @@ def test_cert_expiry_is_read_from_raw_certificate(pem: str, expected: datetime):
     ],
 )
 def test_url_keeps_its_own_scheme(server: str, ssl_check: bool, expected: str):
-    assert _build_url(server, ssl_check) == expected
+    assert build_url(server, ssl_check) == expected
 
 
 @pytest.mark.parametrize(
@@ -257,6 +262,7 @@ def test_qml_widgets_share_checks_and_offline_toasts(
             {"name": "Invalid port", "url": "http://localhost:invalid"},
             {"name": "Local server", "url": f"http://localhost:{http_port}"},
             f"http://127.0.0.1:{http_port}/500",
+            {"name": "The same", "url": f"http://127.0.0.1:{http_port}/500"},
         ],
         "notifyOffline": True,
         "timeout": 1,
@@ -298,10 +304,10 @@ def test_qml_widgets_share_checks_and_offline_toasts(
             if first.property("results") and second.property("results"):
                 break
             wait(20)
-        assert first.property("summary") == "1 online · 2 offline", first.property("results")
+        assert first.property("summary") == "1 online · 3 offline", first.property("results")
         assert second.property("summary") == first.property("summary")
-        assert len(threads) == 3 and main_thread not in threads
-        assert messages == ["2 server(s) are offline"]
+        assert len(threads) == 4 and main_thread not in threads
+        assert messages == ["3 server(s) are offline"]
         assert not loading_bar.isVisible()
         row = find_item(content, "serverRow1")
         assert row is not None and row.height() > 0
@@ -315,3 +321,154 @@ def test_qml_widgets_share_checks_and_offline_toasts(
         resume_check.set()
         sip.delete(first)
         sip.delete(second)
+
+
+class OnlineServers:
+    def __init__(self) -> None:
+        self.checked: list[str] = []
+
+    def check(self, name: str, url: str, _ssl_verify: bool, _ssl_check: bool, _timeout: int) -> ServerStatus:
+        self.checked.append(url)
+        return {"url": url, "name": name, "status": "Online", "response_time": 1, "response_code": 200, "ssl": None}
+
+
+@pytest.fixture
+def checked(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    app_data_path(SERVERS_FILE).unlink(missing_ok=True)
+    monkeypatch.setattr(SavedServers, "_instance", None)
+    servers = OnlineServers()
+    monkeypatch.setattr(service, "check_server", servers.check)
+    return servers.checked
+
+
+def _start(*servers: object) -> ServerChecks:
+    checks = ServerChecks()
+    checks.configure(list(servers), True, True, 5, 300, 30, False, False)
+    _wait_for_check(checks)
+    return checks
+
+
+def _wait_for_check(checks: QObject) -> None:
+    for _ in range(100):
+        wait(20)
+        if not checks.property("loading"):
+            return
+
+
+def _shown(checks: QObject) -> list[tuple[str, str, bool]]:
+    return [(result["name"], result["url"], result["saved"]) for result in checks.property("results")]
+
+
+def _saved_file() -> list[dict[str, str]]:
+    return json.loads(app_data_path(SERVERS_FILE).read_text(encoding="utf-8"))
+
+
+def test_an_added_server_is_saved_and_shows_on_every_bar(checked: list[str], monkeypatch: pytest.MonkeyPatch):
+    router = {"name": "Router", "url": "http://192.168.1.1"}
+    first, second = _start(router), _start(router)
+    first.saveServer("", "", " example.com ", "")
+    assert _shown(first) == [("Router", "http://192.168.1.1", False)]
+    _wait_for_check(first)
+    shown = [("Router", "http://192.168.1.1", False), ("https://example.com", "https://example.com", True)]
+    assert _shown(first) == _shown(second) == shown
+    assert checked == ["http://192.168.1.1", "https://example.com"]
+    assert _saved_file() == [{"name": "https://example.com", "url": "https://example.com"}]
+    monkeypatch.setattr(SavedServers, "_instance", None)
+    assert _shown(_start()) == shown[1:]
+
+
+def test_an_added_server_can_be_changed_and_deleted(checked: list[str]):
+    checks = _start()
+    for name in ("one", "two"):
+        checks.saveServer("", "", f"https://{name}.example", name)
+        _wait_for_check(checks)
+    checks.saveServer("https://one.example", "one", "https://one.example", "first")
+    assert _shown(checks) == [("first", "https://one.example", True), ("two", "https://two.example", True)]
+    checks.removeServer("https://two.example", "two")
+    wait(50)
+    assert checked == ["https://one.example", "https://two.example"]
+    assert _saved_file() == [{"name": "first", "url": "https://one.example"}]
+    checks.saveServer("https://one.example", "first", "https://new.example", "first")
+    _wait_for_check(checks)
+    assert _shown(checks) == [("first", "https://new.example", True)]
+    checks.removeServer("https://new.example", "first")
+    assert not checks.property("configured") and _saved_file() == []
+
+
+def test_servers_can_have_the_same_address(checked: list[str]):
+    a, b = "https://a.example", "https://b.example"
+    checks = _start({"name": "Mine", "url": a})
+    for url, name in ((a, "A"), (b, "B")):
+        checks.saveServer("", "", url, name)
+        _wait_for_check(checks)
+    checks.saveServer(a, "A", b, "Edited")
+    _wait_for_check(checks)
+    assert _shown(checks) == [("Mine", a, False), ("Edited", b, True), ("B", b, True)]
+    checks.removeServer(b, "Edited")
+    assert _shown(checks) == [("Mine", a, False), ("B", b, True)]
+
+
+def _click(window: QQuickWindow, item: QQuickItem | None) -> None:
+    assert item is not None and item.isVisible()
+    QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _center(item))  # pyright: ignore[reportCallIssue, reportArgumentType]
+
+
+def _hover(window: QQuickWindow, item: QQuickItem) -> None:
+    QTest.mouseMove(window, _center(item))  # pyright: ignore[reportCallIssue, reportArgumentType]
+    wait(50)
+
+
+def _center(item: QQuickItem) -> QPoint:
+    return item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+
+
+def test_a_server_is_added_changed_and_deleted_in_the_popup(checked: list[str]):
+    register_qml_types()
+    engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(find_widget_file("ServerMonitor"))))
+    widget = create_with_bar(component)
+    assert isinstance(widget, QQuickItem), [error.toString() for error in component.errors()]
+    try:
+        QMetaObject.invokeMethod(widget, "togglePopup")
+        wait(250)
+        window = next(
+            window
+            for window in QGuiApplication.topLevelWindows()
+            if window.title() == "Server Monitor" and window.isVisible()
+        )
+        assert isinstance(window, QQuickWindow)
+        content = window.contentItem()
+        assert content is not None
+        url, name, save = (find_item(content, item) for item in ("url", "name", "save"))
+        assert url is not None and name is not None and save is not None and not url.isVisible()
+
+        _click(window, find_item(content, "add"))
+        wait(50)
+        assert url.isVisible() and not save.isEnabled()
+        url.setProperty("text", "home.example")
+        name.setProperty("text", "Home")
+        _click(window, save)
+        for _ in range(100):
+            if widget.property("results"):
+                break
+            wait(20)
+        assert _shown(widget) == [("Home", "https://home.example", True)] and not url.isVisible()
+
+        wait(50)
+        row = find_item(content, "serverRow0")
+        assert row is not None
+        edit, height = find_item(row, "edit"), row.height()
+        assert edit is not None and not edit.isVisible()
+        _hover(window, row)
+        assert edit.isVisible() and row.height() == height
+        _hover(window, edit)
+        assert edit.isVisible()
+        _click(window, edit)
+        wait(50)
+        assert (url.property("text"), name.property("text")) == ("https://home.example", "Home")
+        _click(window, find_item(content, "remove"))
+        wait(50)
+        assert _shown(widget) == [] and _saved_file() == [] and not url.isVisible()
+    finally:
+        sip.delete(widget)

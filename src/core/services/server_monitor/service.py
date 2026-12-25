@@ -1,13 +1,14 @@
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from threading import Event
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
 from PyQt6.QtCore import QDateTime, QObject, pyqtProperty, pyqtSignal, pyqtSlot
 from winrt.windows.networking.connectivity import NetworkConnectivityLevel, NetworkInformation
 
 from core.app.windows.toast import ToastNotifier
-from core.services.server_monitor.worker import ServerStatus, check_server
+from core.services.server_monitor.servers import SavedServers, Server, parse_servers
+from core.services.server_monitor.worker import ServerStatus, build_url, check_server
 from core.utils.feed import Feed
 from core.utils.worker import run_in_worker
 from settings import APP_ICON_TRANSPARENT
@@ -17,7 +18,7 @@ logger = logging.getLogger("server_monitor")
 
 @dataclass(frozen=True)
 class ServerSettings:
-    servers: tuple[tuple[str, str], ...]
+    servers: tuple[Server, ...]
     ssl_verify: bool
     ssl_check: bool
     timeout: int
@@ -27,9 +28,14 @@ class ServerSettings:
     notify_ssl: bool
 
 
+class ServerResult(ServerStatus):
+    saved: bool
+
+
 @dataclass
 class CheckResult:
-    servers: list[ServerStatus]
+    # By URL
+    statuses: dict[str, ServerStatus]
     disconnected: bool
 
 
@@ -44,21 +50,23 @@ def _network_disconnected() -> bool:
         return False
 
 
-def _check(settings: ServerSettings, stopped: Event) -> CheckResult:
-    results: list[ServerStatus] = []
-    for name, url in settings.servers:
+def _check(servers: tuple[Server, ...], settings: ServerSettings, stopped: Event) -> CheckResult:
+    statuses: dict[str, ServerStatus] = {}
+    for server in servers:
         if stopped.is_set():
-            return CheckResult(results, False)
-        results.append(check_server(name, url, settings.ssl_verify, settings.ssl_check, settings.timeout))
+            return CheckResult(statuses, False)
+        statuses[server.url] = check_server(
+            server.name, server.url, settings.ssl_verify, settings.ssl_check, settings.timeout
+        )
 
     # A failed request alone cannot distinguish a down server from a disconnected PC.
     disconnected = (
         settings.notify_offline
         and not stopped.is_set()
-        and all(server["response_code"] is None for server in results)
+        and all(status["response_code"] is None for status in statuses.values())
         and _network_disconnected()
     )
-    return CheckResult(results, disconnected)
+    return CheckResult(statuses, disconnected)
 
 
 class ServerCheckFeed(Feed[ServerSettings]):
@@ -66,18 +74,38 @@ class ServerCheckFeed(Feed[ServerSettings]):
 
     def __init__(self, key: ServerSettings) -> None:
         super().__init__(key)
-        self.results: list[ServerStatus] = []
+        self.statuses: dict[str, ServerStatus] = {}
         self.updated = QDateTime()
         self._stopped = Event()
         self._timer.start(0)
+
+    @property
+    def results(self) -> list[ServerResult]:
+        return [
+            {**self.statuses[server.url], "name": server.name, "saved": server.saved}
+            for server in self.key.servers
+            if server.url in self.statuses
+        ]
 
     def _user_destroyed(self) -> None:
         if self._users == 1:
             self._stopped.set()
         super()._user_destroyed()
 
+    def continue_from(self, other: ServerCheckFeed) -> None:
+        """Takes the results of the list before a change and checks only the rest."""
+        self.statuses, self.updated = dict(other.statuses), other.updated
+        rest = tuple(server for server in self.key.servers if server.url not in self.statuses)
+        if rest:
+            self._check_servers(rest)
+        else:
+            self._timer.start(self.key.interval * 1000)
+
     @pyqtSlot()
     def fetch(self) -> None:
+        self._check_servers(self.key.servers)
+
+    def _check_servers(self, servers: tuple[Server, ...]) -> None:
         if self.loading or self._stopped.is_set():
             return
         self._timer.stop()
@@ -85,7 +113,7 @@ class ServerCheckFeed(Feed[ServerSettings]):
         self.error = ""
         self.changed.emit()
         key, stopped = self.key, self._stopped
-        run_in_worker(lambda: _check(key, stopped), self._receive, "Could not check servers.")
+        run_in_worker(lambda: _check(servers, key, stopped), self._receive, "Could not check servers.")
 
     def _receive(self, result: object, error: str) -> None:
         if self._stopped.is_set():
@@ -94,18 +122,19 @@ class ServerCheckFeed(Feed[ServerSettings]):
         self.error = error
         self._timer.start(self.key.interval * 1000)
         if isinstance(result, CheckResult):
-            self.results = result.servers
+            self.statuses |= result.statuses
             self.updated = QDateTime.currentDateTime()
             self._notify(result)
         self.changed.emit()
 
     def _notify(self, result: CheckResult) -> None:
-        offline = sum(server["status"] == "Offline" for server in result.servers)
+        checked = [server for server in self.results if server["url"] in result.statuses]
+        offline = sum(server["status"] == "Offline" for server in checked)
         messages: list[str] = []
         if self.key.notify_offline and offline and not result.disconnected:
             messages.append(f"{offline} server(s) are offline")
         if self.key.notify_ssl and any(
-            (days := server["ssl"]) is not None and days < self.key.ssl_warning for server in result.servers
+            (days := server["ssl"]) is not None and days < self.key.ssl_warning for server in checked
         ):
             messages.append("Some servers have SSL certificates expiring soon")
         if messages:
@@ -124,9 +153,12 @@ class ServerChecks(QObject):
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._feed: ServerCheckFeed | None = None
+        self._settings: ServerSettings | None = None
+        self._saved = SavedServers.instance()
+        self._saved.changed.connect(self._on_saved_changed)
 
     @pyqtProperty("QVariantList", notify=changed)
-    def results(self) -> list[ServerStatus]:
+    def results(self) -> list[ServerResult]:
         return self._feed.results if self._feed else []
 
     @pyqtProperty(bool, notify=changed)
@@ -157,19 +189,8 @@ class ServerChecks(QObject):
         notify_offline: bool,
         notify_ssl: bool,
     ) -> None:
-        entries: list[tuple[str, str]] = []
-        for server in servers:
-            if isinstance(server, str) and (url := server.strip()):
-                entries.append((url, url))
-            elif isinstance(server, dict):
-                entry = cast(dict[str, Any], server)
-                raw_url = entry.get("url")
-                if isinstance(raw_url, str) and (url := raw_url.strip()):
-                    name = entry.get("name")
-                    entries.append((name.strip() if isinstance(name, str) and name.strip() else url, url))
-
-        key = ServerSettings(
-            tuple(entries),
+        self._settings = ServerSettings(
+            tuple(parse_servers(servers, ssl_check)),
             ssl_verify,
             ssl_check,
             max(1, min(timeout, 30)),
@@ -178,15 +199,38 @@ class ServerChecks(QObject):
             notify_offline,
             notify_ssl,
         )
-        if self._feed is not None:
-            if self._feed.key == key:
+        self._join_feed(self._settings)
+
+    @pyqtSlot()
+    def _on_saved_changed(self) -> None:
+        if self._settings is not None:
+            self._join_feed(self._settings, keep_results=True)
+
+    def _join_feed(self, settings: ServerSettings, keep_results: bool = False) -> None:
+        key = replace(settings, servers=(*settings.servers, *self._saved.servers))
+        old = self._feed
+        if old is not None:
+            if old.key == key:
                 return
-            self._feed.changed.disconnect(self.changed)
-            self._feed.leave(self)
-        self._feed = ServerCheckFeed.join(key, self) if entries else None
+            old.changed.disconnect(self.changed)
+            old.leave(self)
+        self._feed = ServerCheckFeed.join(key, self) if key.servers else None
         if self._feed is not None:
+            if keep_results and old is not None:
+                self._feed.continue_from(old)
             self._feed.changed.connect(self.changed)
         self.changed.emit()
+
+    @pyqtSlot(str, str, str, str)
+    def saveServer(self, old_url: str, old_name: str, url: str, name: str) -> None:
+        if self._settings is None or not url.strip():
+            return
+        url = build_url(url, self._settings.ssl_check)
+        self._saved.save(Server(old_name, old_url, saved=True), Server(name.strip() or url, url, saved=True))
+
+    @pyqtSlot(str, str)
+    def removeServer(self, url: str, name: str) -> None:
+        self._saved.remove(Server(name, url, saved=True))
 
     @pyqtSlot()
     def refresh(self) -> None:
