@@ -146,6 +146,15 @@ def test_a_thumbnail_covers_the_size_and_is_cached(folder: Path):
     assert thumbnail_file(str(folder / "missing.png"), 40, 40) == ""
 
 
+def test_a_thumbnail_another_thread_made_is_not_replaced():
+    image = QImage(4, 4, QImage.Format.Format_RGB32)
+    for colour in ("#ff0000", "#0000ff"):
+        image.fill(QColor(colour))
+        thumbnails.save("twice.png", image)
+    assert QImage(str(thumbnails.FOLDER / "twice.png")).pixelColor(0, 0) == QColor("#ff0000")
+    assert not list(thumbnails.FOLDER.glob("twice.png.*"))
+
+
 def test_a_thumbnail_object_gives_qml_a_file_once_it_is_made(folder: Path):
     made = WallpaperThumbnail()
     made.setProperty("path", str(folder / "wallpaper 10.png"))
@@ -497,7 +506,7 @@ def open_gallery(widget: QQuickItem) -> QQuickWindow:
     QMetaObject.invokeMethod(widget, "toggleGallery")
     window = QQmlProperty.read(widget, "opened")
     assert isinstance(window, QQuickWindow)
-    until(lambda: QQmlProperty.read(gallery_list(window), "count") == 3)
+    until(lambda: QQmlProperty.read(gallery_list(window), "count") == 3 and window.property("sliding"))
     return window
 
 

@@ -33,7 +33,8 @@ def save(name: str, image: QImage) -> None:
     try:
         os.makedirs(FOLDER, exist_ok=True)
         if image.save(partial, "PNG"):
-            os.replace(partial, path)
+            # Fails when another thread already made it, where replacing it could stop QML from opening it
+            os.rename(partial, path)
             return
     except OSError:
         pass
