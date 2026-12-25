@@ -10,7 +10,7 @@ YASB comes with these widgets. Put a widget on a bar by its id, as
 | Battery | `Battery` | Your battery level. |
 | Bluetooth | `Bluetooth` | Bluetooth and your paired devices. |
 | Brightness | `Brightness` | Your screen brightness. |
-| Clock | `Clock` | The time and date, with a calendar, alarms and timers. |
+| Clock | `Clock` | The time and date, with a calendar, alarms, timers and the time in other cities. |
 | CPU | `Cpu` | Your processor usage. |
 | Disk | `Disk` | Your disk space, speed, temperature and health. |
 | Do not disturb | `Dnd` | Windows' do not disturb mode: off, priority only or alarms only. |

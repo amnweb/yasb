@@ -28,7 +28,10 @@ Label {
         property string format: "HH:mm"
         property string alternateFormat: "ddd d MMM yyyy  HH:mm"
         property string locale: ""
+        // The first one shows on the bar until you pick another in the popup; empty for local time
         property var timeZones: []
+        // Names the city on the bar
+        property bool tooltip: true
         property bool showWeekNumbers: false
         // false leaves only the calendar
         property bool showAlarms: true
@@ -518,6 +521,96 @@ Label {
         }
     }
 
+    component CityCard: Card {
+        id: cityCard
+
+        required property var model
+
+        time: model.time
+        info: model.text
+        textEnd: removeButton.x
+
+        HoverHandler {
+            id: cityHover
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            visible: cityHover.hovered
+            color: clock.settings.popupHoverColor
+        }
+
+        // On the bar now
+        Rectangle {
+            x: 1
+            anchors.verticalCenter: parent.verticalCenter
+            width: 3
+            height: 16
+            radius: 1.5
+            visible: cityCard.model.shown
+            color: clock.settings.accentColor
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            Accessible.role: Accessible.Button
+            Accessible.name: `Show ${cityCard.model.name} on the bar`
+            Accessible.onPressAction: clock.showCity(cityCard.model.name)
+            onClicked: clock.showCity(cityCard.model.name)
+        }
+
+        IconButton {
+            id: removeButton
+
+            objectName: "remove"
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            visible: cityCard.model.saved && cityHover.hovered
+            text: clock.settings.icons.remove
+            size: 14
+            Accessible.name: `Delete ${cityCard.model.name}`
+            onClicked: zones.removeCity(cityCard.model.name)
+        }
+    }
+
+    // A city in the search results
+    component CityRow: AbstractButton {
+        id: cityRow
+
+        required property var modelData
+
+        width: ListView.view?.width ?? 0
+        implicitHeight: 32
+        leftPadding: 10
+        rightPadding: 14
+        hoverEnabled: true
+        Accessible.name: modelData.name
+        onClicked: clock.saveCity(modelData.name)
+        contentItem: RowLayout {
+            Text {
+                Layout.fillWidth: true
+                text: cityRow.modelData.name
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font: clock.settings.popupFont
+                color: clock.settings.popupTextColor
+            }
+
+            Text {
+                text: clock.minute ? clock.zoneTime(cityRow.modelData.zone) : ""
+                textFormat: Text.PlainText
+                font: clock.settings.popupSmallFont
+                color: clock.settings.popupSecondaryTextColor
+            }
+        }
+        background: Rectangle {
+            radius: 4
+            color: cityRow.hovered || cityRow.visualFocus ? clock.settings.popupHoverColor : "transparent"
+        }
+    }
+
     required property BarBase bar
     readonly property Theme theme: bar.theme
     readonly property Settings settings: Settings {
@@ -526,11 +619,15 @@ Label {
     }
 
     property bool showAlternate: false
-    property int timeZoneIndex: 0
+    // The city picked on a clock with its own timeZones, the others share zones.shownCity
+    property string ownCity: ""
 
     readonly property string activeFormat: showAlternate ? settings.alternateFormat : settings.format
-    readonly property string timeZone: settings.timeZones.length > 0
-        ? settings.timeZones[timeZoneIndex % settings.timeZones.length] : ""
+    readonly property var shownCity: {
+        const name = settings.timeZones.length > 0 ? ownCity : zones.shownCity
+        return cities.find(city => city.name === name) ?? cities[0]
+    }
+    readonly property string timeZone: shownCity.zone
     readonly property bool dark: theme.dark
     readonly property string edge: bar.edge
     readonly property bool sideways: edge === "left" || edge === "right"
@@ -542,12 +639,25 @@ Label {
     readonly property var nextTimer: alarms.timers[0] ?? null
     // Updates "Today" and "Tomorrow" at midnight
     property string date: ""
+    // Updates the time in the cities
+    property int minute: 0
 
     // {id, time, text, on}
     readonly property var alarmCards: date && alarms.alarms.map(alarm => ({ id: alarm.id,
         time: timeText(new Date(2000, 0, 1, alarm.hour, alarm.minute)), text: alarmText(alarm), on: alarm.on }))
 
-    // "alarm", "timer" or empty; editId 0 is a new alarm
+    // {name, zone, saved}, saved for those added in the popup
+    readonly property var cities: {
+        const own = (settings.timeZones.length > 0 ? settings.timeZones : [""]).map(zone => ({
+            name: isLocal(zone) ? "Local time" : zone.split("/").pop().replace(/_/g, " "), zone: zone, saved: false }))
+        return own.concat(zones.cities.filter(city => !own.some(other => other.name === city.name))
+            .map(city => ({ name: city.name, zone: city.zone, saved: true })))
+    }
+    // {name, time, text, saved, shown}
+    readonly property var cityCards: minute && cities.map(city => ({ name: city.name, time: zoneTime(city.zone),
+        text: cityText(city), saved: city.saved, shown: city.name === shownCity.name }))
+
+    // "alarm", "timer", "city" or empty; editId 0 is a new alarm
     property string editor: ""
     property int editId: 0
     property var editDays: []
@@ -562,6 +672,7 @@ Label {
     function refresh() {
         text = zones.format(timeZone, activeFormat, settings.locale)
         date = new Date().toDateString()
+        minute = Math.floor(Date.now() / 60000)
         tick.interval = nextTick()
         tick.restart()
     }
@@ -571,8 +682,8 @@ Label {
     }
 
     function nextTimeZone() {
-        if (settings.timeZones.length > 1)
-            timeZoneIndex = (timeZoneIndex + 1) % settings.timeZones.length
+        if (cities.length > 1)
+            showCity(cities[(cities.indexOf(shownCity) + 1) % cities.length].name)
     }
 
     function toggleCalendar() {
@@ -589,6 +700,8 @@ Label {
         calendar.year = calendar.today.getFullYear()
         tabs.currentIndex = 0
         editor = ""
+        // It may still be fading out
+        ringWindow.hide()
         placePopup()
         calendar.open()
     }
@@ -632,8 +745,32 @@ Label {
     function ringText(ring: var): string {
         if (ring.kind === "alarm")
             return ring.name ? timeText(ring.at) : ""
-        const parts = [[Math.floor(ring.duration / 3600), "h"], [Math.floor(ring.duration / 60) % 60, "min"], [ring.duration % 60, "s"]]
+        return durationText(ring.duration)
+    }
+
+    function durationText(seconds: int): string {
+        const parts = [[Math.floor(seconds / 3600), "h"], [Math.floor(seconds / 60) % 60, "min"], [seconds % 60, "s"]]
         return parts.filter(part => part[0] > 0).map(part => part.join(" ")).join(" ")
+    }
+
+    function zoneTime(zone: string): string {
+        return zones.format(zone, settings.alarmFormat, settings.locale)
+    }
+
+    function isLocal(zone: string): bool {
+        return zone === "" || zone === "local"
+    }
+
+    function cityText(city: var): string {
+        if (isLocal(city.zone))
+            return city.name
+        const minutes = zones.minutesAhead(city.zone)
+        const [day, today] = [city.zone, ""].map(zone => zones.format(zone, "yyyyMMdd", "C"))
+        return [
+            city.name,
+            day > today ? "tomorrow" : day < today ? "yesterday" : "",
+            minutes === 0 ? "same time" : `${durationText(Math.abs(minutes) * 60)} ${minutes > 0 ? "ahead" : "behind"}`
+        ].filter(part => part).join(", ")
     }
 
     function leftText(seconds: int): string {
@@ -701,10 +838,30 @@ Label {
         editor = ""
     }
 
+    function addCity() {
+        cityField.text = ""
+        editor = "city"
+        cityField.forceActiveFocus()
+    }
+
+    function showCity(name: string) {
+        if (settings.timeZones.length > 0)
+            ownCity = name
+        else
+            zones.showCity(name)
+    }
+
+    function saveCity(name: string) {
+        zones.addCity(name)
+        editor = ""
+    }
+
     // The theme's text colour, and the bar's font with the parts settings.font sets
     color: clock.settings.popupTextColor
     font: clock.settings.font
     verticalAlignment: Text.AlignVCenter
+    horizontalAlignment: sideways ? Text.AlignHCenter : Text.AlignLeft
+    wrapMode: sideways ? Text.WordWrap : Text.NoWrap
     // Room for the timer
     rightPadding: timeLeft.visible && !sideways ? timeLeft.width + 10 : 0
     bottomPadding: timeLeft.visible && sideways ? timeLeft.height + 4 : 0
@@ -713,12 +870,12 @@ Label {
     onActiveFormatChanged: refresh()
     onTimeZoneChanged: refresh()
     onRingsChanged: {
-        if (rings) {
-            calendar.close()
-            ringWindow.appear()
-        } else {
+        if (!rings)
             ringWindow.leave()
-        }
+        else if (calendar.visible)
+            calendar.close()
+        else
+            ringWindow.appear()
     }
     Component.onDestruction: {
         calendar.hide()
@@ -784,7 +941,10 @@ Label {
     }
 
     MouseArea {
+        id: mouseArea
+
         anchors.fill: parent
+        hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         onClicked: mouse => {
             if (mouse.button === Qt.LeftButton)
@@ -794,6 +954,16 @@ Label {
             else
                 clock.toggleFormat()
         }
+    }
+
+    ToolTip {
+        objectName: "tooltip"
+        popupType: Popup.Window
+        visible: clock.settings.tooltip && mouseArea.containsMouse && !clock.isLocal(clock.timeZone) && !calendar.visible && !clock.rings
+        delay: 400
+        text: clock.minute ? clock.cityText(clock.shownCity) : ""
+        x: clock.edge === "left" ? clock.width + 6 : clock.edge === "right" ? -implicitWidth - 6 : (clock.width - implicitWidth) / 2
+        y: clock.sideways ? (clock.height - implicitHeight) / 2 : clock.edge === "bottom" ? -implicitHeight - 6 : clock.height + 6
     }
 
     PopupWindow {
@@ -865,7 +1035,8 @@ Label {
             border.color: clock.settings.popupBorderColor
             opacity: ringWindow.reveal
             scale: 0.85 + ringWindow.reveal * 0.15
-            transformOrigin: clock.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: clock.edge === "bottom" ? Item.Bottom : clock.edge === "left" ? Item.Left
+                : clock.edge === "right" ? Item.Right : Item.Top
             palette.active.accent: clock.settings.accentColor
             palette.inactive.accent: clock.settings.accentColor
 
@@ -958,8 +1129,12 @@ Label {
         enter: NumberAnimation { target: calendar; property: "reveal"; to: 1; duration: clock.settings.popupOpenDuration; easing.type: Easing.OutCubic }
         exit: NumberAnimation { target: calendar; property: "reveal"; to: 0; duration: clock.settings.popupCloseDuration; easing.type: Easing.InCubic }
         onVisibleChanged: {
-            if (!visible)
-                reveal = 0
+            if (visible)
+                return
+            reveal = 0
+            // It waited for the popup to close
+            if (clock.rings)
+                ringWindow.appear()
         }
 
         Rectangle {
@@ -974,7 +1149,8 @@ Label {
             border.color: clock.settings.popupBorderColor
             opacity: calendar.reveal
             scale: 0.85 + calendar.reveal * 0.15
-            transformOrigin: clock.edge === "bottom" ? Item.Bottom : Item.Top
+            transformOrigin: clock.edge === "bottom" ? Item.Bottom : clock.edge === "left" ? Item.Left
+                : clock.edge === "right" ? Item.Right : Item.Top
 
             TabBar {
                 id: tabs
@@ -987,13 +1163,15 @@ Label {
                 background: null
 
                 Repeater {
-                    model: ["Calendar", "Alarms", "Timer"]
+                    model: ["Calendar", "Alarms", "Timer", "Cities"]
 
                     delegate: TabButton {
                         required property string modelData
 
                         text: modelData
                         font: clock.settings.popupTabFont
+                        leftPadding: 8
+                        rightPadding: 8
                         onClicked: clock.editor = ""
                     }
                 }
@@ -1405,6 +1583,80 @@ Label {
                     other: "Cancel"
                     onMainClicked: clock.startTimer()
                     onOtherClicked: clock.editor = ""
+                }
+            }
+
+            // Cities page
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 16
+                anchors.topMargin: 59
+                visible: clock.editor === "" && tabs.currentIndex === 3
+                spacing: 12
+
+                CardList {
+                    objectName: "cities"
+                    rows: clock.cityCards
+                    delegate: CityCard {}
+                }
+
+                Button {
+                    objectName: "addCity"
+                    Layout.fillWidth: true
+                    text: "Add city"
+                    highlighted: true
+                    onClicked: clock.addCity()
+                }
+            }
+
+            // City search
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 16
+                anchors.topMargin: 59
+                visible: clock.editor === "city"
+                spacing: 8
+
+                TextField {
+                    id: cityField
+
+                    objectName: "search"
+                    ContextMenu.menu: null
+                    Layout.fillWidth: true
+                    placeholderText: "Search city"
+                    onAccepted: {
+                        if (text.trim() !== "" && cityList.count > 0)
+                            clock.saveCity(cityList.model[0].name)
+                    }
+                }
+
+                ListView {
+                    id: cityList
+
+                    objectName: "found"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: zones.findCities(cityField.text)
+                    delegate: CityRow {}
+                    ScrollBar.vertical: ScrollBar {}
+
+                    Text {
+                        anchors.centerIn: parent
+                        visible: parent.count === 0
+                        text: "No city found"
+                        textFormat: Text.PlainText
+                        font: clock.settings.popupFont
+                        color: clock.settings.popupSecondaryTextColor
+                    }
+                }
+
+                Button {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    text: "Cancel"
+                    onClicked: clock.editor = ""
                 }
             }
         }

@@ -6,8 +6,22 @@ The time in any time zone and language, and the alarms and timers of the Clock w
 
 ## TimeZones
 
-Formats the current date and time. TimeZones has no properties or signals. Each `format()` call returns the time at
-that moment. To show a running clock, call it from a `Timer`, for example once a second.
+Formats the current date and time, and keeps the cities added in the Clock widget. Each `format()` call returns the time
+at that moment. To show a running clock, call it from a `Timer`, for example once a second.
+
+### Properties
+
+#### cities : list `read-only`
+
+The added cities. Every TimeZones has the same ones. They are saved in
+`%LOCALAPPDATA%\YASB\services\clock\cities.json`.
+
+- `name` : string, such as `Tokyo`.
+- `zone` : string, its time zone, such as `Asia/Tokyo`.
+
+#### shownCity : string `read-only`
+
+The name of the city the Clock widget shows on the bar, `""` for your own time.
 
 ### Functions
 
@@ -23,6 +37,26 @@ Current time in `zone`, formatted with `pattern`, in the language of `locale`.
   An empty `pattern` returns `""`.
 - `locale`: language and country, such as `"de_DE"` or `"ja_JP"`, for the names of days and months. `""` uses
   Windows' language. `"C"` gives plain English names and digits, useful for dates you parse back into numbers.
+
+#### minutesAhead(zone: string) : int
+
+How many minutes `zone` is ahead of your own time zone, negative when it is behind.
+
+#### findCities(text: string) : list
+
+The cities YASB knows with `text` in their name or time zone, as objects like those in `cities`. `""` gives all of them.
+
+#### addCity(name: string)
+
+Adds a city from `findCities()`.
+
+#### removeCity(name: string)
+
+Deletes an added city.
+
+#### showCity(name: string)
+
+Shows an added city in the Clock widget. `""` shows your own time.
 
 ## AlarmClock
 
