@@ -69,7 +69,7 @@ def main() -> int:
         return 0
 
     set_defaults()
-    app = QGuiApplication([*sys.argv, "-style", "FluentWinUI3"])
+    app = QGuiApplication(sys.argv)
     app.setApplicationName("YASB Cloud")
     app.setWindowIcon(QIcon(APP_ICON))
 

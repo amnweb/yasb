@@ -67,7 +67,7 @@ class _LinkServer(QLocalServer):
 def main() -> int:
     init_logger(path=str(app_data_path("addons/addons.log")), app="YASB Addons")
     set_defaults()
-    app = QGuiApplication([*sys.argv, "-style", "FluentWinUI3"])
+    app = QGuiApplication(sys.argv)
     app.setApplicationName("YASB Addons")
     app.setWindowIcon(QIcon(APP_ICON))
 

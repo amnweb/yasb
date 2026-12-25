@@ -3,7 +3,9 @@ import os
 
 from dotenv import load_dotenv
 from PyQt6.QtQuick import QQuickWindow, QSGRendererInterface
+from PyQt6.QtQuickControls2 import QQuickStyle
 
+from core.utils.system import app_data_path
 from core.utils.win32.bindings.kernel32 import SetEnvironmentVariable
 from settings import DEFAULT_CONFIG_DIRECTORY
 
@@ -25,10 +27,13 @@ def load_env():
 
 
 def set_defaults():
+    QQuickStyle.setStyle("FluentWinUI3")
     QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Direct3D11)
     # Direct3D windows need no GDI redirection surface, which some systems paint opaque over a backdrop
     os.environ["QT_QPA_DISABLE_REDIRECTION_SURFACE"] = "1"
-    # Qt reads it from the C runtime's copy of the environment, programs YASB starts get Windows' copy
     SetEnvironmentVariable("QT_QPA_DISABLE_REDIRECTION_SURFACE", None)
     os.environ.setdefault("QT_D3D_NO_VBLANK_THREAD", "1")
     SetEnvironmentVariable("QT_D3D_NO_VBLANK_THREAD", None)
+    # One QML cache for all YASB programs, Qt makes a folder for each otherwise
+    os.environ["QML_DISK_CACHE_PATH"] = str(app_data_path("cache/qmlcache"))
+    SetEnvironmentVariable("QML_DISK_CACHE_PATH", None)
