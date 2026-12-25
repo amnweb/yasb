@@ -2,7 +2,8 @@
 
 `import Yasb`
 
-OBS Studio's recording, streaming, virtual camera, studio mode and program scene, with functions to toggle them.
+OBS Studio's recording, streaming, replay buffer, virtual camera, studio mode, scenes, microphone and desktop audio,
+with functions to control them.
 Connects to OBS's WebSocket server (obs-websocket 5). While OBS isn't running, YASB retries every 5 seconds and the
 data is empty. All ObsStudio objects with the same host, port and password share one connection.
 
@@ -53,6 +54,11 @@ Default: `""`
 
 `recording` is read again every second while recording, and `streaming` while streaming.
 
+#### replayBuffer : object `read-only`
+
+- `available` : bool, `true` when the replay buffer is turned on in OBS's settings.
+- `active` : bool, `true` while it runs.
+
 #### virtualCam : bool `read-only`
 
 `true` while the virtual camera is on.
@@ -64,6 +70,21 @@ Default: `""`
 #### scene : string `read-only`
 
 Name of the program scene.
+
+#### scenes : list&lt;string&gt; `read-only`
+
+Names of all scenes, in OBS's order.
+
+#### microphone : object `read-only`
+
+The first microphone in OBS's audio settings.
+
+- `name` : string, empty when none is set.
+- `muted` : bool, `true` while it is muted in OBS.
+
+#### desktopAudio : object `read-only`
+
+The first desktop audio device in OBS's audio settings, with the same fields as `microphone`.
 
 ### Functions
 
@@ -89,7 +110,36 @@ Turns the virtual camera on or off.
 
 Turns studio mode on or off.
 
-ObsStudio has no signals.
+#### toggleReplayBuffer()
+
+Starts or stops the replay buffer.
+
+#### saveReplay()
+
+Saves the replay buffer to a file.
+
+#### showScene(name: string)
+
+Makes the scene the program scene.
+
+#### toggleMicrophone()
+
+Mutes or unmutes `microphone` in OBS.
+
+#### toggleDesktopAudio()
+
+Mutes or unmutes `desktopAudio` in OBS.
+
+#### refresh()
+
+Reads `replayBuffer`, `microphone` and `desktopAudio` again. OBS doesn't tell when they change in its settings, so call
+it when a popup opens.
+
+### Signals
+
+#### replaySaved(path: string)
+
+A replay was saved to `path`.
 
 ## Used by
 

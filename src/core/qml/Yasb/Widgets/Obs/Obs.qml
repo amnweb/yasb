@@ -15,8 +15,12 @@ Item {
         property string record
         property string paused
         property string stream
+        property string replayBuffer
         property string virtualCam
         property string studioMode
+        property string scene
+        property string microphone
+        property string desktopAudio
     }
 
     component Settings: QtObject {
@@ -29,13 +33,14 @@ Item {
         property string password: ""
         // Hides the widget while OBS is not running or its server is off
         property bool hideWhenDisconnected: true
-        // Hides the widget while nothing is recorded or streamed
+        // Hides the widget while nothing is recorded or streamed and the replay buffer is off
         property bool hideWhenIdle: false
         property bool blinkingIcon: true
         property bool showRecordTime: true
         property bool showStreamTime: true
         property bool showSceneName: false
-        // Shows a glyph on the bar while the virtual camera or studio mode is on
+        // Shows a glyph on the bar while the replay buffer, the virtual camera or studio mode is on
+        property bool showReplayBuffer: true
         property bool showVirtualCam: false
         property bool showStudioMode: false
         property bool tooltip: true
@@ -43,16 +48,26 @@ Item {
         property string icon: "\ue7c8"
         property string pausedIcon: "\ue769"
         property string streamIcon: "\ue93e"
+        property string replayBufferIcon: "\ue81c"
         property string virtualCamIcon: "\ue714"
         property string studioModeIcon: "\ue7f4"
-        // Hotkeys, such as "alt+shift+r"
+        // Hotkey that opens the popup, such as "alt+shift+o"
         property string hotkey: ""
+        // Hotkey that starts or stops recording
         property string recordHotkey: ""
+        // Hotkey that pauses or resumes recording
         property string pauseHotkey: ""
+        // Hotkey that starts or stops streaming
         property string streamHotkey: ""
+        // Hotkey that starts or stops the replay buffer
+        property string replayBufferHotkey: ""
+        // Hotkey that saves the replay buffer to a file
+        property string saveReplayHotkey: ""
+        // Hotkey that turns the virtual camera on or off
         property string virtualCamHotkey: ""
+        // Hotkey that turns studio mode on or off
         property string studioModeHotkey: ""
-        property int popupWidth: 284
+        property int popupWidth: 324
         // Where the popup lines up with the widget: left, center or right; top, center or bottom on a vertical bar
         property string popupAlignment: "center"
         property color liveColor: theme.colors.critical
@@ -100,8 +115,12 @@ Item {
             record: "\ue7c8"
             paused: "\ue769"
             stream: "\ue93e"
+            replayBuffer: "\ue81c"
             virtualCam: "\ue714"
             studioMode: "\ue7f4"
+            scene: "\ue8b9"
+            microphone: "\ue720"
+            desktopAudio: "\ue767"
         }
         property font popupIconFont
         popupIconFont.family: theme.popup.iconFont.family
@@ -142,12 +161,14 @@ Item {
             popup.close()
             return
         }
+        studio.refresh()
         placePopup()
         popup.open()
     }
 
     // A hidden widget takes no room on the bar, as its slot keeps the size it asks for
-    readonly property bool shown: !(settings.hideWhenDisconnected && !studio.connected) && !(settings.hideWhenIdle && !recording && !streaming)
+    readonly property bool shown: !(settings.hideWhenDisconnected && !studio.connected)
+        && !(settings.hideWhenIdle && !recording && !streaming && !studio.replayBuffer.active)
 
     implicitWidth: shown ? row.implicitWidth : 0
     implicitHeight: shown ? row.implicitHeight : 0
@@ -167,6 +188,13 @@ Item {
         host: obs.settings.host
         port: obs.settings.port
         password: obs.settings.password
+        onReplaySaved: savedTimer.restart()
+    }
+
+    Timer {
+        id: savedTimer
+
+        interval: 3000
     }
 
     Hotkey {
@@ -187,6 +215,16 @@ Item {
     Hotkey {
         keys: obs.settings.streamHotkey
         onActivated: studio.toggleStream()
+    }
+
+    Hotkey {
+        keys: obs.settings.replayBufferHotkey
+        onActivated: studio.toggleReplayBuffer()
+    }
+
+    Hotkey {
+        keys: obs.settings.saveReplayHotkey
+        onActivated: studio.saveReplay()
     }
 
     Hotkey {
@@ -249,7 +287,7 @@ Item {
 
         implicitWidth: 9
         implicitHeight: 9
-        radius: 4.5
+        radius: width / 2
         color: obs.settings.liveColor
 
         SequentialAnimation on opacity {
@@ -269,10 +307,26 @@ Item {
         property bool muted: false
 
         Layout.minimumWidth: 0
+        Layout.alignment: Qt.AlignBaseline
         textFormat: Text.PlainText
         elide: Text.ElideRight
         color: muted ? obs.settings.popupTertiaryTextColor : obs.settings.popupTextColor
         font: obs.settings.popupFont
+    }
+
+    component CardRow: RowLayout {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 44
+        Layout.leftMargin: 12
+        Layout.rightMargin: 12
+        spacing: 10
+    }
+
+    component RowIcon: Glyph {
+        Layout.preferredWidth: 16
+        color: obs.settings.popupTertiaryTextColor
+        iconFont: obs.settings.popupIconFont
+        font.pixelSize: obs.settings.popupIconSize
     }
 
     component Card: Rectangle {
@@ -300,8 +354,10 @@ Item {
         property bool strong: false
         signal clicked
 
+        Layout.alignment: Qt.AlignBaseline
         implicitWidth: buttonText.implicitWidth + 20
         implicitHeight: 26
+        baselineOffset: buttonText.y + buttonText.baselineOffset
         radius: 4
         color: strong ? Qt.darker(obs.settings.liveColor, buttonArea.pressed ? 1.2 : buttonArea.containsMouse ? 1.1 : 1)
             : buttonArea.pressed ? obs.settings.popupControlPressedColor : buttonArea.containsMouse ? obs.settings.popupControlHoverColor : obs.settings.popupControlColor
@@ -328,6 +384,36 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: button.clicked()
+        }
+    }
+
+    component SwitchRow: CardRow {
+        id: switchRow
+
+        property string icon
+        property string text
+        property bool checked: false
+        signal toggled
+
+        Layout.rightMargin: 8
+
+        RowIcon {
+            text: switchRow.icon
+        }
+
+        PopupText {
+            Layout.fillWidth: true
+            text: switchRow.text
+        }
+
+        Switch {
+            Layout.alignment: Qt.AlignBaseline
+            checked: switchRow.checked
+            Accessible.name: switchRow.text
+            onToggled: {
+                switchRow.toggled()
+                checked = Qt.binding(() => switchRow.checked)
+            }
         }
     }
 
@@ -399,6 +485,14 @@ Item {
                 color: obs.settings.textColor
                 font: obs.settings.font
             }
+        }
+
+        Glyph {
+            Layout.alignment: Qt.AlignCenter
+            visible: text !== "" && obs.settings.showReplayBuffer && studio.replayBuffer.active
+            text: obs.settings.replayBufferIcon
+            color: obs.settings.liveColor
+            font.pixelSize: obs.settings.iconSize
         }
 
         Glyph {
@@ -510,9 +604,8 @@ Item {
 
                     PopupText {
                         Layout.fillWidth: true
-                        visible: text !== ""
-                        text: studio.connected ? (studio.scene !== "" ? qsTr("Scene: %1").arg(studio.scene) : "")
-                            : qsTr("Not connected")
+                        visible: !studio.connected
+                        text: qsTr("Not connected")
                         muted: true
                         font: obs.settings.popupSmallFont
                     }
@@ -539,23 +632,21 @@ Item {
                     font: obs.settings.popupSmallFont
                 }
 
-                // Recording and streaming
+                // Recording, streaming and the replay buffer
                 Card {
                     Layout.topMargin: 12
                     visible: studio.connected
-                    implicitHeight: outputs.implicitHeight
+                    implicitHeight: outputs.implicitHeight + 2
 
                     ColumnLayout {
                         id: outputs
 
-                        width: parent.width
+                        anchors.fill: parent
+                        anchors.margins: 1
                         spacing: 0
 
-                        RowLayout {
+                        CardRow {
                             objectName: "recordRow"
-                            Layout.fillWidth: true
-                            Layout.margins: 12
-                            spacing: 10
 
                             Item {
                                 implicitWidth: 16
@@ -563,6 +654,8 @@ Item {
 
                                 RecordDot {
                                     anchors.centerIn: parent
+                                    implicitWidth: 10
+                                    implicitHeight: 10
                                     visible: obs.recording && !obs.paused
                                     blinking: false
                                 }
@@ -577,24 +670,15 @@ Item {
                                 }
                             }
 
-                            ColumnLayout {
+                            PopupText {
+                                text: !obs.recording ? qsTr("Not recording") : obs.paused ? qsTr("Paused") : qsTr("Recording")
+                            }
+
+                            PopupText {
                                 Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 0
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    text: !obs.recording ? qsTr("Not recording")
-                                        : obs.paused ? qsTr("Recording paused") : qsTr("Recording")
-                                }
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    visible: obs.recording
-                                    text: obs.clock(studio.recording.duration)
-                                    muted: true
-                                    font: obs.settings.popupSmallFont
-                                }
+                                text: obs.recording ? obs.clock(studio.recording.duration) : ""
+                                muted: true
+                                font: obs.settings.popupSmallFont
                             }
 
                             SmallButton {
@@ -612,42 +696,26 @@ Item {
 
                         RowSeparator {}
 
-                        RowLayout {
+                        CardRow {
                             objectName: "streamRow"
-                            Layout.fillWidth: true
-                            Layout.margins: 12
-                            spacing: 10
 
-                            Glyph {
-                                Layout.preferredWidth: 16
+                            RowIcon {
                                 text: obs.settings.popupIcons.stream
                                 color: obs.streaming ? obs.settings.liveColor : obs.settings.popupTertiaryTextColor
-                                iconFont: obs.settings.popupIconFont
-                                font.pixelSize: obs.settings.popupIconSize
                             }
 
-                            ColumnLayout {
+                            PopupText {
+                                text: !obs.streaming ? qsTr("Not streaming")
+                                    : studio.streaming.reconnecting ? qsTr("Reconnecting...") : qsTr("Streaming")
+                            }
+
+                            PopupText {
                                 Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 0
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    text: !obs.streaming ? qsTr("Not streaming")
-                                        : studio.streaming.reconnecting ? qsTr("Reconnecting...") : qsTr("Streaming")
-                                }
-
-                                PopupText {
-                                    Layout.fillWidth: true
-                                    visible: obs.streaming
-                                    text: [obs.clock(studio.streaming.duration),
-                                        studio.streaming.skippedFrames === 1 ? qsTr("1 dropped frame")
-                                            : studio.streaming.skippedFrames > 1
-                                            ? qsTr("%1 dropped frames").arg(studio.streaming.skippedFrames) : ""]
-                                        .filter(part => part).join(" · ")
-                                    muted: true
-                                    font: obs.settings.popupSmallFont
-                                }
+                                text: !obs.streaming ? "" : [obs.clock(studio.streaming.duration),
+                                    studio.streaming.skippedFrames > 0 ? qsTr("%1 dropped").arg(studio.streaming.skippedFrames) : ""]
+                                    .filter(part => part).join(" · ")
+                                muted: true
+                                font: obs.settings.popupSmallFont
                             }
 
                             SmallButton {
@@ -656,85 +724,131 @@ Item {
                                 onClicked: studio.toggleStream()
                             }
                         }
-                    }
-                }
 
-                // The virtual camera and studio mode
-                Card {
-                    Layout.topMargin: 8
-                    visible: studio.connected
-                    implicitHeight: switches.implicitHeight
+                        RowSeparator {
+                            visible: studio.replayBuffer.available
+                        }
 
-                    ColumnLayout {
-                        id: switches
+                        CardRow {
+                            objectName: "replayRow"
+                            visible: studio.replayBuffer.available
 
-                        width: parent.width
-                        spacing: 0
+                            RowIcon {
+                                text: obs.settings.popupIcons.replayBuffer
+                                color: studio.replayBuffer.active ? obs.settings.liveColor : obs.settings.popupTertiaryTextColor
+                            }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: 12
-                            Layout.rightMargin: 8
-                            Layout.topMargin: 6
-                            Layout.bottomMargin: 6
-                            spacing: 10
-
-                            Glyph {
-                                Layout.preferredWidth: 16
-                                text: obs.settings.popupIcons.virtualCam
-                                color: obs.settings.popupTertiaryTextColor
-                                iconFont: obs.settings.popupIconFont
-                                font.pixelSize: obs.settings.popupIconSize
+                            PopupText {
+                                text: qsTr("Replay buffer")
                             }
 
                             PopupText {
                                 Layout.fillWidth: true
-                                text: qsTr("Virtual camera")
+                                text: savedTimer.running ? qsTr("Saved") : ""
+                                muted: true
+                                font: obs.settings.popupSmallFont
                             }
 
-                            Switch {
-                                objectName: "virtualCam"
-                                checked: studio.virtualCam
-                                Accessible.name: qsTr("Virtual camera")
-                                onToggled: {
-                                    studio.toggleVirtualCam()
-                                    checked = Qt.binding(() => studio.virtualCam)
-                                }
+                            SmallButton {
+                                visible: studio.replayBuffer.active
+                                text: qsTr("Save")
+                                onClicked: studio.saveReplay()
+                            }
+
+                            SmallButton {
+                                text: studio.replayBuffer.active ? qsTr("Stop") : qsTr("Start")
+                                strong: studio.replayBuffer.active
+                                onClicked: studio.toggleReplayBuffer()
+                            }
+                        }
+                    }
+                }
+
+                Card {
+                    Layout.topMargin: 8
+                    visible: studio.connected
+                    implicitHeight: switches.implicitHeight + 2
+
+                    ColumnLayout {
+                        id: switches
+
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        spacing: 0
+
+                        CardRow {
+                            RowIcon {
+                                text: obs.settings.popupIcons.scene
+                            }
+
+                            PopupText {
+                                Layout.fillWidth: true
+                                text: qsTr("Scene")
+                            }
+
+                            ComboBox {
+                                id: sceneBox
+
+                                objectName: "scenes"
+                                Layout.alignment: Qt.AlignBaseline
+                                Layout.preferredWidth: 160
+                                implicitHeight: 28
+                                topPadding: 0
+                                bottomPadding: 0
+                                font: obs.settings.popupFont
+                                model: studio.scenes
+                                currentIndex: studio.scenes.indexOf(studio.scene)
+                                popup.popupType: Popup.Window
+                                popup.onAboutToShow: sceneBox.popup.contentItem.Window.window?.raise()
+                                Accessible.name: qsTr("Scene")
+                                onActivated: studio.showScene(currentText)
                             }
                         }
 
                         RowSeparator {}
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: 12
-                            Layout.rightMargin: 8
-                            Layout.topMargin: 6
-                            Layout.bottomMargin: 6
-                            spacing: 10
+                        SwitchRow {
+                            objectName: "virtualCam"
+                            icon: obs.settings.popupIcons.virtualCam
+                            text: qsTr("Virtual camera")
+                            checked: studio.virtualCam
+                            onToggled: studio.toggleVirtualCam()
+                        }
 
-                            Glyph {
-                                Layout.preferredWidth: 16
-                                text: obs.settings.popupIcons.studioMode
-                                color: obs.settings.popupTertiaryTextColor
-                                iconFont: obs.settings.popupIconFont
-                                font.pixelSize: obs.settings.popupIconSize
-                            }
+                        RowSeparator {}
 
-                            PopupText {
-                                Layout.fillWidth: true
-                                text: qsTr("Studio mode")
-                            }
+                        SwitchRow {
+                            objectName: "studioMode"
+                            icon: obs.settings.popupIcons.studioMode
+                            text: qsTr("Studio mode")
+                            checked: studio.studioMode
+                            onToggled: studio.toggleStudioMode()
+                        }
 
-                            Switch {
-                                objectName: "studioMode"
-                                checked: studio.studioMode
-                                Accessible.name: qsTr("Studio mode")
-                                onToggled: {
-                                    studio.toggleStudioMode()
-                                    checked = Qt.binding(() => studio.studioMode)
-                                }
-                            }
+                        RowSeparator {
+                            visible: studio.microphone.name !== ""
+                        }
+
+                        SwitchRow {
+                            objectName: "microphone"
+                            visible: studio.microphone.name !== ""
+                            icon: obs.settings.popupIcons.microphone
+                            text: qsTr("Microphone")
+                            checked: !studio.microphone.muted
+                            onToggled: studio.toggleMicrophone()
+                        }
+
+                        RowSeparator {
+                            visible: studio.desktopAudio.name !== ""
+                        }
+
+                        SwitchRow {
+                            objectName: "desktopAudio"
+                            visible: studio.desktopAudio.name !== ""
+                            icon: obs.settings.popupIcons.desktopAudio
+                            text: qsTr("Desktop audio")
+                            checked: !studio.desktopAudio.muted
+                            onToggled: studio.toggleDesktopAudio()
                         }
                     }
                 }

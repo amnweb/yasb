@@ -41,7 +41,13 @@ class FakeObs(QObject):
         self.server.newConnection.connect(self._accept)
         self.clients: list[QWebSocket] = []
         self.requests: list[tuple[str, dict[str, Any]]] = []
-        self.answers: dict[str, dict[str, Any]] = {}
+        self.answers: dict[str, dict[str, Any]] = {
+            "GetSceneList": {
+                "currentProgramSceneName": "Gameplay",
+                "scenes": [{"sceneName": "Break"}, {"sceneName": "Gameplay"}],
+            },
+            "GetSpecialInputs": {"desktop1": "Desktop Audio", "mic1": None, "mic2": "Mic"},
+        }
 
     def _accept(self) -> None:
         client = self.server.nextPendingConnection()
@@ -108,13 +114,15 @@ def studio(port: int, password: str = "") -> ObsStudio:
 
 
 def test_it_reads_what_obs_is_doing(obs: FakeObs):
-    obs.answers = {
+    obs.answers |= {
         "GetRecordStatus": {"outputActive": True, "outputPaused": False, "outputDuration": 5000},
-        "GetCurrentProgramScene": {"sceneName": "Gameplay"},
         "GetStudioModeEnabled": {"studioModeEnabled": True},
+        "GetInputMute": {"inputMuted": True},
     }
     watched = studio(obs.port)
-    until(lambda: watched.property("connected") and watched.property("scene") == "Gameplay")
+    until(lambda: watched.property("microphone") == {"name": "Mic", "muted": True})
+    assert watched.property("desktopAudio") == {"name": "Desktop Audio", "muted": True}
+    assert watched.property("scene") == "Gameplay" and watched.property("scenes") == ["Gameplay", "Break"]
     assert watched.property("recording") == {"active": True, "paused": False, "duration": 5000}
     assert watched.property("studioMode") and not watched.property("virtualCam")
 
@@ -131,22 +139,47 @@ def test_events_keep_it_current(obs: FakeObs):
     assert watched.property("scene") == "Break" and watched.property("virtualCam")
 
 
+def test_the_replay_buffer_shows_once_obs_has_it_on(obs: FakeObs):
+    watched = studio(obs.port)
+    saved: list[str] = []
+    watched.replaySaved.connect(saved.append)
+    until(lambda: watched.property("microphone")["name"])
+    assert watched.property("replayBuffer") == {"available": False, "active": False}
+    obs.answers["GetReplayBufferStatus"] = {"outputActive": False}
+    watched.refresh()
+    until(lambda: watched.property("replayBuffer")["available"])
+    obs.send_event("ReplayBufferStateChanged", {"outputActive": True})
+    obs.send_event("ReplayBufferSaved", {"savedReplayPath": "C:/Replay.mp4"})
+    until(lambda: saved == ["C:/Replay.mp4"])
+    assert watched.property("replayBuffer")["active"]
+
+
 def test_controls_ask_obs(obs: FakeObs):
     watched = studio(obs.port)
-    until(lambda: watched.property("connected") and len(obs.requests) >= 5)
+    until(lambda: len(obs.requests) >= 9)
     obs.requests.clear()
     watched.toggleRecord()
     watched.toggleRecordPause()
     watched.toggleStream()
     watched.toggleVirtualCam()
     watched.toggleStudioMode()
-    until(lambda: len(obs.requests) >= 5)
-    assert obs.requests[:5] == [
+    watched.toggleReplayBuffer()
+    watched.saveReplay()
+    watched.showScene("Break")
+    watched.toggleMicrophone()
+    watched.toggleDesktopAudio()
+    until(lambda: len(obs.requests) >= 10)
+    assert obs.requests == [
         ("ToggleRecord", {}),
         ("ToggleRecordPause", {}),
         ("ToggleStream", {}),
         ("ToggleVirtualCam", {}),
         ("SetStudioModeEnabled", {"studioModeEnabled": True}),
+        ("ToggleReplayBuffer", {}),
+        ("SaveReplayBuffer", {}),
+        ("SetCurrentProgramScene", {"sceneName": "Break"}),
+        ("ToggleInputMute", {"inputName": "Mic"}),
+        ("ToggleInputMute", {"inputName": "Desktop Audio"}),
     ]
 
 
