@@ -68,5 +68,9 @@ class FakeAudioService:
         self.default = device_id
         return True
 
-    def get_active_audio_sessions(self, *_callbacks: Any) -> list[dict[str, Any]]:
+    def get_active_audio_sessions(
+        self,
+        *_callbacks: Any,
+        **_kwargs: Any,
+    ) -> list[dict[str, Any]]:
         return self.sessions
