@@ -17,6 +17,7 @@ from core.app.tray import SystemTrayManager
 from core.app.update.service import get_update_service, start_update_checker
 from core.app.watcher import ConfigWatcher
 from core.app.windows.alert_dialog import close_alerts, show_alert
+from core.bar.graphics_memory import GraphicsMemory
 from core.bar.manager import BarManager
 from core.config import ConfigError, load_config
 from core.qml_types import register_qml_types
@@ -53,6 +54,8 @@ class YASBApplication(QGuiApplication):
         self._watcher: ConfigWatcher | None = None
         self._addon_updates: AddonUpdateChecker | None = None
         self.aboutToQuit.connect(self._stop_watching)
+        self._graphics_memory = GraphicsMemory(self)
+        self.aboutToQuit.connect(self._graphics_memory.stop)
 
     def run(self) -> int:
         with _exit_on_ctrl_c():

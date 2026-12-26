@@ -16,6 +16,7 @@ from PyQt6.QtTest import QTest
 from core import widget_files
 from core.bar import window
 from core.bar.backdrop import Backdrop
+from core.bar.graphics_memory import GraphicsMemory
 from core.bar.hotkeys import WidgetHotkeys, widget_items
 from core.bar.window import BarWindow
 from core.qml_types import register_qml_types
@@ -413,6 +414,13 @@ def _popup_window(make_bar: MakeBar, widget_dir: Path, body: str = "") -> Any:
     return _root(make_bar(layout=file)).property("popup")
 
 
+@pytest.fixture
+def graphics_memory(qapp: QGuiApplication) -> Iterator[GraphicsMemory]:
+    memory = GraphicsMemory()
+    yield memory
+    memory.stop()
+
+
 def _releases(monkeypatch: pytest.MonkeyPatch) -> list[tuple[bool, bool]]:
     """Each releaseResources() call, with whether the window kept its graphics and scene graph during it. The
     offscreen platform the tests run on never gives them back, so the call is what can be checked here."""
@@ -426,9 +434,10 @@ def _releases(monkeypatch: pytest.MonkeyPatch) -> list[tuple[bool, bool]]:
 
 
 def test_a_popup_window_gives_back_its_graphics_after_it_has_hidden(
-    make_bar: MakeBar, widget_dir: Path, monkeypatch: pytest.MonkeyPatch
+    make_bar: MakeBar, widget_dir: Path, graphics_memory: GraphicsMemory, monkeypatch: pytest.MonkeyPatch
 ):
     popup = _popup_window(make_bar, widget_dir)
+    graphics_memory.watch_windows()
     releases = _releases(monkeypatch)
     popup.setVisible(True)
     wait(50)
@@ -441,10 +450,27 @@ def test_a_popup_window_gives_back_its_graphics_after_it_has_hidden(
     assert popup.isPersistentGraphics() and popup.isPersistentSceneGraph()
 
 
+def test_a_plain_window_gives_back_its_graphics_but_a_bar_keeps_them(
+    make_bar: MakeBar, graphics_memory: GraphicsMemory, monkeypatch: pytest.MonkeyPatch
+):
+    bar, plain = make_bar(), QQuickWindow()
+    releases = _releases(monkeypatch)
+    for shown, expected in ((bar, 0), (plain, 1)):
+        shown.show()
+        graphics_memory.watch_windows()
+        wait(50)
+        shown.hide()
+        wait(50)
+        assert len(releases) == expected
+    sip.delete(plain)
+    graphics_memory.watch_windows()
+
+
 def test_a_popup_window_shown_again_at_once_keeps_its_graphics(
-    make_bar: MakeBar, widget_dir: Path, monkeypatch: pytest.MonkeyPatch
+    make_bar: MakeBar, widget_dir: Path, graphics_memory: GraphicsMemory, monkeypatch: pytest.MonkeyPatch
 ):
     popup = _popup_window(make_bar, widget_dir)
+    graphics_memory.watch_windows()
     releases = _releases(monkeypatch)
     popup.setVisible(True)
     wait(50)
@@ -455,9 +481,10 @@ def test_a_popup_window_shown_again_at_once_keeps_its_graphics(
 
 
 def test_a_popup_window_rebuilds_curve_renderer_shapes_after_giving_back_its_graphics(
-    make_bar: MakeBar, widget_dir: Path
+    make_bar: MakeBar, widget_dir: Path, graphics_memory: GraphicsMemory
 ):
     popup = _popup_window(make_bar, widget_dir, CURVE_SHAPE)
+    graphics_memory.watch_windows()
     for _ in range(2):
         popup.setVisible(True)
         wait(50)
