@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,7 @@ from core.qml_types import register_qml_types
 from core.services.recycle_bin import recycle_bin_monitor
 from core.services.recycle_bin.recycle_bin_monitor import RecycleBinMonitor
 from core.services.taskbar import apps as apps_module
-from core.services.taskbar import window_manager
+from core.services.taskbar import pin_manager, shortcut_resolver, window_manager
 from core.services.taskbar.apps import OpenWindows, TaskbarApps
 from core.services.taskbar.jump_list import jump_list
 from core.services.taskbar.pin_manager import PinManager
@@ -217,6 +218,99 @@ def test_pins_move_and_change(manager: Manager):
     apps.unpin("terminal")
     assert shown(apps) == [("outlook", True, [11]), ("explorer", True, [12])]
     assert pins().saves == 3
+
+
+@pytest.fixture
+def saved_pins(manager: Manager, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The file of a real PinManager without pins, whose Start menu has no shortcuts."""
+    file = tmp_path / "pins.json"
+    monkeypatch.setattr(PinManager, "get_pinned_apps_file", staticmethod(lambda: file))
+    monkeypatch.setattr(shortcut_resolver, "_start_menu_search_roots", tuple)
+    monkeypatch.setattr(OpenWindows, "_instance", OpenWindows(Manager(), PinManager()))
+    return file
+
+
+def test_an_app_without_a_window_is_pinned_by_its_id(saved_pins: Path, tmp_path: Path):
+    exe, shortcut = tmp_path / "Editor.exe", tmp_path / "My Editor.lnk"
+    exe.touch()
+    shortcut.touch()
+    apps = taskbar()
+    apps.pinApp("aumid:Some.App_1a2b!App", "Some App")
+    apps.pinApp(f"explorer:{tmp_path}")
+    # Windows ignores the case of a path, but the id of the app's windows has the case on disk
+    apps.pinApp(f"path:{str(exe).upper()}", "", str(shortcut), 0)
+    assert [(app["id"], app["name"]) for app in apps.property("apps")] == [
+        (f"path:{exe.resolve()}", "My Editor"),
+        ("aumid:Some.App_1a2b!App", "Some App"),
+        (f"explorer:{tmp_path}", tmp_path.name),
+    ]
+    data = json.loads(saved_pins.read_text(encoding="utf-8"))
+    assert data["pinned_order"] == [app["id"] for app in apps.property("apps")]
+    assert data["pinned_apps"][f"path:{exe.resolve()}"] == {"title": "My Editor", "shortcut_path": str(shortcut)}
+
+    # Again, with another name: renamed in its place
+    apps.pinApp(f"path:{exe}", "Editor", str(shortcut))
+    assert [app["name"] for app in apps.property("apps")] == ["Editor", "Some App", tmp_path.name]
+
+
+def test_a_window_joins_the_app_pinned_by_its_id(saved_pins: Path, tmp_path: Path):
+    exe = tmp_path / "Editor.exe"
+    exe.touch()
+    apps = taskbar()
+    apps.pinApp(f"path:{exe}")
+    manager = OpenWindows.instance().manager
+    assert isinstance(manager, Manager)
+    data = window_data(0, "Untitled", "Editor") | {"process_path": str(exe.resolve())}
+    manager.window_added.emit(0, data)
+    assert shown(apps) == [(f"path:{exe.resolve()}", True, [0])]
+    assert apps.property("apps")[0]["name"] == "Editor"
+
+
+@pytest.mark.parametrize("folder", ["Editor/app-1.2.3", "scoop/apps/Editor/1.2.3"])
+@pytest.mark.parametrize("launcher", [False, True])
+def test_a_versioned_app_is_pinned_under_the_id_of_its_windows(
+    saved_pins: Path, tmp_path: Path, folder: str, launcher: bool
+):
+    exe = tmp_path / folder / "Editor.exe"
+    exe.parent.mkdir(parents=True)
+    exe.touch()
+    stable = exe.parent.parent / exe.name
+    if launcher:
+        stable.touch()
+    apps = taskbar()
+    apps.pinApp(f"path:{exe}")
+    apps.pinApp(f"path:{stable}")
+    manager = OpenWindows.instance().manager
+    assert isinstance(manager, Manager)
+    manager.window_added.emit(0, window_data(0, "Untitled", "Editor") | {"process_path": str(exe.resolve())})
+    assert shown(apps) == [(f"path:{str(stable).lower()}", True, [0])]
+
+
+def test_a_shortcut_left_out_is_searched_except_for_a_tool_of_a_host(
+    saved_pins: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    exe, host = tmp_path / "Editor.exe", tmp_path / "mmc.exe"
+    exe.touch()
+    host.touch()
+    find = Mock(return_value=("C:\\Found.lnk", "Found"))
+    monkeypatch.setattr(pin_manager, "find_app_shortcut", find)
+    apps = taskbar()
+    apps.pinApp(f"path:{exe}")
+    apps.pinApp(f"path:{host}|devmgmt.msc", "Device Manager")
+    assert OpenWindows.instance().pinned() == [
+        (f"path:{exe.resolve()}", {"shortcut_path": "C:\\Found.lnk", "title": "Found"}),
+        (f"path:{host.resolve()}|devmgmt.msc", {"title": "Device Manager"}),
+    ]
+    find.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "app_id", ["", "notepad", "aumid:", "window:11", "path:notepad.exe", "path:C:\\missing\\app.exe"]
+)
+def test_an_id_no_app_can_have_is_not_pinned(saved_pins: Path, app_id: str):
+    apps = taskbar()
+    apps.pinApp(app_id, "Name")
+    assert not apps.property("apps") and not saved_pins.exists()
 
 
 def test_launching_starts_the_app_by_its_id(manager: Manager):

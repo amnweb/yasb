@@ -115,6 +115,17 @@ Starts the app with this `id`, with `arguments` after its own. `arguments` can b
 Pins an open app at this place among the pinned apps, or after them for `-1`. `index` can be left out, for `-1`.
 Ignored for a `window:` id, or an app with no open window.
 
+#### pinApp(appId: string, title: string, shortcutPath: string, index: int)
+
+Pins an app by its `id`, whether or not it is open, at this place among the pinned apps, or after them for `-1`. Only
+`appId` is needed:
+
+- `appId` : string, `aumid:<app id>`, `path:<exe>` or `explorer:<folder>`, as in `apps`. The exe must exist.
+- `title` : string, the pinned name. When `""`, the name of its shortcut, app, exe or folder.
+- `shortcutPath` : string, the `.lnk` file that starts it. When `""` or missing, it is searched in the Start menu.
+
+Pinning an app that is already pinned changes its name and shortcut, and moves it unless `index` is `-1`.
+
 #### unpin(appId: string)
 
 Unpins the app.

@@ -174,6 +174,11 @@ class OpenWindows(QObject):
             self._watch_bin()
             self.changed.emit()
 
+    def pin_id(self, app_id: str, title: str, shortcut_path: str, position: int) -> None:
+        if self.pins.pin_app_id(app_id, title, shortcut_path, position):
+            self._watch_bin()
+            self.changed.emit()
+
     def unpin(self, app_id: str) -> None:
         if app_id in self.pins.pinned_apps:
             self.pins.unpin(app_id)
@@ -354,6 +359,14 @@ class TaskbarApps(QObject):
     @pyqtSlot(str, int)
     def pin(self, app_id: str, index: int = -1) -> None:
         self._windows.pin(app_id, index)
+
+    # Pins an app by its id, open or not, at this place among the pinned ones, or after them for -1
+    @pyqtSlot(str)
+    @pyqtSlot(str, str)
+    @pyqtSlot(str, str, str)
+    @pyqtSlot(str, str, str, int)
+    def pinApp(self, app_id: str, title: str = "", shortcut_path: str = "", index: int = -1) -> None:
+        self._windows.pin_id(app_id, title, shortcut_path, index)
 
     @pyqtSlot(str)
     def unpin(self, app_id: str) -> None:
