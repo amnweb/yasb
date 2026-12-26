@@ -55,7 +55,7 @@ FILES_LIST = ".install.json"
 _KEPT_IN_CONFIG = shutil.ignore_patterns(".env", ".git", f"{DEFAULT_LOG_FILENAME}*")
 
 
-def folder_names(folder: Path) -> list[str]:
+def _widgets(folder: Path) -> list[str]:
     """The widgets or addons in a folder by name, each a folder holding its QML file."""
     if not folder.is_dir():
         return []
@@ -112,7 +112,7 @@ def installed() -> list[tuple[str, str, Path]]:
     found = [(config_id, "config", config)] if config_id else []
     for kind in ("widget", "theme", "layout"):
         folder = addons_folder(kind)
-        found += [(name, kind, folder / name) for name in folder_names(folder) if _from_known_source(folder / name)]
+        found += [(name, kind, folder / name) for name in _widgets(folder) if _from_known_source(folder / name)]
     return found
 
 

@@ -62,7 +62,7 @@ def launch_installer(path: Path) -> None:
     subprocess.Popen(f"{install} && yasbc start", shell=True, creationflags=subprocess.CREATE_NO_WINDOW)
     exit_application("Exiting Application to start installer...")
     # One command, because it closes the program that runs this
-    programs = "/im yasb.exe /im yasbc.exe /im yasb_settings.exe /im yasb_addons.exe /im yasb_cloud.exe"
+    programs = "/im yasb.exe /im yasbc.exe /im yasb_addons.exe /im yasb_cloud.exe"
     subprocess.run(f"taskkill /f {programs}", creationflags=subprocess.CREATE_NO_WINDOW)
 
 

@@ -267,7 +267,6 @@ class SystemTrayManager(QObject):
                 add_item(menu, "Update available", self._open_update_dialog)
                 add_separator(menu)
             for label, program in (
-                ("Settings", "yasb_settings.exe"),
                 ("Addons", "yasb_addons.exe"),
                 ("Cloud", "yasb_cloud.exe"),
             ):

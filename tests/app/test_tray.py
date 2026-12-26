@@ -86,7 +86,7 @@ def test_the_menu_checks_autostart(tray: SystemTrayManager, monkeypatch: pytest.
     monkeypatch.setattr(tray_module.os.path, "exists", Mock(return_value=True))
     tray._show_context_menu()
     items = {label: flags for _, flags, _, label in (call.args for call in append.call_args_list) if label}
-    assert " ".join(items) == "Settings Addons Cloud Config folder Reload Autostart About Exit"
+    assert " ".join(items) == "Addons Cloud Config folder Reload Autostart About Exit"
     assert [label for label, flags in items.items() if flags == MF_CHECKED] == ["Autostart"] * autostart
 
 

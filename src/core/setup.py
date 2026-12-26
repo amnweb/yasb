@@ -102,7 +102,7 @@ def build_config(choices: SetupChoices) -> dict[str, Any]:
     bar["auto_hide"] = choices.auto_hide
     bar["reserve_space"] = choices.reserve_space
     bar["backdrop"] = choices.backdrop
-    bar["widgets"] = {position: list(choices.widgets.get(position, [])) for position in POSITIONS}
+    bar["widgets"] = {position: list(names) for position in POSITIONS if (names := choices.widgets.get(position))}
     config: dict[str, Any] = {
         "update_check": choices.update_check,
         "theme": THEME_NAME,

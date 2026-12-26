@@ -1,7 +1,0 @@
-module Yasb.Settings
-
-BarPage 1.0 BarPage.qml
-ExpandingCard 1.0 ExpandingCard.qml
-PageContent 1.0 PageContent.qml
-SettingsWindow 1.0 SettingsWindow.qml
-WidgetsPage 1.0 WidgetsPage.qml

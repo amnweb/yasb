@@ -256,6 +256,4 @@ def test_the_installer_closes_the_open_programs_in_one_command(monkeypatch: pyte
     monkeypatch.setattr(installer, "exit_application", ran.append)
     launch_installer(Path("yasb.msi"))
     assert len(ran) == 3 and ran[0].startswith("msiexec /i")
-    assert (
-        ran[2] == "taskkill /f /im yasb.exe /im yasbc.exe /im yasb_settings.exe /im yasb_addons.exe /im yasb_cloud.exe"
-    )
+    assert ran[2] == "taskkill /f /im yasb.exe /im yasbc.exe /im yasb_addons.exe /im yasb_cloud.exe"
