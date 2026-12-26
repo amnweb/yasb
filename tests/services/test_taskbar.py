@@ -21,6 +21,7 @@ from core.services.taskbar.jump_list import jump_list
 from core.services.taskbar.pin_manager import PinManager
 from core.services.taskbar.window_manager import TaskbarWindowManager
 from core.utils.icons.image_provider import ICON_PROVIDER, IconImageProvider
+from core.utils.icons.sources import StockIcon
 from core.utils.win32 import event_listener
 from core.utils.win32.constants import HSHELL_FLASH, HSHELL_WINDOWCREATED
 from core.utils.win32.shell_hook import shell_event
@@ -405,6 +406,38 @@ def test_the_widget_shows_a_button_per_app_or_per_window(widget: tuple[QQuickIte
     QQmlProperty.write(item.property("settings"), "grouping", False)
     wait(50)
     assert buttons.property("count") == 4
+    assert not warnings, warnings
+
+
+def test_the_widget_passes_a_tint_to_pinned_and_running_icons(
+    widget: tuple[QQuickItem, list[str]], manager: Manager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    item, warnings = widget
+    settings = item.property("settings")
+
+    def pinned_icon(_app_id: str, _metadata: dict[str, str] | None = None) -> StockIcon:
+        return StockIcon(31)
+
+    def icon_sources() -> list[str]:
+        sources: list[str] = []
+        for image in named(item, "taskbarIcon"):
+            source = image.property("source")
+            if isinstance(source, QUrl) and source.toString().startswith("image://icon/"):
+                sources.append(source.toString())
+        assert any(source.startswith("image://icon/window/12/") for source in sources)
+        assert any(source.startswith("image://icon/stock/31/") for source in sources)
+        return sources
+
+    monkeypatch.setattr(pins(), "icon_source", pinned_icon)
+    manager.open(12, "Downloads", "explorer")
+    wait(50)
+    assert all("/tint/" not in source for source in icon_sources())
+    assert QQmlProperty.write(settings, "iconTint", QColor("#ff00ff"))
+    wait(50)
+    assert all(source.endswith("/tint/ff00ff") for source in icon_sources())
+    assert QQmlProperty.write(settings, "iconTint", QColor("transparent"))
+    wait(50)
+    assert all("/tint/" not in source for source in icon_sources())
     assert not warnings, warnings
 
 
