@@ -60,12 +60,7 @@ from core.utils.win32.constants import (
 )
 from core.utils.win32.structs import NOTIFYICONDATAW, WNDCLASS, WNDPROC
 from core.utils.win32.undocumented import PREFERRED_APP_MODE_ALLOW_DARK
-from settings import (
-    APP_ICON,
-    APP_NAME,
-    DEFAULT_CONFIG_DIRECTORY,
-    SCRIPT_PATH,
-)
+from settings import APP_ICON, APP_NAME, DEFAULT_CONFIG_DIRECTORY, SCRIPT_PATH, WEBSITE_DOCS_URL
 
 TRAY_WINDOW_CLASS = "YasbTray"
 # The message the shell sends the tray window for clicks on the icon
@@ -276,12 +271,13 @@ class SystemTrayManager(QObject):
             add_separator(menu)
             add_item(menu, "Config folder", partial(shell_open, DEFAULT_CONFIG_DIRECTORY))
             add_item(menu, "Reload", partial(reload_application, "Reloading Application from tray..."))
-            add_separator(menu)
             if AUTOSTART_FILE:
                 if is_autostart_enabled(APP_NAME):
                     add_item(menu, "Autostart", partial(disable_autostart, APP_NAME), checked=True)
                 else:
                     add_item(menu, "Autostart", partial(enable_autostart, APP_NAME, AUTOSTART_FILE))
+            add_separator(menu)
+            add_item(menu, "Documentation", partial(shell_open, WEBSITE_DOCS_URL))
             add_item(menu, "About", self._show_about_dialog)
             add_separator(menu)
             add_item(menu, "Exit", partial(exit_application, "Exiting Application from tray..."))
