@@ -516,30 +516,106 @@ class PinManager:
                 logging.warning("Cannot pin app - unable to determine valid identifier")
                 return None
 
-            self.pinned_apps[unique_id] = metadata
-
-            # Handle position in pinned_order
-            if unique_id in self.pinned_order:
-                # Already in order, move it to the new position if specified
-                if position >= 0:
-                    self.pinned_order.remove(unique_id)
-                    position = max(0, min(position, len(self.pinned_order)))
-                    self.pinned_order.insert(position, unique_id)
-            else:
-                # New app, add at specified position
-                if position >= 0:
-                    position = max(0, min(position, len(self.pinned_order)))
-                    self.pinned_order.insert(position, unique_id)
-                else:
-                    self.pinned_order.append(unique_id)
-
-            self.save_pinned_apps()
-
+            self._add_pin(unique_id, metadata, position)
             return unique_id
 
         except Exception as e:
             logging.error("Error pinning app: %s", e)
             return None
+
+    def pin_app_id(self, app_id: str, title: str = "", shortcut_path: str = "", position: int = -1) -> str | None:
+        """
+        Pin an app by its id, without a window. A title or shortcut left out is looked up.
+        Returns the id it is pinned under, the one its windows will have, or None if it can't be pinned.
+        """
+        try:
+            context = self._context_from_id(app_id, title)
+            unique_id = self._unique_id(context) if context else None
+            if context is None or unique_id is None:
+                logging.warning("Cannot pin %s - not the id of an app", app_id)
+                return None
+
+            # Only the arguments tell the tools of a host such as mmc.exe apart, so its shortcuts can't be searched
+            _, _, args = self._parse_unique_id(app_id)
+            if args and context.exe_path:
+                unique_id = f"{unique_id}|{args}"
+            metadata: dict[str, str] = {}
+            if shortcut_path and os.path.isfile(shortcut_path):
+                metadata = {"title": Path(shortcut_path).stem, "shortcut_path": shortcut_path}
+            elif not args:
+                name = get_app_name_from_aumid(context.aumid) if context.aumid and not title else None
+                metadata = self._resolve_pin_metadata(context, name)
+            metadata["title"] = title or metadata.get("title") or context.process_name
+
+            self._add_pin(unique_id, metadata, position)
+            return unique_id
+
+        except Exception as e:
+            logging.error("Error pinning app %s: %s", app_id, e)
+            return None
+
+    @staticmethod
+    def _context_from_id(app_id: str, title: str) -> WindowContext | None:
+        """What a window of the app with this id would report, or None when no app can have it."""
+        id_type, value, _ = PinManager._parse_unique_id(app_id)
+        exe_path = aumid = explorer_path = None
+        name = value
+        if not value:
+            return None
+        if id_type == "aumid":
+            aumid = value
+        elif id_type == "explorer":
+            explorer_path = value
+            name = Path(value).name or value
+        elif id_type == "path" and os.path.isabs(value):
+            exe = PinManager._installed_exe(Path(value))
+            if exe is None:
+                return None
+            # As Windows spells it for a running process, or the app's windows would not match the pin
+            exe_path = str(exe.resolve())
+            name = exe.stem
+        else:
+            return None
+        return WindowContext(
+            hwnd=0,
+            exe_path=exe_path,
+            aumid=aumid,
+            base_pid=None,
+            process_name=name,
+            window_title=title,
+            is_explorer=explorer_path is not None,
+            explorer_path=explorer_path,
+        )
+
+    @staticmethod
+    def _installed_exe(path: Path) -> Path | None:
+        """The exe at this path, or the one in a version folder below it that has this path as its id."""
+        if path.parent.is_dir():
+            for folder in path.parent.iterdir():
+                exe = folder / path.name
+                if os.path.normcase(path) in normalized_targets(str(exe))[1:] and exe.is_file():
+                    return exe
+        return path if path.is_file() else None
+
+    def _add_pin(self, unique_id: str, metadata: dict[str, str], position: int) -> None:
+        self.pinned_apps[unique_id] = metadata
+
+        # Handle position in pinned_order
+        if unique_id in self.pinned_order:
+            # Already in order, move it to the new position if specified
+            if position >= 0:
+                self.pinned_order.remove(unique_id)
+                position = max(0, min(position, len(self.pinned_order)))
+                self.pinned_order.insert(position, unique_id)
+        else:
+            # New app, add at specified position
+            if position >= 0:
+                position = max(0, min(position, len(self.pinned_order)))
+                self.pinned_order.insert(position, unique_id)
+            else:
+                self.pinned_order.append(unique_id)
+
+        self.save_pinned_apps()
 
     def unpin(self, unique_id: str) -> None:
         """Unpin an app by its unique id."""
