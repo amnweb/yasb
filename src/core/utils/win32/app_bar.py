@@ -170,3 +170,4 @@ class Win32AppBar:
     def remove_appbar(self):
         self._wanted = None
         self._send(AppBarMessage.Remove)
+        self.app_bar_data = None

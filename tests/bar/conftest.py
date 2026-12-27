@@ -10,12 +10,15 @@ from core.utils.win32 import app_bar
 class FakeAppBar:
     def __init__(self) -> None:
         self.calls: list[str] = []
+        self.app_bar_data: object | None = None
 
     def create_appbar(self, *args: Any, **kwargs: Any) -> None:
         self.calls.append("create")
+        self.app_bar_data = object()
 
     def remove_appbar(self) -> None:
         self.calls.append("remove")
+        self.app_bar_data = None
 
     def reclaim(self) -> bool:
         return False

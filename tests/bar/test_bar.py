@@ -4,6 +4,7 @@ import math
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from PyQt6 import sip
@@ -15,11 +16,13 @@ from PyQt6.QtTest import QTest
 
 from core import widget_files
 from core.bar import window
+from core.bar.appbar import AppBarManager
 from core.bar.backdrop import Backdrop
 from core.bar.hotkeys import WidgetHotkeys, widget_items
 from core.bar.window import BarWindow
 from core.qml_types import register_qml_types
 from core.utils.win32 import app_bar, composition
+from core.utils.win32.app_bar import AppBarMessage, Win32AppBar
 from core.utils.win32.structs import APPBARDATA
 from core.validation.bar import BarConfig
 from settings import QML_IMPORT_PATH
@@ -170,6 +173,68 @@ def test_a_maximized_window_hides_the_bar(make_bar: MakeBar, widget_dir: Path, m
 def test_app_bar_registration(make_bar: MakeBar, registered_bars: list[int], config: dict[str, Any], registered: bool):
     bar = make_bar(**config)
     assert (bar.hwnd in registered_bars) is registered
+
+
+class FakeShell:
+    """Keeps the space of the app bars that asked for it, as Windows does."""
+
+    def __init__(self) -> None:
+        self.reserved: set[int] = set()
+
+    def __call__(self, message: int, data: APPBARDATA) -> int:
+        if message == AppBarMessage.SetPos:
+            self.reserved.add(data.hWnd)
+        elif message == AppBarMessage.Remove:
+            self.reserved.discard(data.hWnd)
+        return 1
+
+
+@pytest.fixture
+def shell(fake_app_bar: None, monkeypatch: pytest.MonkeyPatch) -> FakeShell:
+    fake = FakeShell()
+    monkeypatch.setattr(app_bar, "Win32AppBar", Win32AppBar)
+    monkeypatch.setattr(app_bar, "SHAppBarMessage", fake)
+    monkeypatch.setattr(app_bar, "GetWindowLongPtr", Mock(return_value=0))
+    monkeypatch.setattr(app_bar, "SetWindowLongPtr", Mock(return_value=0))
+    return fake
+
+
+@pytest.mark.parametrize("state", ["shown", "hidden", "auto-hide"])
+@pytest.mark.parametrize("event", ["screen change", "explorer restart"])
+def test_only_a_bar_that_had_space_gets_it_again(
+    make_bar: MakeBar, shell: FakeShell, monkeypatch: pytest.MonkeyPatch, state: str, event: str
+):
+    bar = make_bar(reserve_space=True, animation={"type": "none"})
+    if state == "hidden":
+        bar.handle_cli("hide", "")
+    elif state == "auto-hide":
+        bar.enable_autohide()
+    assert (bar.hwnd in shell.reserved) == (state == "shown")
+
+    if event == "screen change":
+        bar.target_screen.geometryChanged.emit(bar.target_screen.geometry())
+        wait(10)
+    else:
+        shell.reserved.clear()
+        monkeypatch.setattr(AppBarManager, "_instance", None)
+        app_bars = AppBarManager()
+        app_bars._bars[bar.hwnd] = bar
+        app_bars._reregister()
+    assert (bar.hwnd in shell.reserved) == (state == "shown")
+
+    if state == "hidden":
+        bar.handle_cli("show", "")
+    elif state == "auto-hide":
+        bar.disable_autohide()
+    assert bar.hwnd in shell.reserved
+
+
+def test_a_bar_hides_for_fullscreen_apps_again_after_auto_hide(make_bar: MakeBar):
+    bar = make_bar(hide_on_fullscreen=True, always_on_top=True)
+    bar.enable_autohide()
+    assert not bar.has_app_bar
+    bar.disable_autohide()
+    assert bar.has_app_bar
 
 
 @pytest.mark.parametrize(("animation_type", "edge"), [("slide", "top"), ("slide", "left"), ("fade", "top")])

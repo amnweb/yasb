@@ -99,11 +99,7 @@ class AppBarManager:
 
     def _reregister(self) -> None:
         self._reregister_pending = False
-        bars = [
-            bar
-            for bar in self._bars.values()
-            if (bar.config.reserve_space or bar.hide_on_fullscreen) and not bar.autohide_enabled
-        ]
+        bars = [bar for bar in self._bars.values() if bar.has_app_bar]
         if not bars:
             return
         logging.info("AppBarManager re-registering %d bar(s) after Explorer restart", len(bars))

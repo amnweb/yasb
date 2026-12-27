@@ -447,7 +447,8 @@ class BarWindow(QQuickWindow):
 
     def _on_screen_changed(self) -> None:
         self.reposition()
-        self.update_app_bar()
+        if self.has_app_bar:
+            self.update_app_bar()
         if self.autohide_manager is not None and self.autohide_manager.is_enabled():
             self.autohide_manager.setup_detection_zone()
         self._on_maximized_changed()
@@ -490,6 +491,10 @@ class BarWindow(QQuickWindow):
                 self.enable_autohide()
         elif not self._had_autohide_before:
             self.disable_autohide()
+
+    @property
+    def has_app_bar(self) -> bool:
+        return self._app_bar.app_bar_data is not None
 
     def update_app_bar(self) -> None:
         margin = self.config.margin

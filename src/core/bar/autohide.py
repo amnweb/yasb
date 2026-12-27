@@ -149,8 +149,7 @@ class AutoHideManager(QObject):
         self.bar.removeEventFilter(self)
         self._enabled = False
 
-        if self.bar.config.reserve_space:
-            try:
-                self.bar.update_app_bar()
-            except Exception as e:
-                logging.error("Failed to restore AppBar reservation: %s", e)
+        try:
+            self.bar.update_app_bar()
+        except Exception as e:
+            logging.error("Failed to restore AppBar reservation: %s", e)
