@@ -6,6 +6,7 @@ import threading
 import zipfile
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from PyQt6.QtGui import QGuiApplication
 
 from core.addons import operations
 from core.addons import settings as addon_settings
+from core.addons.author import author_statistics, avatar, statistics
 from core.utils.markdown import strip_images_and_html
 from core.utils.qml import qml_property
 from core.utils.shell_utils import shell_open
@@ -53,7 +55,6 @@ def _entry_row(entry: dict[str, Any]) -> dict[str, Any]:
         "broken": "issue" in latest,
         "cover": f"{assets}/{entry['cover']}" if entry.get("cover") else "",
         "previews": [f"{assets}/{preview}" for preview in entry.get("previews", [])],
-        "authorUrl": f"{operations.GITHUB}{entry['author']}",
         "pageUrl": f"{YASB_ADDONS}/tree/main/{entry['type']}s/{login}/{name}",
     }
 
@@ -107,6 +108,10 @@ class Addons(QObject):
     messageRequested = pyqtSignal(str, str)
     # id, the README's text and what's new, "" when it can't be read
     readmeLoaded = pyqtSignal(str, str, str)
+    # author, author_statistics plus status: loading, ready or missing
+    statisticsLoaded = pyqtSignal(str, "QVariantMap")
+    # author, avatar URL or ""
+    avatarLoaded = pyqtSignal(str, str)
     # A GitHub link's manifest, or only error
     linkChecked = pyqtSignal("QVariantMap")
     # Brings work done on a thread back to this one
@@ -436,6 +441,33 @@ class Addons(QObject):
             return partial(self.readmeLoaded.emit, addon_id, _readme(text), changes)
 
         self._run(work, lambda _error: self.readmeLoaded.emit(addon_id, "", ""))
+
+    @pyqtSlot(str)
+    def loadAuthor(self, author: str) -> None:
+        self._emit_placeholder(author, "loading")
+        self._run(partial(self._read_statistics, author), lambda _error: self._emit_placeholder(author, "missing"))
+        self._run(partial(self._read_avatar, author), lambda _error: self.avatarLoaded.emit(author, ""))
+
+    def _read_statistics(self, author: str) -> Callable[[], None]:
+        try:
+            found = author_statistics(author, self._addons, statistics())
+        except _FAILED as e:
+            logging.warning("Could not read the installs of %s's addons: %s", author, e)
+            return partial(self._emit_placeholder, author, "missing")
+        return partial(self.statisticsLoaded.emit, author, {**found, "status": "ready"})
+
+    def _emit_placeholder(self, author: str, status: str) -> None:
+        addons = [addon for addon in self._addons if addon["author"] == author]
+        found = author_statistics(author, addons, {"updated": str(date.today()), "addons": {}})
+        self.statisticsLoaded.emit(author, {**found, "status": status})
+
+    def _read_avatar(self, author: str) -> Callable[[], None]:
+        try:
+            found = avatar(author).as_uri()
+        except OSError as e:
+            logging.info("Could not read the picture of %s: %s", author, e)
+            found = ""
+        return partial(self.avatarLoaded.emit, author, found)
 
     @pyqtSlot(str)
     def openFolder(self, folder: str) -> None:

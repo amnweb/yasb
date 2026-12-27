@@ -174,19 +174,24 @@ def _popular(data: bytes) -> dict[str, dict[str, int]]:
 
 def popularity() -> dict[str, dict[str, int]]:
     """Each addon's installs of the last 7 and 30 days, by id."""
-    saved = app_data_path(SUMMARY_FILE)
+    return kept(SUMMARY_URL, SUMMARY_FILE, SUMMARY_EVERY, _popular)
+
+
+def kept[T](url: str, file: str, seconds: int, read: Callable[[bytes], T]) -> T:
+    """Downloads url and parses it with read, the saved file is used until it's older than seconds."""
+    saved = app_data_path(file)
     try:
-        fresh = time.time() - saved.stat().st_mtime < SUMMARY_EVERY
+        fresh = time.time() - saved.stat().st_mtime < seconds
     except OSError:
         fresh = False
     if fresh:
-        return _popular(saved.read_bytes())
+        return read(saved.read_bytes())
     try:
-        data = download(SUMMARY_URL)
-        found = _popular(data)
+        data = download(url)
+        found = read(data)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-        logging.info("Could not read %s (%s), using the copy kept of it", SUMMARY_URL, e)
-        return _popular(saved.read_bytes())
+        logging.info("Could not read %s (%s), using the copy kept of it", url, e)
+        return read(saved.read_bytes())
     # Write then rename, so the file is never half written
     staging = saved.with_name(f"{saved.name}.partial")
     with suppress(OSError):

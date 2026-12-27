@@ -20,13 +20,10 @@ Item {
     readonly property var more: {
         if (!ready)
             return []
-        return host.addons.addons.filter(other => other.type === addon.type && other.id !== addon.id)
+        return host.allAddons.filter(other => other.type === addon.type && other.id !== addon.id)
             .sort(host.byInstalls).slice(0, 6)
     }
     readonly property bool wide: Window.width >= 1280
-    // The content is at most 1860 wide
-    readonly property int margin: Math.max(Window.width >= 1540 ? 160 : Window.width >= 908 ? 80 : 40,
-        Math.floor((flick.width - 1860) / 2))
     readonly property bool viewing: viewer.visible
     readonly property list<string> gallery: ready ? (addon.cover ? [addon.cover] : []).concat(addon.previews) : []
     property string about
@@ -167,9 +164,9 @@ Item {
         ColumnLayout {
             id: layout
 
-            x: page.margin
+            x: page.host.detailMargin
             y: 64
-            width: flick.width - 2 * page.margin
+            width: flick.width - 2 * x
             spacing: 12
             visible: page.ready
 
@@ -211,8 +208,9 @@ Item {
 
                     LinkButton {
                         Layout.leftMargin: -8
-                        text: page.ready ? page.addon.author : ""
-                        onClicked: page.host.addons.open(page.addon.authorUrl)
+                        text: page.ready ? qsTr("by %1").arg(page.addon.author) : ""
+                        external: false
+                        onClicked: page.host.showAuthor(page.addon.author)
                     }
 
                     Label {

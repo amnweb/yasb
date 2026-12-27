@@ -10,12 +10,14 @@ from typing import Any
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import Q_ARG, QMessageLogContext, QMetaObject, QObject, QtMsgType, QUrl, qInstallMessageHandler
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtCore import Q_ARG, QMessageLogContext, QMetaObject, QObject, Qt, QtMsgType, QUrl, qInstallMessageHandler
+from PyQt6.QtGui import QGuiApplication, QWindow
 from PyQt6.QtQml import QQmlComponent, QQmlEngine, qmlRegisterUncreatableType
+from PyQt6.QtTest import QTest
 
 from core.addons import operations
 from core.addons import settings as addon_settings
+from core.addons.author import AVATAR_EVERY, author_statistics, avatar, statistics
 from core.addons.window import Addons, _installed_row, _readme
 from core.qml_types import register_qml_types
 from settings import QML_IMPORT_PATH
@@ -232,11 +234,120 @@ def test_the_popularity_copy_is_read_again_after_12_hours_and_kept_while_offline
         operations.popularity()
 
 
+def test_an_authors_picture_is_downloaded_once_in_7_days(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    downloads: list[str] = []
+
+    def picture(url: str) -> bytes:
+        downloads.append(url)
+        return b"picture"
+
+    monkeypatch.setattr(operations, "download", picture)
+    saved = avatar("john")
+    old = time.time() - AVATAR_EVERY + 60
+    os.utime(saved, (old, old))
+    assert avatar("john").read_bytes() == b"picture"
+    assert downloads == ["https://github.com/john.png?size=168"]
+
+
+def test_a_wrong_answer_does_not_replace_the_saved_statistics(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    answers = [b'{"error": "busy"}', b'{"updated": "2026-12-17", "addons": {}}']
+
+    def answer(_url: str) -> bytes:
+        return answers.pop()
+
+    monkeypatch.setattr(operations, "download", answer)
+    stats = statistics()
+    os.utime(tmp_path / "YASB" / "addons" / "stats.json", (0, 0))
+    assert statistics() == stats and not answers
+
+
+def _counts(**days: int) -> dict[str, Any]:
+    return {
+        "installs": sum(days.values()),
+        "updates": 0,
+        "days": {f"2026-12-{day[1:]}": {"installs": installs, "updates": 0} for day, installs in days.items()},
+    }
+
+
+def test_an_author_sees_their_own_addons_with_their_places_among_all():
+    addons = [{"id": f"{name}.widget", "author": name} for name in ("john", "mary")]
+    addons.append({"id": "john.unused", "author": "john"})
+    counts = {"john.widget": _counts(d10=2, d12=3), "mary.widget": _counts(d12=9)}
+    found = author_statistics("john", addons, {"updated": "2026-12-17", "addons": counts})
+    assert [(row["id"], row["installs"], row["place"]) for row in found["addons"]] == [
+        ("john.widget", 5, 2),
+        ("john.unused", 0, 0),
+    ]
+    assert (found["installs"], found["month"], found["week"]) == (5, 5, 3)
+
+
+def test_an_addons_trend_is_installs_and_updates_of_the_14_days_before_today():
+    addons = [{"id": "john.widget", "author": "john"}, {"id": "john.unused", "author": "john"}]
+    days = {
+        "2026-12-02": {"installs": 9, "updates": 9},
+        "2026-12-03": {"installs": 1, "updates": 0},
+        "2026-12-16": {"installs": 2, "updates": 3},
+        "2026-12-17": {"installs": 9, "updates": 9},
+    }
+    stats = {
+        "updated": "2026-12-17",
+        "addons": {"john.widget": {"installs": 21, "updates": 21, "days": days}},
+    }
+    used, unused = author_statistics("john", addons, stats)["addons"]
+    assert [day["installs"] + day["updates"] for day in used["trend"]] == [1, *[0] * 12, 5]
+    assert used["trend"][-1] == {"date": "2026-12-16", "installs": 2, "updates": 3}
+    assert len(unused["trend"]) == 14
+    assert not used["falling"] and not unused["falling"]
+    days["2026-12-03"]["installs"] = 6
+    assert author_statistics("john", addons, stats)["addons"][0]["falling"]
+
+
+def test_an_authors_graphs_have_30_days_and_13_weeks_with_zeros_where_nothing_was_installed():
+    addons = [{"id": "john.widget", "author": "john"}]
+    stats = {"updated": "2026-12-17", "addons": {"john.widget": _counts(d10=2, d12=3, d17=1)}}
+    found = author_statistics("john", addons, stats)
+    assert (len(found["days"]), len(found["weeks"])) == (30, 13)
+    assert [(day["date"], day["installs"]) for day in found["days"][-2:]] == [("2026-12-16", 0), ("2026-12-17", 1)]
+    assert [(week["date"], week["installs"]) for week in found["weeks"][-3:]] == [
+        ("2026-12-03", 0),
+        ("2026-12-10", 2),
+        ("2026-12-17", 4),
+    ]
+    assert len(author_statistics("mary", addons, stats)["weeks"]) == 13
+
+
+def test_an_authors_addons_are_there_when_their_numbers_cannot_be_downloaded(
+    qapp: QGuiApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(operations, "download", _offline)
+    addons = Addons()
+    addons._addons = [{"id": "john.widget", "author": "john"}, {"id": "mary.widget", "author": "mary"}]
+    loaded: list[tuple[str, dict[str, Any]]] = []
+    pictures: list[tuple[str, str]] = []
+    addons.statisticsLoaded.connect(lambda *args: loaded.append(args))
+    addons.avatarLoaded.connect(lambda *args: pictures.append(args))
+    addons.loadAuthor("john")
+    for _ in range(100):
+        if len(loaded) == 2 and pictures:
+            break
+        wait(20)
+    assert [found["status"] for _, found in loaded] == ["loading", "missing"]
+    for _, found in loaded:
+        assert [row["id"] for row in found["addons"]] == ["john.widget"]
+        assert (len(found["days"]), len(found["weeks"])) == (30, 13)
+    assert pictures == [("john", "")]
+
+
 def test_the_addons_window_loads_every_page(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
     register_qml_types()
     _register_addons_type()
     # An addon's page asks for its README, which must not go to the network
     monkeypatch.setattr(operations, "download", _offline)
+    stats = {"updated": "2026-12-13", "addons": {"john.widget": _counts(d10=2, d12=3)}}
+    monkeypatch.setattr("core.addons.window.statistics", lambda: stats)
     # What a page's binding or script gets wrong is only logged, so the messages are collected
     errors: list[str] = []
 
@@ -254,7 +365,7 @@ def test_the_addons_window_loads_every_page(qapp: QGuiApplication, monkeypatch: 
         component = QQmlComponent(engine, QUrl.fromLocalFile(str(path)))
         addons = Addons()
         window = component.createWithInitialProperties({"addons": addons})
-        assert window is not None, [error.toString() for error in component.errors()]
+        assert isinstance(window, QWindow), [error.toString() for error in component.errors()]
         addons.setParent(window)
         entry: dict[str, Any] = {
             "author": "john",
@@ -264,7 +375,6 @@ def test_the_addons_window_loads_every_page(qapp: QGuiApplication, monkeypatch: 
             "broken": True,
             "cover": "",
             "previews": [],
-            "authorUrl": "",
             "pageUrl": "",
             "description": "An addon",
         }
@@ -304,6 +414,30 @@ def test_the_addons_window_loads_every_page(qapp: QGuiApplication, monkeypatch: 
         assert readme
         warning = window.findChild(QObject, "knownProblems")
         assert warning is not None and warning.property("visible") is True
+        page = next(child for child in window.findChildren(QObject) if _class_name(child).startswith("AuthorPage"))
+        QMetaObject.invokeMethod(state, "showAuthor", Q_ARG(str, "john"))
+        for _ in range(100):
+            if page.property("ready"):
+                break
+            wait(20)
+        assert [row["installs"] for row in page.property("statistics")["addons"]] == [5, 0, 0, 0]
+        wait(20)
+        QMetaObject.invokeMethod(state, "back")
+        assert state.property("author") == "" and state.property("shown")["id"] == "john.widget"
+        search = window.property("searchField")
+        search.property("contentItem").forceActiveFocus()
+        for key in (Qt.Key.Key_W, Qt.Key.Key_I, Qt.Key.Key_Return):
+            QTest.keyClick(window, key)  # pyright: ignore[reportCallIssue]
+        assert state.property("query") == "wi" and state.property("shown") is None
+        # The word widget, then the addon
+        for key in (Qt.Key.Key_D, Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return):
+            QTest.keyClick(window, key)  # pyright: ignore[reportCallIssue]
+        assert state.property("shown")["id"] == "john.widget" and search.property("text") == "wi"
+        search.setProperty("text", "")
+        QMetaObject.invokeMethod(state, "showAuthor", Q_ARG(str, ""))
+        assert search.property("text") == "wi"
+        QMetaObject.invokeMethod(state, "showSection", Q_ARG(str, "theme"))
+        assert state.property("query") == search.property("text") == ""
     finally:
         qInstallMessageHandler(previous)
     window.deleteLater()

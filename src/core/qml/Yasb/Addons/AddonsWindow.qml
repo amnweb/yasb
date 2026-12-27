@@ -17,11 +17,13 @@ TitleBarWindow {
     minimumWidth: 860
     minimumHeight: 540
     canGoBack: browsing.canGoBack
-    titleBarCovered: detail.viewing
+    titleBarCover: detail.viewing ? contentItem : searchPopup.visible ? searchPopup.background : null
     searchPlaceholder: qsTr("Search YASB addons")
     searchMaximumLength: 24
     onBack: browsing.back()
-    onSearchTextChanged: browsing.shown = null
+    onSearchTextChanged: if (searchText === "" && pages.view === "search")
+        browsing.query = ""
+    searchField.Keys.forwardTo: [searchPopup.contentItem]
 
     // A share of the free area of the screen, no less than the content needs and no more than it can use
     function fit(free: real, share: real, least: real, most: real): real {
@@ -33,7 +35,7 @@ TitleBarWindow {
             startAddon = id
             return
         }
-        const addon = addons.addons.find(row => row.id === id)
+        const addon = browsing.allAddons.find(row => row.id === id)
         if (addon)
             browsing.shown = addon
     }
@@ -61,6 +63,15 @@ TitleBarWindow {
         id: system
     }
 
+    SearchPopup {
+        id: searchPopup
+
+        parent: window.searchField
+        host: browsing
+        field: window.searchField
+        behind: body
+    }
+
     // The rail's sections in order, and whether the selection last moved down it
     readonly property list<string> railOrder: ["all", "widget", "theme", "config", "layout", "help", "installed",
         "settings"]
@@ -77,11 +88,11 @@ TitleBarWindow {
     }
 
     Connections {
-        target: window.addons
+        target: browsing
         enabled: window.startAddon !== ""
 
-        function onListsChanged() {
-            browsing.shown = window.addons.addons.find(row => row.id === window.startAddon) ?? null
+        function onAllAddonsChanged() {
+            browsing.shown = browsing.allAddons.find(row => row.id === window.startAddon) ?? null
             window.startAddon = ""
         }
     }
@@ -101,9 +112,11 @@ TitleBarWindow {
 
         addons: window.addons
         section: window.startSection
-        query: window.searchText
+        onQueryChanged: window.searchText = query
         // A page's content is at most 1860 wide
         pageMargin: Math.max(36, Math.floor((content.width - 1860) / 2))
+        detailMargin: Math.max(window.width >= 1540 ? 160 : window.width >= 908 ? 80 : 40,
+            Math.floor((content.width - 1860) / 2))
         onLinkRequested: linkDialog.start()
         onActRequested: addon => {
             const run = () => browsing.action(addon) === "update" ? window.addons.update(addon.id)
@@ -123,6 +136,8 @@ TitleBarWindow {
     }
 
     RowLayout {
+        id: body
+
         anchors.fill: parent
         anchors.topMargin: window.titleBarHeight
         spacing: 0
@@ -305,11 +320,13 @@ TitleBarWindow {
                     id: pages
 
                     // Each change slides the page in, or zooms it in when an addon opens
-                    readonly property string view: browsing.shown ? browsing.shown.id : browsing.searching ? "search"
+                    readonly property string view: browsing.shown ? browsing.shown.id
+                        : browsing.author !== "" ? `author ${browsing.author}` : browsing.searching ? "search"
                         : browsing.section
                     // The view is set once while the window is built, which must not slide in
                     property bool built: false
-                    readonly property int chosen: browsing.shown ? 2 : browsing.searching ? 0
+                    readonly property int chosen: browsing.shown ? 2 : browsing.author !== "" ? 6
+                        : browsing.searching ? 0
                         : browsing.section === "installed" ? 1 : browsing.section === "help" ? 3
                         : browsing.section === "settings" ? 4 : 0
                     // From a failed read until one works, so Try again doesn't show the page under it
@@ -317,8 +334,8 @@ TitleBarWindow {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    // Discover and an addon's page need yasb-addons
-                    currentIndex: offline && (chosen === 0 || chosen === 2) ? 5 : chosen
+                    // Discover, addon and author pages need yasb-addons
+                    currentIndex: offline && [0, 2, 6].includes(chosen) ? 5 : chosen
                     transform: [
                         Translate {
                             id: shift
@@ -331,8 +348,11 @@ TitleBarWindow {
                         }
                     ]
                     Component.onCompleted: built = true
-                    onViewChanged: if (built)
-                        enter()
+                    onViewChanged: {
+                        window.searchText = browsing.query
+                        if (built)
+                            enter()
+                    }
 
                     function enter() {
                         entrance.complete()
@@ -432,6 +452,10 @@ TitleBarWindow {
                         objectName: "offlinePage"
                         host: browsing
                     }
+
+                    AuthorPage {
+                        host: browsing
+                    }
                 }
             }
 
@@ -439,6 +463,12 @@ TitleBarWindow {
                 host: browsing
             }
         }
+    }
+
+    // A click beside the search list only closes it
+    MouseArea {
+        anchors.fill: body
+        enabled: searchPopup.visible
     }
 
     Dialog {

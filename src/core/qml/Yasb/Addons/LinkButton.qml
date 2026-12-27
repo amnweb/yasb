@@ -5,6 +5,9 @@ import QtQuick.Layouts
 Button {
     id: link
 
+    property bool external: true
+
+    implicitWidth: implicitContentWidth + leftPadding + rightPadding
     flat: true
     leftPadding: 8
     rightPadding: 8
@@ -21,6 +24,7 @@ Button {
 
         Glyph {
             Layout.alignment: Qt.AlignVCenter
+            visible: link.external
             text: "\uE8A7"
             font.pixelSize: 14
             color: system.accent

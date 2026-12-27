@@ -22,13 +22,4 @@ Rectangle {
         color: Qt.alpha("#000000", Colors.dark ? 0.18 : 0.14)
         opacity: root.raised
     }
-
-    // Solid, or the shadow would show through
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: 1
-        radius: 7
-        color: Colors.dark ? "#2c2c2c" : "#f9f9f9"
-        opacity: Math.min(1, 4 * root.raised)
-    }
 }

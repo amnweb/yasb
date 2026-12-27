@@ -14,7 +14,7 @@ Item {
     readonly property int updates: host.addons.installed.filter(row => row.update > 0).length
 
     function entry(id: string): var {
-        return host.addons.addons.find(addon => addon.id === id) ?? null
+        return host.allAddons.find(addon => addon.id === id) ?? null
     }
 
     ColumnLayout {

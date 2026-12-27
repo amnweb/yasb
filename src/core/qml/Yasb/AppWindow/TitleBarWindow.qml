@@ -13,11 +13,12 @@ Window {
     readonly property int titleBarHeight: 48
     property bool canGoBack: false
     property bool searchVisible: true
-    // Set while something is open over the title bar
-    property bool titleBarCovered: false
+    // What is open over the title bar
+    property Item titleBarCover: null
     property alias searchText: search.text
     property alias searchPlaceholder: search.placeholderText
-    property alias searchMaximumLength: search.maximumLength
+    required property int searchMaximumLength
+    readonly property alias searchField: search
     property alias titleBarItems: trailing.data
 
     property bool maximizeHovered: false
@@ -29,7 +30,7 @@ Window {
 
     // "maximize", "client" or "caption"
     function titleBarPart(x: real, y: real): string {
-        if (titleBarCovered)
+        if (titleBarCover?.contains(titleBarCover.mapFromItem(null, x, y)))
             return "client"
         if (maximizeButton.contains(maximizeButton.mapFromItem(null, x, y)))
             return "maximize"
@@ -191,23 +192,25 @@ Window {
             }
         }
 
-        Field {
+        SearchField {
             id: search
 
             anchors.centerIn: parent
             height: 32
             visible: window.searchVisible
             width: Math.min(580, 2 * Math.min(parent.width / 2 - leading.x - leading.width - 8, trailing.x - 8 - parent.width / 2))
-            rightPadding: 36
+            // Qt leaves the focus on the button
+            onClearButtonPressed: contentItem.forceActiveFocus()
 
-            Label {
-                anchors.right: parent.right
-                anchors.rightMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                text: "\uE721"
-                font.family: "Segoe Fluent Icons"
-                font.pixelSize: 12
-                color: Colors.secondaryText
+            contentItem: Field {
+                text: search.text
+                placeholderText: search.placeholderText
+                maximumLength: window.searchMaximumLength
+                background: null
+                leftPadding: 0
+                rightPadding: 0
+                topPadding: 0
+                bottomPadding: 0
             }
         }
     }

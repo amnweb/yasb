@@ -7,12 +7,19 @@ QtObject {
     id: state
 
     required property Addons addons
+    // Kept here, as each read of addons.addons or addons.popular copies all of it from Python
+    readonly property var allAddons: addons.addons
+    readonly property var popular: addons.popular
     // all, widget, theme, layout, config, help, or installed
     property string section: "all"
     // The addon the detail page shows, or null
     property var shown: null
+    // The open author page, "" for none
+    property string author
+    // What the results page searches for
     property string query
     property real pageMargin
+    property real detailMargin
     readonly property int columnGap: 16
     readonly property int rowGap: 32
     readonly property int cardHeight: 220
@@ -23,8 +30,9 @@ QtObject {
 
     onSectionChanged: Qt.callLater(record)
     onShownChanged: Qt.callLater(record)
-    onSearchingChanged: Qt.callLater(record)
-    Component.onCompleted: here = { section: section, shown: shown }
+    onAuthorChanged: Qt.callLater(record)
+    onQueryChanged: Qt.callLater(record)
+    Component.onCompleted: here = { section: section, shown: shown, author: author, query: query }
 
     // Windows' curve for something that moves from one place to another
     readonly property list<real> glide: [0.55, 0.55, 0, 1, 1, 1]
@@ -52,15 +60,16 @@ QtObject {
     }
 
     function record() {
-        if (section === "all" && shown === null && !searching) {
+        if (section === "all" && shown === null && author === "" && !searching) {
             past = []
-            here = { section: section, shown: shown }
+            here = { section: section, shown: shown, author: author, query: query }
             return
         }
-        if (here.section === section && (here.shown?.id ?? "") === (shown?.id ?? ""))
+        if (here.section === section && here.author === author && here.query === query
+            && (here.shown?.id ?? "") === (shown?.id ?? ""))
             return
         past = [...past, here]
-        here = { section: section, shown: shown }
+        here = { section: section, shown: shown, author: author, query: query }
     }
 
     function back() {
@@ -70,17 +79,29 @@ QtObject {
         past = past.slice(0, -1)
         section = here.section
         shown = here.shown
+        author = here.author
+        query = here.query
     }
 
     function showSection(name: string) {
         section = name
+        query = ""
+        showAuthor("")
+    }
+
+    function showAuthor(name: string) {
+        author = name
         shown = null
     }
 
+    function number(value: int): string {
+        return value.toLocaleString(Qt.locale(), "f", 0)
+    }
+
     // 2026-11-22 as 22 Nov 2026
-    function date(text: string): string {
+    function date(text: string, format = "d MMM yyyy"): string {
         const parsed = new Date(`${text}T00:00:00`)
-        return isNaN(parsed) ? text : Qt.formatDate(parsed, "d MMM yyyy")
+        return isNaN(parsed) ? text : Qt.formatDate(parsed, format)
     }
 
     // Cards at least 160 wide
@@ -88,9 +109,14 @@ QtObject {
         return Math.max(1, Math.min(8, Math.floor(width / (160 + columnGap))))
     }
 
+    function find(text: string): var {
+        const words = text.trim().toLowerCase()
+        return allAddons.filter(addon => [addon.title, addon.id, addon.description, addon.author, addon.type]
+            .some(field => field.toLowerCase().includes(words)))
+    }
+
     // Most installs of the last 30 days first, then newest
     function byInstalls(a: var, b: var): real {
-        const popular = addons.popular
         return (popular[b.id]?.month ?? 0) - (popular[a.id]?.month ?? 0) || b.released.localeCompare(a.released)
     }
 

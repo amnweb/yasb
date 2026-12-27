@@ -14,11 +14,8 @@ Item {
     property bool arriving
 
     readonly property var shown: {
-        const words = host.query.trim().toLowerCase()
-        const found = host.addons.addons.filter(addon => words !== ""
-            ? [addon.title, addon.id, addon.description, addon.author, addon.type]
-                .some(field => field.toLowerCase().includes(words))
-            : addon.type === host.section)
+        const found = host.searching ? host.find(host.query)
+            : host.allAddons.filter(addon => addon.type === host.section)
         if (sort.currentIndex === 0)
             return found
         return found.sort(sort.currentIndex === 1 ? host.byInstalls : (a, b) => a.title.localeCompare(b.title))

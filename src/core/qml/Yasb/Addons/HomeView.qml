@@ -14,8 +14,8 @@ Flickable {
     required property bool counted
     readonly property int columns: host.columns(width)
     readonly property var weekly: {
-        const popular = host.addons.popular
-        return host.addons.addons.filter(addon => popular[addon.id]?.week > 0)
+        const popular = host.popular
+        return host.allAddons.filter(addon => popular[addon.id]?.week > 0)
             .sort((a, b) => popular[b.id].week - popular[a.id].week || b.released.localeCompare(a.released))
     }
 
@@ -86,7 +86,7 @@ Flickable {
 
                 required property string modelData
                 required property int index
-                readonly property var newest: view.host.addons.addons.filter(addon => addon.type === modelData)
+                readonly property var newest: view.host.allAddons.filter(addon => addon.type === modelData)
                     .slice(0, 8)
 
                 visible: newest.length > 0
