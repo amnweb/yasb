@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer
 from PyQt6.QtGui import QCursor, QGuiApplication, QWindow
+from PyQt6.QtQuick import QQuickItem
 
 if TYPE_CHECKING:
     from core.bar.window import BarWindow
@@ -29,6 +30,14 @@ class AutoHideZone(QWindow):
         if a0 is not None and a0.type() == QEvent.Type.Enter and self._bar.autohide_manager is not None:
             self._bar.autohide_manager.show_bar()
         return super().event(a0)
+
+
+def _find_parent_window(popup: QWindow) -> QWindow | None:
+    """The window of the item a popup was made in, since popups have no transient parent."""
+    item = QObject.parent(popup)
+    while item is not None and not isinstance(item, QQuickItem):
+        item = item.parent()
+    return None if item is None else item.window()
 
 
 class AutoHideManager(QObject):
@@ -90,12 +99,8 @@ class AutoHideManager(QObject):
             self._zone.raise_()
 
     def _belongs_to_bar(self, window: QWindow) -> bool:
-        parent = window.transientParent()
-        while parent is not None:
-            if parent is self.bar:
-                return True
-            parent = parent.transientParent()
-        return False
+        parent = window.transientParent() or _find_parent_window(window)
+        return parent is not None and (parent is self.bar or self._belongs_to_bar(parent))
 
     def _should_stay_visible(self) -> bool:
         cursor = QCursor.pos()

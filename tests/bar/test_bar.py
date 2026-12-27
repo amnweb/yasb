@@ -229,6 +229,42 @@ def test_only_a_bar_that_had_space_gets_it_again(
     assert bar.hwnd in shell.reserved
 
 
+@pytest.mark.parametrize(
+    ("popup", "show"),
+    [
+        ("BackdropPopup { id: popup; x: 200; y: 200; theme: root.bar.theme }", "open"),
+        ("PopupWindow { id: popup; x: 200; y: 200 }", "show"),
+    ],
+    ids=["BackdropPopup", "PopupWindow"],
+)
+def test_an_auto_hide_bar_stays_while_its_popup_is_open(make_bar: MakeBar, widget_dir: Path, popup: str, show: str):
+    source = f"""
+import QtQuick
+import Yasb.Common
+
+Item {{
+    id: root
+    objectName: "opener"
+    property Item bar: null
+    property alias popup: popup
+
+    {popup}
+}}
+"""
+    write_widget(widget_dir, "opener", source)
+    bar = make_bar(auto_hide="always", animation={"type": "none"}, widgets={"left": ["opener"]})
+    assert bar.autohide_manager is not None and bar.item is not None
+    opener = find_item(bar.item, "opener")
+    assert opener is not None
+    QMetaObject.invokeMethod(opener.property("popup"), show)
+    bar.autohide_manager.hide_bar()
+    assert bar.isVisible()
+
+    QMetaObject.invokeMethod(opener.property("popup"), "hide")
+    bar.autohide_manager.hide_bar()
+    assert not bar.isVisible()
+
+
 def test_a_bar_hides_for_fullscreen_apps_again_after_auto_hide(make_bar: MakeBar):
     bar = make_bar(hide_on_fullscreen=True, always_on_top=True)
     bar.enable_autohide()
