@@ -201,9 +201,9 @@ class ApiClient(QObject):
         request = QNetworkRequest(QUrl(f"{API_BASE_URL}{API_PREFIX}{path}"))
         request.setHeader(QNetworkRequest.KnownHeaders.ContentTypeHeader, "application/json")
         request.setRawHeader(b"User-Agent", f"YASB-Cloud/{BUILD_VERSION}".encode())
-        # The bearer token is on this request, so never follow a redirect down to http.
+        # Qt sends the bearer token along on a redirect, so never follow one to another host.
         request.setAttribute(
-            QNetworkRequest.Attribute.RedirectPolicyAttribute, QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy
+            QNetworkRequest.Attribute.RedirectPolicyAttribute, QNetworkRequest.RedirectPolicy.SameOriginRedirectPolicy
         )
         if authenticated and self._session.tokens.access_token:
             request.setRawHeader(b"Authorization", f"Bearer {self._session.tokens.access_token}".encode())
