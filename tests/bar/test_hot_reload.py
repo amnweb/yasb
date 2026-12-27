@@ -142,8 +142,55 @@ def test_changed_widgets_reload_in_the_same_window(
         assert before[0].item is not None
         assert [name for name, _ in widget_items(before[0].item)] == left
 
-    _save_config(manager, monkeypatch, top={"thickness": 30, "widgets": {"left": ["c", "b"]}}, side=side)
+    _save_config(manager, monkeypatch, top={"always_on_top": True, "widgets": {"left": ["c", "b"]}}, side=side)
     assert manager.bars[0] is not before[0]
+
+
+def test_a_changed_size_and_position_apply_in_the_same_window(
+    make_manager: MakeManager, folder: Path, monkeypatch: pytest.MonkeyPatch
+):
+    manager = make_manager(top={}, other={"edge": "bottom"})
+    before, other_item = list(manager.bars), manager.bars[1].item
+    changed = {"edge": "left", "align": "top", "length": 300, "thickness": 50, "margin": {"left": 7}}
+    _save_config(manager, monkeypatch, top=changed, other={"edge": "bottom"})
+    assert manager.bars == before and manager.bars[1].item is other_item
+    assert before[0].geometry().getRect() == (7, 0, 50, 300)
+    assert before[0].item is not None and before[0].item.property("vertical") is True
+
+
+@pytest.mark.parametrize("shown", [True, False])
+def test_a_config_change_reserves_space_only_for_a_shown_bar(
+    make_manager: MakeManager, folder: Path, monkeypatch: pytest.MonkeyPatch, shown: bool
+):
+    bar = {"reserve_space": True, "animation": {"type": "none"}}
+    manager = make_manager(top=bar)
+    if not shown:
+        manager.bars[0].handle_cli("hide", "")
+    update = Mock()
+    monkeypatch.setattr(manager.bars[0], "update_app_bar", update)
+    _save_config(manager, monkeypatch, top={**bar, "thickness": 60})
+    assert manager.bars[0].height() == 60
+    assert update.called == shown
+
+    update.reset_mock()
+    _save_config(manager, monkeypatch, top={**bar, "thickness": 60, "widgets": {"left": []}})
+    assert not update.called
+
+
+def test_a_changed_size_stays_after_the_bar_was_hidden(
+    make_manager: MakeManager, folder: Path, monkeypatch: pytest.MonkeyPatch
+):
+    manager = make_manager(top={"animation": {"type": "slide", "duration": 20}})
+    bar = manager.bars[0]
+    wait(80)
+    for action in ("hide", "show"):
+        bar.handle_cli(action, "")
+        wait(80)
+    _save_config(manager, monkeypatch, top={"thickness": 70, "animation": {"type": "fade", "duration": 20}})
+    for action in ("hide", "show"):
+        bar.handle_cli(action, "")
+        wait(80)
+    assert bar.height() == 70
 
 
 def test_widgets_in_slots_the_layout_lacks_are_reported_once(

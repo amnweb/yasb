@@ -341,6 +341,12 @@ class BarWindow(QQuickWindow):
             return False
         return self.rebuild()
 
+    def apply_config(self, config: BarConfig) -> None:
+        old, self.config = self.config, config
+        self.rebuild()
+        if (old.edge, old.thickness, old.margin) != (config.edge, config.thickness, config.margin):
+            self._on_screen_changed()
+
     def rebuild(self) -> bool:
         path = self.bar_file
         item, context, errors = self._create(path)

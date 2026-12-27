@@ -92,13 +92,12 @@ class BarManager(QObject):
         if config is None or config == self.config:
             return
         logging.info("Configuration updated, reloading the bars.")
-        only_widgets_changed = _same_except_widgets(self.config, config)
+        keep_windows = _can_keep_windows(self.config, config)
         self.config = config
-        if only_widgets_changed:
+        if keep_windows:
             for bar in self.bars:
                 if bar.config != config.bars[bar.name]:
-                    bar.config = config.bars[bar.name]
-                    bar.rebuild()
+                    bar.apply_config(config.bars[bar.name])
             self._finish_loading()
             return
         self.close_bars()
@@ -283,9 +282,9 @@ class BarManager(QObject):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
 
 
-def _same_except_widgets(old: YasbConfig, new: YasbConfig) -> bool:
-    widgets = {"bars": {"__all__": {"widgets"}}}
-    return old.model_dump(exclude=widgets) == new.model_dump(exclude=widgets)
+def _can_keep_windows(old: YasbConfig, new: YasbConfig) -> bool:
+    live = {"bars": {"__all__": {"edge", "align", "length", "thickness", "margin", "animation", "widgets"}}}
+    return old.model_dump(exclude=live) == new.model_dump(exclude=live)
 
 
 def _page_out_idle_memory() -> None:

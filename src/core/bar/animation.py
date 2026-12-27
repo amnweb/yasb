@@ -12,7 +12,6 @@ class BarAnimationManager(QObject):
         super().__init__(parent)
         self.bar = bar
         self._animation: QPropertyAnimation | None = None
-        self._target: QRect | None = None
         self._pending: str | None = None
 
     @property
@@ -70,7 +69,6 @@ class BarAnimationManager(QObject):
         self._stop()
         self.bar.reposition()
         resting = self.bar.geometry()
-        self._target = QRect(resting)
 
         screen = self.bar.screen()
         if screen is None:
@@ -108,8 +106,7 @@ class BarAnimationManager(QObject):
             self.bar.show()
 
     def _on_show_finished(self) -> None:
-        if self._target is not None:
-            self.bar.setGeometry(self._target)
+        self.bar.reposition()
         self._animation = None
         self._process_pending()
 
@@ -123,8 +120,7 @@ class BarAnimationManager(QObject):
     def _on_hide_finished(self) -> None:
         self.bar.hide()
         self.bar.setOpacity(1.0)
-        if self._target is not None:
-            self.bar.setPosition(self._target.topLeft())
+        self.bar.reposition()
         self._animation = None
         self._process_pending()
 
