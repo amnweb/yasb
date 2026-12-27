@@ -374,22 +374,24 @@ def _backup_config(config: Path, old_config: Path) -> Path:
 
 def _replace_config(config: Path, new_config: Path, old_config: Path) -> Path:
     """Moves everything out of the config folder and the new config in, and returns where the old one is saved; or
-    leaves it as it was and raises OSError."""
+    leaves it as it was and raises the error."""
     moved: list[tuple[Path, Path]] = []
 
     def move_all(source: Path, target: Path) -> None:
         names = os.listdir(source)
         for name in set(names) - _KEPT_IN_CONFIG(str(source), names):
-            (source / name).rename(target / name)
+            # Noted first, as Ctrl+C can come right after the move
             moved.append((source / name, target / name))
+            (source / name).rename(target / name)
 
     try:
         move_all(config, old_config)
         backup = _backup_config(config, old_config)
         move_all(new_config, config)
-    except OSError as e:
+    except BaseException as e:
         for source, target in reversed(moved):
-            target.rename(source)
+            with suppress(OSError):
+                target.rename(source)
         if isinstance(e, PermissionError):
             raise OSError(
                 f"{e.filename} is in use, so nothing was changed.\nClose every program that has a file or folder in "

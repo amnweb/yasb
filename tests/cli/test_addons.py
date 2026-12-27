@@ -774,6 +774,12 @@ def test_a_config_replaces_the_users_which_is_saved_first(
     assert sorted(config.rglob("*")) == before
     assert list(tmp_path.iterdir()) == [config]
 
+    # A ZIP file can't hold a date before 1980
+    os.utime(config / "config.yaml", (0, 0))
+    assert handler.install("someone.frame") == 1
+    assert sorted(config.rglob("*")) == before
+    os.utime(config / "config.yaml")
+
     assert handler.install("someone.frame") == 0
     assert sorted(path.name for path in config.iterdir()) == [".env", "Frame.qml", "manifest.json", "yasb.log"]
     capsys.readouterr()
