@@ -12,7 +12,7 @@ from PyQt6.QtCore import QCoreApplication, QEvent, QMetaObject, QPoint, QPointF,
 from PyQt6.QtGui import QColor, QContextMenuEvent, QGuiApplication, QWindow
 from PyQt6.QtQml import QQmlEngine
 from PyQt6.QtQuick import QQuickItem, QQuickWindow
-from PyQt6.QtTest import QTest
+from PyQt6.QtTest import QSignalSpy, QTest
 
 from core import widget_files
 from core.bar import window
@@ -252,6 +252,29 @@ def test_animations_run_to_completion(make_bar: MakeBar, animation_type: str, ed
     assert bar.isVisible()
     assert bar.opacity() == 1.0
     assert bar.geometry() == resting
+
+
+@pytest.mark.parametrize("animation_type", ["slide", "fade"])
+def test_showing_a_visible_bar_does_not_animate_it(make_bar: MakeBar, animation_type: str):
+    bar = make_bar(animation={"type": animation_type, "duration": 20})
+    wait(80)
+    moves, fades = QSignalSpy(bar.yChanged), QSignalSpy(bar.opacityChanged)
+    bar.handle_cli("show", "")
+    wait(80)
+    assert len(moves) == len(fades) == 0
+
+    bar.handle_cli("hide", "")
+    bar.handle_cli("show", "")
+    wait(150)
+    assert bar.isVisible()
+
+
+def test_showing_a_visible_bar_does_not_reserve_its_space_again(make_bar: MakeBar, monkeypatch: pytest.MonkeyPatch):
+    bar = make_bar(reserve_space=True)
+    update = Mock()
+    monkeypatch.setattr(bar, "update_app_bar", update)
+    bar.handle_cli("show", "")
+    assert not update.called
 
 
 def test_cli_toggles_the_bar_on_its_own_screen(make_bar: MakeBar):

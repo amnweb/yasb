@@ -580,7 +580,7 @@ class BarWindow(QQuickWindow):
         manages_app_bar = self.config.reserve_space and not self.autohide_enabled
         if action == "show" or (action == "toggle" and not self.isVisible()):
             self.show_bar()
-            if manages_app_bar:
+            if manages_app_bar and not self.has_app_bar:
                 self.update_app_bar()
         elif action in ("hide", "toggle"):
             if manages_app_bar:

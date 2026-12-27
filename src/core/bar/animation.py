@@ -28,6 +28,8 @@ class BarAnimationManager(QObject):
         if self._running():
             self._pending = "show"
             return
+        if self.bar.isVisible():
+            return
         self._pending = None
         if initial or self.bar.config.animation.type == "fade":
             self._start_fade(True)
