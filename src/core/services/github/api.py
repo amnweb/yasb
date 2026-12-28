@@ -1,3 +1,4 @@
+import gzip
 import json
 import logging
 import threading
@@ -10,6 +11,29 @@ from typing import Any
 from PyQt6.QtCore import QTimer
 
 type NotificationsCallback = Callable[[list[dict[str, Any]]], None]
+
+
+PROFILE_QUERY = """
+{
+  viewer {
+    login
+    name
+    bio
+    avatarUrl
+    url
+    followers { totalCount }
+    repositories(ownerAffiliations: OWNER, privacy: PUBLIC) { totalCount }
+    contributionsCollection {
+      totalPullRequestContributions
+      contributionCalendar {
+        totalContributions
+        weeks { contributionDays { date contributionCount contributionLevel } }
+      }
+    }
+  }
+}
+"""
+CONTRIBUTION_LEVELS = ("NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE")
 
 
 class GitHubDataManager:
@@ -29,6 +53,8 @@ class GitHubDataManager:
     _max_notification: int = 50
     _reason_filters: list[str] | None = None
     _show_comment_count: bool = False
+    _profile: dict[str, Any] = {}
+    _profile_request: int = 0
     _fetch_running: bool = False
     _request: int = 0
     _error: str = ""
@@ -66,6 +92,7 @@ class GitHubDataManager:
             with cls._lock:
                 cls._token = token
                 cls._shared_data = []
+                cls._profile = {}
                 cls._error, cls._rejected, cls._fetch_running = "", False, False
                 cls._request += 1
         cls._only_unread, cls._max_notification, cls._reason_filters, cls._show_comment_count = fetch_settings
@@ -136,6 +163,11 @@ class GitHubDataManager:
             return cls._shared_data.copy()
 
     @classmethod
+    def get_profile(cls) -> dict[str, Any]:
+        with cls._lock:
+            return cls._profile
+
+    @classmethod
     def get_state(cls) -> tuple[bool, str, bool]:
         """Whether a fetch is running, the error of the last one, and whether GitHub rejected the token."""
         with cls._lock:
@@ -200,10 +232,34 @@ class GitHubDataManager:
                     return
                 if data is not None or rejected:
                     cls._shared_data = data or []
+                if rejected:
+                    cls._profile = {}
                 cls._error, cls._rejected, cls._fetch_running = error, rejected, False
             cls._notify()
 
         threading.Thread(target=_fetch, daemon=True).start()
+
+    @classmethod
+    def fetch_profile(cls) -> None:
+        with cls._lock:
+            token = cls._token
+            if not token or cls._profile_request == cls._request:
+                return
+            cls._profile_request = cls._request
+        threading.Thread(target=cls._fetch_profile, args=(token,), daemon=True).start()
+
+    @classmethod
+    def _fetch_profile(cls, token: str) -> None:
+        try:
+            profile = cls._get_profile(token)
+        except Exception as e:
+            logging.error("GitHubDataManager error fetching the profile: %s", e)
+            return
+        with cls._lock:
+            if token != cls._token:
+                return
+            cls._profile = profile
+        cls._notify()
 
     @classmethod
     def mark_as_read(cls, notification_id: str, token: str | None = None) -> None:
@@ -423,6 +479,50 @@ class GitHubDataManager:
             item.pop("__subject_api_url", None)
 
         return result
+
+    @classmethod
+    def _get_profile(cls, token: str) -> dict[str, Any]:
+        request = urllib.request.Request(
+            "https://api.github.com/graphql",
+            data=json.dumps({"query": PROFILE_QUERY}).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+                "Accept-Encoding": "gzip",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=cls.REQUEST_TIMEOUT) as response:
+            body = response.read()
+            if response.getheader("Content-Encoding") == "gzip":
+                body = gzip.decompress(body)
+        answer = json.loads(body)
+        if errors := answer.get("errors"):
+            raise RuntimeError(f"GitHub answered with errors: {errors}")
+
+        viewer = answer["data"]["viewer"]
+        year = viewer["contributionsCollection"]
+        calendar = year["contributionCalendar"]
+        return {
+            "login": viewer["login"],
+            "name": viewer["name"] or viewer["login"],
+            "bio": viewer["bio"] or "",
+            "avatarUrl": viewer["avatarUrl"],
+            "url": viewer["url"],
+            "followers": viewer["followers"]["totalCount"],
+            "repositories": viewer["repositories"]["totalCount"],
+            "contributions": calendar["totalContributions"],
+            "pullRequests": year["totalPullRequestContributions"],
+            "days": [
+                {
+                    "date": day["date"],
+                    "count": day["contributionCount"],
+                    "level": CONTRIBUTION_LEVELS.index(day["contributionLevel"]),
+                }
+                for week in calendar["weeks"]
+                for day in week["contributionDays"]
+            ],
+        }
 
     @classmethod
     def _enrich_notifications(

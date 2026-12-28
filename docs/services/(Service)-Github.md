@@ -3,7 +3,8 @@
 `import Yasb`
 
 GitHub notifications (issues, pull requests, discussions, releases and checks), fetched every `updateInterval`,
-with functions to mark them read and to sign in. All GitHubNotifications objects share one fetch, so the widget shows
+with functions to mark them read and to sign in, and your GitHub profile with the contributions of the last year for
+widgets that set `showProfile`. All GitHubNotifications objects share one fetch, so the widget shows
 the same notifications on every bar, and one read on one bar is read on all of them. `onlyUnread` and
 `reasonFilters` stay each object's own.
 
@@ -53,6 +54,12 @@ When `true`, fetches each notification's comment count for `comment_count` and `
 
 Default: `true`
 
+#### showProfile : bool
+
+When `true`, `profile` is fetched too, after the notifications. One object that sets it is enough.
+
+Default: `false`
+
 #### notifications : list `read-only`
 
 Notifications that pass `reasonFilters` and `onlyUnread`, in the order GitHub sends them. Each is an object:
@@ -75,6 +82,26 @@ Notifications that pass `reasonFilters` and `onlyUnread`, in the order GitHub se
 #### unreadCount : int `read-only`
 
 Number of unread notifications that pass `reasonFilters`, regardless of `onlyUnread`.
+
+#### profile : object `read-only`
+
+Profile of the signed-in account, or of the one `token` belongs to. An empty object until it's fetched, which needs
+`showProfile`. The sign-in token is enough for it. A failed fetch keeps the last profile and goes to the log, not to
+`error`.
+
+- `login` : string, account name, such as `"octocat"`.
+- `name` : string, display name, or `login` without one.
+- `bio` : string, text under the name on the GitHub page. `""` without one.
+- `avatarUrl` : string, picture. Add `&s=96` for one of 96 pixels.
+- `url` : string, github.com page of the account.
+- `followers` : int, number of followers.
+- `repositories` : int, number of public repositories the account owns.
+- `contributions` : int, contributions in the last year, as on the GitHub page.
+- `pullRequests` : int, pull requests opened in the last year.
+- `days` : list, every day of that year, oldest first. Each is an object:
+  - `date` : string, such as `"2026-10-29"`.
+  - `count` : int, contributions on that day.
+  - `level` : int, GitHub's shade for that day, `0` (none) to `4` (most).
 
 #### loading : bool `read-only`
 

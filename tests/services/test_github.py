@@ -1,6 +1,9 @@
 # pyright: reportPrivateUsage=false
 
 import contextlib
+import gzip
+import io
+import json
 import threading
 import urllib.error
 import urllib.request
@@ -56,6 +59,19 @@ SAMPLE: list[dict[str, Any]] = [
     },
 ]
 
+PROFILE: dict[str, Any] = {
+    "login": "octocat",
+    "name": "The Octocat",
+    "bio": "How people build software.",
+    "avatarUrl": "https://avatars.githubusercontent.com/u/583231?v=4",
+    "url": "https://github.com/octocat",
+    "followers": 12,
+    "repositories": 3,
+    "contributions": 5,
+    "pullRequests": 2,
+    "days": [{"date": "2026-10-28", "count": 0, "level": 0}, {"date": "2026-10-29", "count": 5, "level": 2}],
+}
+
 # GitHubDataManager._get_all_notifications: token, only unread, maximum, reason filters, comment count
 type Fetch = Callable[..., list[dict[str, Any]]]
 
@@ -87,13 +103,20 @@ class GitHub:
         self.read: list[tuple[str, str | None]] = []
         self.all_read: list[str] = []
         self.fetch: Fetch = sample
+        self.profile_tokens: list[str] = []
+        self.fetch_profile: Callable[[str], dict[str, Any]] = lambda _token: dict(PROFILE)
         # GitHub itself is left out; the manager's shared data and callbacks are real
         monkeypatch.setattr(GitHubDataManager, "_get_all_notifications", staticmethod(self._fetch))
+        monkeypatch.setattr(GitHubDataManager, "_get_profile", staticmethod(self._fetch_profile))
         monkeypatch.setattr(urllib.request, "urlopen", self._send)
 
     def _fetch(self, token: str, *args: Any) -> list[dict[str, Any]]:
         self.tokens.append(token)
         return self.fetch(token, *args)
+
+    def _fetch_profile(self, token: str) -> dict[str, Any]:
+        self.profile_tokens.append(token)
+        return self.fetch_profile(token)
 
     def _send(self, request: urllib.request.Request, timeout: float) -> contextlib.nullcontext[None]:
         """Marking read: a PATCH of one thread, or a PUT of them all."""
@@ -122,6 +145,8 @@ def github(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -> Iterator[G
         "_request": 0,
         "_error": "",
         "_rejected": False,
+        "_profile_request": 0,
+        "_profile": {},
     }
     for name, value in fresh.items():
         monkeypatch.setattr(GitHubDataManager, name, value)
@@ -327,6 +352,124 @@ def test_every_bar_shares_one_fetch_and_what_is_read(github: GitHub):
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete.value)
     # The timer stops with the last bar
     assert GitHubDataManager._timer is None
+
+
+def test_only_widgets_with_show_profile_fetch_the_profile(github: GitHub):
+    widgets = [GitHubNotifications() for _ in range(4)]
+    for widget, wanted in zip(widgets, (False, True, False, True), strict=True):
+        widget.setProperty("token", TOKEN)
+        widget.setProperty("showProfile", wanted)
+    until(lambda: all(widget.property("profile") == PROFILE for widget in widgets))
+    assert github.profile_tokens == [TOKEN]
+    GitHubDataManager.refresh()
+    until(lambda: len(github.profile_tokens) == 2)
+    widgets[0].markRead("1")
+    wait(50)
+    assert len(github.profile_tokens) == 2
+
+    for widget in widgets:
+        widget.setProperty("showProfile", False)
+    fetched = len(github.tokens)
+    GitHubDataManager.refresh()
+    until(lambda: len(github.tokens) == fetched + 1 and settled(widgets[0])())
+    wait(50)
+    assert len(github.profile_tokens) == 2
+    widgets[2].setProperty("showProfile", True)
+    until(lambda: len(github.profile_tokens) == 3)
+    assert len(github.tokens) == fetched + 1
+    for widget in widgets:
+        widget.deleteLater()
+
+
+def test_the_profile_of_an_old_token_is_dropped(github: GitHub, service: GitHubNotifications):
+    release = threading.Event()
+
+    def fetch_profile(token: str) -> dict[str, Any]:
+        if token == TOKEN:
+            release.wait(5)
+        return {**PROFILE, "login": token}
+
+    github.fetch_profile = fetch_profile
+    service.setProperty("showProfile", True)
+    until(lambda: github.profile_tokens == [TOKEN])
+    service.setProperty("token", "new-token")
+    until(lambda: service.property("profile") != {})
+    release.set()
+    wait(50)
+    assert service.property("profile")["login"] == "new-token"
+
+
+def test_the_notifications_dont_wait_for_the_profile(github: GitHub, service: GitHubNotifications):
+    release = threading.Event()
+
+    def slow(_token: str) -> dict[str, Any]:
+        release.wait(5)
+        return PROFILE
+
+    github.fetch_profile = slow
+    service.setProperty("showProfile", True)
+    until(lambda: github.profile_tokens and settled(service)())
+    assert service.property("notifications") and service.property("profile") == {}
+    release.set()
+    until(lambda: service.property("profile") == PROFILE)
+
+
+def test_a_failed_profile_keeps_the_last_one(github: GitHub, service: GitHubNotifications):
+    service.setProperty("showProfile", True)
+    until(lambda: service.property("profile") == PROFILE)
+
+    def offline(_token: str) -> dict[str, Any]:
+        raise urllib.error.URLError("offline")
+
+    github.fetch_profile = offline
+    service.refresh()
+    until(lambda: len(github.profile_tokens) == 2)
+    wait(50)
+    assert service.property("profile") == PROFILE and service.property("error") == ""
+
+
+def test_a_rejected_token_clears_the_profile(github: GitHub, service: GitHubNotifications):
+    service.setProperty("showProfile", True)
+    until(lambda: service.property("profile") == PROFILE)
+    github.fetch = rejected
+    service.refresh()
+    until(settled(service))
+    assert service.property("profile") == {}
+
+
+class Compressed(io.BytesIO):
+    def getheader(self, _name: str) -> str:
+        return "gzip"
+
+
+def test_the_profile_is_one_request_to_github(monkeypatch: pytest.MonkeyPatch):
+    days = [("2026-10-28", 0, "NONE"), ("2026-10-29", 5, "SECOND_QUARTILE")]
+    viewer = {
+        "login": "octocat",
+        "name": None,
+        "bio": None,
+        "avatarUrl": PROFILE["avatarUrl"],
+        "url": PROFILE["url"],
+        "followers": {"totalCount": 12},
+        "repositories": {"totalCount": 1149},
+        "contributionsCollection": {
+            "totalPullRequestContributions": 2,
+            "contributionCalendar": {
+                "totalContributions": 5,
+                "weeks": [
+                    {"contributionDays": [{"date": date, "contributionCount": count, "contributionLevel": level}]}
+                    for date, count, level in days
+                ],
+            },
+        },
+    }
+    answer = Compressed(gzip.compress(json.dumps({"data": {"viewer": viewer}}).encode()))
+
+    def send(_request: urllib.request.Request, timeout: float) -> Compressed:
+        return answer
+
+    monkeypatch.setattr(urllib.request, "urlopen", send)
+    assert GitHubDataManager._get_profile(TOKEN) == {**PROFILE, "name": "octocat", "bio": "", "repositories": 1149}
 
 
 def test_a_saved_token_is_encrypted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

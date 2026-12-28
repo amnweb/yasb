@@ -80,6 +80,7 @@ class GitHubNotifications(QObject):
     """The GitHub notifications of one account, fetched in the background and filtered for one widget."""
 
     dataChanged = pyqtSignal()
+    profileChanged = pyqtSignal()
     stateChanged = pyqtSignal()
     settingsChanged = pyqtSignal()
     authChanged = pyqtSignal()
@@ -92,6 +93,7 @@ class GitHubNotifications(QObject):
     onlyUnread = _setting(bool, "onlyUnread", settingsChanged)
     reasonFilters = _setting("QStringList", "reasonFilters", settingsChanged)
     showCommentCount = _setting(bool, "showCommentCount", settingsChanged)
+    showProfile = _setting(bool, "showProfile", settingsChanged)
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -102,10 +104,12 @@ class GitHubNotifications(QObject):
             "onlyUnread": False,
             "reasonFilters": [],
             "showCommentCount": True,
+            "showProfile": False,
         }
         self._from_sign_in = False
         self._notifications: list[dict[str, Any]] = []
         self._unread_count = 0
+        self._profile: dict[str, Any] = {}
         self._loading = False
         self._error = ""
         self._needs_sign_in = True
@@ -152,6 +156,10 @@ class GitHubNotifications(QObject):
     @qml_property(int, notify=dataChanged)
     def unreadCount(self) -> int:
         return self._unread_count
+
+    @qml_property("QVariantMap", notify=profileChanged)
+    def profile(self) -> dict[str, Any]:
+        return self._profile
 
     @qml_property(bool, notify=stateChanged)
     def loading(self) -> bool:
@@ -216,6 +224,10 @@ class GitHubNotifications(QObject):
         if notifications != self._notifications or unread_count != self._unread_count:
             self._notifications, self._unread_count = notifications, unread_count
             self.dataChanged.emit()
+        profile = GitHubDataManager.get_profile()
+        if profile != self._profile:
+            self._profile = profile
+            self.profileChanged.emit()
 
         loading, error, rejected = GitHubDataManager.get_state()
         if rejected:
@@ -230,6 +242,8 @@ class GitHubNotifications(QObject):
             self._error = error
             self._needs_sign_in = needs_sign_in
             self.stateChanged.emit()
+        if self._settings["showProfile"] and not loading and not error:
+            GitHubDataManager.fetch_profile()
 
     @pyqtSlot(str)
     def markRead(self, notification_id: str) -> None:
