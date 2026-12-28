@@ -54,10 +54,6 @@ QtObject {
         item: popup.backdropItem
     }
 
-    readonly property GraphicsMemory graphics: GraphicsMemory {
-        window: popup.window
-    }
-
     readonly property Window window: Window {
         id: popupWindow
 

@@ -10,8 +10,7 @@ space around the popup. Pressing `anchor` doesn't close it. While hidden, its wi
 
 BackdropPopup gives a popup a blurred background and places and closes it for you. For a more complex popup that
 draws its own shape and motion, like a panel that morphs or grows out of the bar, use
-[PopupWindow](./(Type)-PopupWindow): a bare `Window` that also releases its graphics resources while hidden. Don't use
-a plain `Window` for a popup, as it keeps them.
+[PopupWindow](./(Type)-PopupWindow): a frameless, transparent `Window` with a function that places it next to the bar.
 
 Guide: [Writing widgets](./Writing-Widgets)
 

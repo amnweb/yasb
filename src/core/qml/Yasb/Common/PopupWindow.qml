@@ -1,11 +1,7 @@
 import QtQuick
-import Yasb
 
-// A Window for popups that gives back its graphics memory each time it hides. Use it as you would a Window: show(),
-// hide(), visible and your own animations all work.
+// A Window for popups. place() puts it next to the bar, the rest works like in any other Window.
 Window {
-    id: popup
-
     // How far place() moves the window from where it puts it next to the bar
     property real horizontalOffset: 0
     property real verticalOffset: 0
@@ -62,9 +58,4 @@ Window {
     transientParent: null
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint
     color: "transparent"
-
-    // A child, not a property, so it adds no names that a popup's own could clash with
-    GraphicsMemory {
-        window: popup
-    }
 }
