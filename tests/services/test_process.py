@@ -180,6 +180,16 @@ def test_a_run_that_takes_too_long_is_stopped(make: Callable[..., Process]):
     assert not process.property("running")
 
 
+def test_a_run_stopped_with_kill_logs_no_warning(make: Callable[..., Process], caplog: pytest.LogCaptureFixture):
+    process = make(command=python("import time; time.sleep(30)"))
+    failed: list[str] = []
+    process.failed.connect(failed.append)
+    process.run()
+    process.kill()
+    until(lambda: failed)
+    assert failed == ["Stopped"] and not caplog.records
+
+
 def test_a_program_that_cannot_start_says_so(make: Callable[..., Process]):
     process = make(command=["yasb-no-such-program.exe"], shell=False)
     process.run()
