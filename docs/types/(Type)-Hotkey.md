@@ -38,9 +38,9 @@ bars:
         - HelloKey
 ```
 
-Built-in widgets that support a shortcut have a `hotkey` option. It's empty by default, except Launchpad's, which is
-`alt+l`. Some have more, like OBS's `recordHotkey`. To set one, run `yasbc addons install Cpu` to get the widget's
-options, then set `hotkey` in `%USERPROFILE%\.config\yasb\widgets\Cpu\Cpu.qml` and save. See
+Built-in widgets that support a shortcut have a `hotkey` option. It's empty by default. Some have more, like OBS's
+`recordHotkey`. To set one, run `yasbc addons install Cpu` to get the widget's options, then set
+`hotkey` in `%USERPROFILE%\.config\yasb\widgets\Cpu\Cpu.qml` and save. See
 [Widgets](./Widgets#get-a-widgets-options).
 
 ## Which bar gets it

@@ -23,7 +23,7 @@ Item {
         required property Theme theme
 
         // Hotkey that opens the launchpad, such as "alt+l"
-        property string hotkey: "alt+l"
+        property string hotkey: ""
         // active, cursor or primary: which screen's widget opens on the hotkey
         property string hotkeyScreen: "active"
         // Pixels of the popup; it never takes more than 90% of the screen
