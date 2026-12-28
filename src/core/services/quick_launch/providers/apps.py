@@ -2,9 +2,9 @@ import json
 import logging
 import os
 import time
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
-from PyQt6.QtCore import QThread, pyqtSignal
+from PyQt6.QtCore import QObject, QThread, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
 
 from core.services.quick_launch.base_provider import (
@@ -221,6 +221,58 @@ class DescriptionResolverWorker(QThread):
         self.descriptions_ready.emit(cache)
 
 
+class AppDescriptions(QObject):
+    """The apps' descriptions by path. One for all, as every settings change makes a new AppsProvider."""
+
+    changed = pyqtSignal()
+
+    _instance: ClassVar[AppDescriptions | None] = None
+
+    @classmethod
+    def instance(cls) -> AppDescriptions:
+        if cls._instance is None:
+            cls._instance = cls()
+        return cls._instance
+
+    def __init__(self):
+        super().__init__()
+        self._descriptions: dict[str, str] = {}
+        self._worker: DescriptionResolverWorker | None = None
+        self._apps: list[AppEntry] | None = None
+        self._pending_apps: list[AppEntry] | None = None
+
+    def get(self, path: str) -> str:
+        return self._descriptions.get(path, "")
+
+    def resolve(self, apps: list[AppEntry]):
+        """Start background thread to resolve app descriptions."""
+        if apps == self._apps:
+            self._pending_apps = None
+            return
+        if self._worker is not None:
+            self._pending_apps = list(apps)
+            return
+        self._apps = list(apps)
+        self._worker = DescriptionResolverWorker(self._apps)
+        self._worker.descriptions_ready.connect(self._on_descriptions_ready)
+        self._worker.finished.connect(self._on_worker_finished)
+        self._worker.start()
+
+    def _on_descriptions_ready(self, descriptions: dict[str, str]):
+        self._descriptions = descriptions
+        self.changed.emit()
+
+    def _on_worker_finished(self):
+        worker = self._worker
+        self._worker = None
+        if worker is not None:
+            worker.deleteLater()
+        pending = self._pending_apps
+        self._pending_apps = None
+        if pending is not None:
+            self.resolve(pending)
+
+
 def _is_subfolder_app(path: str) -> bool:
     """Return True if the shortcut is inside a subfolder of Start Menu\\Programs."""
     marker = r"\start menu\programs"
@@ -243,10 +295,8 @@ class AppsProvider(BaseProvider):
         super().__init__(config)
         self._service: QuickLaunchService | None = None
         self._history = LaunchHistory()
-        self._desc_cache: dict[str, str] = {}
-        self._desc_worker: DescriptionResolverWorker | None = None
-        self._desc_apps: list[AppEntry] | None = None
-        self._pending_desc_apps: list[AppEntry] | None = None
+        self._descriptions = AppDescriptions.instance()
+        self._descriptions.changed.connect(self._on_descriptions_changed)
 
     @property
     def service(self) -> QuickLaunchService:
@@ -260,33 +310,11 @@ class AppsProvider(BaseProvider):
         return True
 
     def start_description_resolution(self, apps: list[AppEntry]):
-        """Start background thread to resolve app descriptions."""
-        if apps == self._desc_apps:
-            self._pending_desc_apps = None
-            return
-        if self._desc_worker is not None:
-            self._pending_desc_apps = list(apps)
-            return
-        self._desc_apps = list(apps)
-        self._desc_worker = DescriptionResolverWorker(self._desc_apps)
-        self._desc_worker.descriptions_ready.connect(self._on_descriptions_ready)
-        self._desc_worker.finished.connect(self._on_description_worker_finished)
-        self._desc_worker.start()
+        self._descriptions.resolve(apps)
 
-    def _on_descriptions_ready(self, cache: dict[str, str]):
-        self._desc_cache = cache
+    def _on_descriptions_changed(self):
         if self.request_refresh:
             self.request_refresh()
-
-    def _on_description_worker_finished(self):
-        worker = self._desc_worker
-        self._desc_worker = None
-        if worker is not None:
-            worker.deleteLater()
-        pending = self._pending_desc_apps
-        self._pending_desc_apps = None
-        if pending is not None:
-            self.start_description_resolution(pending)
 
     def get_results(self, text: str, **kwargs: Any) -> list[ProviderResult]:
         svc = self.service
@@ -354,7 +382,7 @@ class AppsProvider(BaseProvider):
         for name, path in apps:
             app_key = f"{name}::{path}"
             if show_description:
-                desc = self._desc_cache.get(path, "")
+                desc = self._descriptions.get(path)
             else:
                 desc = ""
             results.append(
