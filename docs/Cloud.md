@@ -28,7 +28,7 @@ After signing in you see your backups, newest first. Each row shows the note you
 
 Every row starts with a small icon. A shield means that backup is private. A highlighted share icon means it has a public link.
 
-At the bottom you see the account you are signed in as, your plan, and how much of your storage is used.
+Click your picture in the title bar to see the account you are signed in as, your plan, and how much of your storage is used.
 
 ![Backups list](assets/738bd466-81a9-4322-aaef-57ea3626df3a.png)
 
@@ -70,7 +70,7 @@ This only happens on a clear answer from the server. Being offline or catching t
 
 ## Restoring a backup
 
-Pick a backup, open **Actions** and choose **Restore**.
+Click **...** next to a backup and choose **Restore**.
 
 This replaces your configuration folder with the one from the backup. Anything you added since that backup is removed, so you get exactly the setup you saved, not a mix of the two.
 
