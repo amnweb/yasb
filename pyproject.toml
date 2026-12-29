@@ -21,7 +21,7 @@ dependencies = [
     "pycaw==20260927",
     "pillow==13.0.0",
     "comtypes==1.5.1",
-    "python-dotenv==1.2.4",
+    "python-dotenv==1.2.5",
     "tzdata==2026.6",
     "winrt.windows.foundation==4!10.0.28000.3231",
     "winrt.windows.foundation.collections==4!10.0.28000.3231",
