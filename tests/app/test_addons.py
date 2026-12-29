@@ -522,7 +522,8 @@ def test_updating_an_addon_the_user_changed_asks_first_one_at_a_time(
     addons.listsChanged.emit()
     assert _until(lambda: not dialog.property("visible"))
     QMetaObject.invokeMethod(state, "updateAllRequested")
-    assert _until(lambda: updates.done == ["john.a", "john.b"])
+    assert _until(lambda: updates.done == ["john.a", "john.b"] and addons.property("busy") == [])
+    addons._installed = rows
     assert _until(lambda: dialog.property("opened") and dialog.property("addonTitle") == "John.A")
     QMetaObject.invokeMethod(dialog, "reject")
     assert _until(lambda: dialog.property("opened") and dialog.property("addonTitle") == "John.C")
