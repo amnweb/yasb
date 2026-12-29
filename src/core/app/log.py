@@ -68,7 +68,12 @@ def _suppress_third_party_warnings():
 
 
 # Suppress Qt internal messages (e.g. QObject::disconnect wildcard warnings from QWebSocket)
-_QT_SUPPRESSED_PREFIXES = ("QObject::disconnect", "Could not create pixmap from", "Retrying to obtain clipboard")
+_QT_SUPPRESSED_PREFIXES = (
+    "QObject::disconnect",
+    "Could not create pixmap from",
+    "Retrying to obtain clipboard",
+    "QEventDispatcherWin32Private::registerTimer: Failed to create a precise timer",
+)
 _QT_LEVELS = {
     QtMsgType.QtDebugMsg: logging.DEBUG,
     QtMsgType.QtInfoMsg: logging.INFO,
