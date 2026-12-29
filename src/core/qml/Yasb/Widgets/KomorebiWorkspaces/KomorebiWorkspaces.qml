@@ -222,7 +222,7 @@ Item {
                             Layout.alignment: Qt.AlignCenter
                             Layout.preferredWidth: Math.max(1, komorebiWorkspaces.settings.appIcons.size)
                             Layout.preferredHeight: Layout.preferredWidth
-                            sourceSize: Qt.size(width, height)
+                            sourceSize: Qt.size(Layout.preferredWidth, Layout.preferredHeight)
                             source: modelData.source
                         }
                     }
