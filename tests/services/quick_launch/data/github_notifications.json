@@ -1,0 +1,5 @@
+[{"id":"1","unread":true,"reason":"mention","updated_at":"2019-01-01T10:00:00Z",
+"subject":{"title":"Crash","type":"Issue","url":"https://api.github.com/repos/a/b/issues/7"},
+"repository":{"full_name":"a/b","html_url":"https://github.com/a/b"}},
+{"id":"2","unread":false,"reason":"subscribed","updated_at":"2019-01-01T10:00:00Z",
+"subject":{"title":"v1","type":"Release","url":null},"repository":{"full_name":"a/c","html_url":"https://github.com/a/c"}}]

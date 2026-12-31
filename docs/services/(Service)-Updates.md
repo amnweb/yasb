@@ -3,7 +3,7 @@
 `import Yasb`
 
 Updates waiting from Windows Update, winget and Scoop, with functions to install and skip them. Each source is checked
-on its own interval. Its first check runs 10 to 20 seconds after startup, and nothing shows before it. All
+on its own interval. Its first check runs 60 to 70 seconds after startup, and nothing shows before it. All
 AvailableUpdates objects with the same source and interval share one check.
 
 ## AvailableUpdates

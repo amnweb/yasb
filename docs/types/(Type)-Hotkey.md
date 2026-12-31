@@ -46,7 +46,8 @@ Built-in widgets that support a shortcut have a `hotkey` option. It's empty by d
 ## Which bar gets it
 
 If you have a bar on each screen, each bar has its own copy of your widget. Only the copies on the screen chosen by
-`screen` receive the key press. Holding the keys down triggers it once.
+`screen` receive the key press. If that screen has no bar, the bar on the primary screen gets it, or the first one if
+the primary screen has none either. Holding the keys down triggers it once.
 
 YASB reads shortcuts when the bars load, and again when saving a file rebuilds a bar. If `keys` changes while the widget
 is running, the change takes effect at that point.
@@ -74,7 +75,7 @@ Default: `""`
 
 #### screen : string
 
-Which bar's widget gets the press: `active` (the screen of the foreground window), `cursor` (the screen under the mouse)
+The screen for the press: `active` (the screen of the foreground window), `cursor` (the screen under the mouse)
 or `primary` (the primary screen). When several widgets use the same keys, the `screen` of the first one YASB finds
 applies to all of them.
 
@@ -82,6 +83,19 @@ Default: `"active"`
 
 ### Signals
 
-#### activated()
+#### activated(screenName: string)
 
 Emitted when the keys are pressed. If several widgets on that bar use the same keys, all of them receive it.
+`screenName` is the name of the screen chosen by `screen`, which can be one without a bar. Give it to a
+[BackdropPopup](./(Type)-BackdropPopup#screenname--string) to open the popup there:
+
+```qml
+Hotkey {
+    keys: "alt+shift+h"
+    screen: "cursor"
+    onActivated: screenName => {
+        popup.screenName = screenName
+        popup.open()
+    }
+}
+```

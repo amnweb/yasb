@@ -1,31 +1,13 @@
-# Ignore Python cache directories
-__pycache__/
-.ruff_cache/
-YASB.egg-info/
-*.pyc
-*.pyo
-*.pyd
-# Ignore Python bytecode files
-*.py[cod]
-*$py.class
-# Ignore Lock files for package managers
-*.lock
-# Ignore virtual environment directories
-.venv/
-venv/
-# Application specific
-src/yasb.log
-dist/
+# What tools/build.ps1 makes, and the tray hook's own build
 build/
-build_arm64/
 build_x64/
-# Test caches
-.pytest_cache/
+build_arm64/
+# Written by .github/scripts when they run on this PC
+__pycache__/
 # Temporary files
 *.tmp
 *.temp
 .cache
 # IDE files
 compile_commands.json
-# Generated QML type information (python -m core.qml_typegen)
-qmltypes/
+CMakeUserPresets.json

@@ -74,7 +74,8 @@ Notifications that pass `reasonFilters` and `onlyUnread`, in the order GitHub se
 - `updated_at` : string, last change time, as GitHub sends it.
 - `comment_count` : int, number of comments. `null` without `showCommentCount` or when GitHub doesn't say.
 - `statusKey` : string, state: `issue-open`, `issue-closed`, `pr-open`, `pr-draft`, `pr-merged`, `pr-closed`,
-  `discussion`, `discussion-answered`, `release`, `checks`, or `unknown`.
+  `discussion`, `discussion-answered`, `release`, `checks`, or `unknown`. `issue` or `pr` when GitHub doesn't tell the
+  state, such as for a private repository.
 - `statusLabel` : string, the state in words, such as `"Merged pull request"`.
 - `details` : string, repository, reason and comment count in one line, such as
   `"amnweb/yasb · Mentioned · 3 comments"`.

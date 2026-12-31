@@ -1,27 +1,22 @@
 {
-	"files.exclude": {
-		"**/__pycache__": true,
-		"src/build": true,
-		"src/dist": true
+	"files.associations": {
+		"*.h": "cpp"
+	},
+	"[cpp]": {
+		"editor.defaultFormatter": "ms-vscode.cpptools",
+		"editor.formatOnSave": true
+	},
+	"C_Cpp.default.compileCommands": "${workspaceFolder}/build/release/compile_commands.json",
+	"cmake.ctest.allowParallelJobs": true,
+	"files.watcherExclude": {
+		"build": true
 	},
 	"search.exclude": {
-		"**/__pycache__": true,
-		"src/build": true,
-		"src/dist": true
+		"build": true
 	},
-	"files.watcherExclude": {
-		"**/__pycache__": true,
-		"src/build": true,
-		"src/dist": true
-	},
-	"python.testing.pytestEnabled": true,
-	"python.testing.unittestEnabled": false,
-	"[python]": {
-        "editor.formatOnSave": true,
-		"editor.codeActionsOnSave": {
-			"source.fixAll": "explicit",
-			"source.organizeImports": "explicit"
-		},
-		"editor.defaultFormatter": "charliermarsh.ruff"
-	}
+	"qt-qml.qmlls.additionalImportPaths": [
+		"${workspaceFolder}/src/qml",
+		"${workspaceFolder}/src/qml_types/contract"
+	],
+	"qt-qml.qmlls.useNoCMakeCalls": true
 }

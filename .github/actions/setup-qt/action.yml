@@ -1,0 +1,32 @@
+name: Set up Qt
+description: Gets the Qt that cmake/Dependencies.cmake names, for the runner's architecture. CMake finds it through QT_DIR.
+
+runs:
+  using: composite
+  steps:
+    - name: Read Qt's version from cmake/Dependencies.cmake
+      id: version
+      shell: pwsh
+      run: |
+        $line = Select-String -Path cmake/Dependencies.cmake -Pattern 'set\(YASB_QT_VERSION (\S+)\)'
+        "qt=$($line.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
+
+    - name: Get Qt
+      id: qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: ${{ steps.version.outputs.qt }}
+        host: ${{ runner.arch == 'ARM64' && 'windows_arm64' || 'windows' }}
+        arch: ${{ runner.arch == 'ARM64' && 'win64_msvc2022_arm64' || 'win64_msvc2022_64' }}
+        modules: qtwebsockets qtimageformats
+        cache: true
+        # Its QT_PLUGIN_PATH and QML2_IMPORT_PATH would hide files that are missing in the installer
+        set-env: false
+        # The last release of aqtinstall, 3.3.0, doesn't know Qt 6.12 yet. Use a release again when there is one.
+        aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+
+    - name: Tell CMake where Qt is
+      shell: pwsh
+      env:
+        FOLDER: ${{ steps.qt.outputs.qt-root-dir }}
+      run: '"QT_DIR=$env:FOLDER" >> $env:GITHUB_ENV'

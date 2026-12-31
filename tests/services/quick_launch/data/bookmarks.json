@@ -1,0 +1,3 @@
+{"roots":{"bookmark_bar":
+{"type":"folder","name":"Bar","children":[{"type":"url","name":"Qt","url":"https://qt.io"},{"type":"folder","name":"News",
+"children":[{"type":"url","name":"","url":"https://hn.example"}]}]}}}

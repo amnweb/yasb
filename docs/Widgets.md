@@ -61,5 +61,5 @@ applies each change when you save. Delete the folder to go back to the defaults.
 
 ## Where the widgets are
 
-YASB's own widgets are in YASB's install folder, under `core\qml\Yasb\Widgets`, one folder each, and on GitHub in
-[src/core/qml/Yasb/Widgets](https://github.com/amnweb/yasb/tree/main/src/core/qml/Yasb/Widgets).
+YASB's own widgets are in YASB's install folder, under `qml\Yasb\Widgets`, one folder each, and on GitHub in
+[src/qml/Yasb/Widgets](https://github.com/amnweb/yasb/tree/main/src/qml/Yasb/Widgets).

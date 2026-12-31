@@ -1,0 +1,28 @@
+# How clang-format formats the C++ code. It comes with VS Code's C/C++ extension.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+AccessModifierOffset: -4
+
+# { on a line of its own after functions, classes and structs
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterClass: true
+  AfterStruct: true
+AllowShortFunctionsOnASingleLine: Inline
+
+# Long lines break before an operator, not after it
+BreakBeforeBinaryOperators: NonAssignment
+PenaltyBreakAssignment: 150
+
+# Members of a constructor each on a line that starts with , or :
+BreakConstructorInitializers: BeforeComma
+PackConstructorInitializers: Never
+
+BreakTemplateDeclarations: Yes
+SpaceAfterTemplateKeyword: false
+
+# Left as they are written
+ReflowComments: Never
+SortIncludes: Never

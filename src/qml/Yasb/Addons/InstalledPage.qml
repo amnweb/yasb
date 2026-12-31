@@ -1,0 +1,231 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Yasb.AppWindow
+
+// Installed addons and their available updates
+Item {
+    id: page
+
+    required property AddonsState host
+
+    readonly property int updates: host.addons.installed.filter(row => row.update > 0).length
+
+    function entry(id: string): var {
+        return host.allAddons.find(addon => addon.id === id) ?? null
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.leftMargin: page.host.pageMargin
+        anchors.rightMargin: page.host.pageMargin
+        anchors.topMargin: 32
+        anchors.bottomMargin: 24
+        spacing: 12
+
+        RowLayout {
+            Layout.fillHeight: false
+            spacing: 8
+
+            Label {
+                Layout.alignment: Qt.AlignVCenter
+                text: qsTr("Installed")
+                font.pixelSize: 20
+                font.weight: Font.DemiBold
+            }
+
+            Label {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                text: page.updates > 0
+                    ? qsTr("%1 installed · %2 to update").arg(page.host.addons.installed.length).arg(page.updates)
+                    : qsTr("%1 installed").arg(page.host.addons.installed.length)
+                font.pixelSize: 12
+                color: Colors.secondaryText
+                elide: Text.ElideRight
+            }
+
+            Button {
+                Layout.alignment: Qt.AlignVCenter
+                text: qsTr("Install from a GitHub link...")
+                onClicked: page.host.linkRequested()
+            }
+
+            Button {
+                Layout.alignment: Qt.AlignVCenter
+                text: qsTr("Update all")
+                highlighted: true
+                visible: page.host.addons.installed.some(row => row.update > 0 && row.type !== "config")
+                enabled: !page.host.addons.configBusy
+                onClicked: page.host.updateAllRequested()
+            }
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: !list.visible
+
+            Label {
+                anchors.centerIn: parent
+                visible: page.host.addons.state !== "loading"
+                text: qsTr("No addons installed yet.")
+                color: Colors.secondaryText
+            }
+        }
+
+        ListView {
+            id: list
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: page.host.addons.installed.length > 0
+            clip: true
+            spacing: 4
+            boundsBehavior: Flickable.StopAtBounds
+            model: page.host.addons.installed
+            ScrollBar.vertical: ScrollBar {}
+
+            delegate: Rectangle {
+                id: row
+
+                required property var modelData
+
+                readonly property var entry: page.entry(modelData.id)
+                readonly property bool busy: page.host.addons.busy.includes(modelData.id)
+                readonly property string details: [
+                    modelData.id === modelData.title ? "" : modelData.id,
+                    page.host.typeName(modelData.type),
+                    modelData.version > 0 ? qsTr("Version %1").arg(modelData.version) : "",
+                    modelData.source
+                ].filter(part => part !== "").join("  ·  ")
+
+                width: ListView.view.width
+                implicitHeight: Math.max(68, content.implicitHeight + 24)
+                radius: 4
+                color: Colors.cardFill
+                border.color: Colors.cardStroke
+
+                RowLayout {
+                    id: content
+
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 16
+
+                    RoundedImage {
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 32
+                        source: row.entry !== null ? row.entry.cover : ""
+                        fill: Colors.subtleFill
+                        glyph: row.modelData.type === "theme" ? "\uE790" : row.modelData.type === "layout" ? "\uE75A"
+                            : row.modelData.type === "config" ? "\uE7F4" : "\uECA5"
+                        glyphColor: Colors.secondaryText
+                    }
+
+                    ColumnLayout {
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: row.modelData.title
+                            elide: Text.ElideRight
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: row.details
+                            font.pixelSize: 12
+                            color: Colors.secondaryText
+                            elide: Text.ElideRight
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: row.modelData.external || row.modelData.problem !== ""
+                            spacing: 6
+
+                            Glyph {
+                                Layout.alignment: Qt.AlignVCenter
+                                text: "\uE7BA"
+                                font.pixelSize: 12
+                                color: Colors.cautionText
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignVCenter
+                                Layout.fillWidth: true
+                                text: row.modelData.problem !== "" ? row.modelData.problem
+                                    : qsTr("Installed from a GitHub link, not reviewed by us")
+                                font.pixelSize: 12
+                                color: Colors.cautionText
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.alignment: Qt.AlignVCenter
+                        Layout.maximumWidth: 260
+                        visible: row.modelData.update === 0 && !row.busy
+                        text: row.modelData.note === "up to date" || row.modelData.note === "" ? qsTr("Up to date")
+                            : row.modelData.note
+                        font.pixelSize: 12
+                        color: Colors.secondaryText
+                        elide: Text.ElideRight
+                    }
+
+                    Button {
+                        Layout.alignment: Qt.AlignVCenter
+                        visible: row.modelData.update > 0 || row.busy
+                        text: row.busy ? qsTr("Updating...") : qsTr("Update")
+                        highlighted: true
+                        enabled: !row.busy && page.host.canStart(row.modelData.type)
+                        onClicked: {
+                            const data = row.modelData
+                            page.host.actRequested(row.entry ?? { id: data.id, title: data.title, type: data.type })
+                        }
+                    }
+
+                    Button {
+                        Layout.alignment: Qt.AlignVCenter
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        padding: 0
+                        flat: true
+                        Accessible.name: qsTr("More")
+                        ToolTip.visible: hovered
+                        ToolTip.text: qsTr("More")
+                        onClicked: menu.popup(width - menu.width, height)
+
+                        contentItem: Glyph {
+                            text: "\uE712"
+                        }
+
+                        FadeMenu {
+                            id: menu
+
+                            MenuItem {
+                                text: qsTr("Open folder")
+                                onTriggered: page.host.addons.openFolder(row.modelData.folder)
+                            }
+
+                            MenuItem {
+                                text: qsTr("View details")
+                                enabled: row.entry !== null
+                                onTriggered: page.host.shown = row.entry
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

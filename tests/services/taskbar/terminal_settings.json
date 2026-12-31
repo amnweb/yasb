@@ -1,0 +1,13 @@
+{
+    // Terminal allows comments and trailing commas.
+    "profiles": {
+        "defaults": {"icon": "shell.png"},
+        "list": [
+            {"guid": "{1}", "name": "PowerShell // Preview"},
+            {"guid": "{2}", "name": "Ubuntu", "icon": "🐧"},
+            {"guid": "{3}", "name": "CMD", "icon": "ms-appx:///ProfileIcons/cmd.png"},
+            {"guid": "{4}", "name": "Git", "icon": "ms-appdata:///Roaming/git.ico"},
+            {"guid": "{5}", "name": "Hidden", "hidden": true}, /* Skip */
+        ],
+    },
+}
