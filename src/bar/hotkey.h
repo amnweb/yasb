@@ -1,11 +1,13 @@
 #pragma once
 
 #include <QObject>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // A global hotkey in a widget file. It is registered whenever the bars are loaded.
 class Hotkey : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QString keys READ keys WRITE setKeys NOTIFY keysChanged)
     // active is the screen with the active window, cursor the screen with the mouse, and primary the primary screen
     Q_PROPERTY(QString screen READ screen WRITE setScreen NOTIFY screenChanged)

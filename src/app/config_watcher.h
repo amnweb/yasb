@@ -13,6 +13,9 @@ class BarManager;
 
 // Watches config.yaml and all QML files used by the bars. This includes the config folder with its subfolders, and the
 // folders of layouts and themes that config.yaml references outside of it.
+//
+// QFileSystemWatcher is no good for this. It doesn't look into subfolders, and it loses a file when an editor replaces
+// it on save. We would have to add every single file and keep that list up to date.
 class ConfigWatcher : public QObject
 {
     Q_OBJECT

@@ -206,7 +206,7 @@ Item {
                         wrapMode: Text.Wrap
                     }
 
-                    LinkButton {
+                    IconLink {
                         Layout.leftMargin: -8
                         text: page.ready ? qsTr("by %1").arg(page.addon.author) : ""
                         external: false
@@ -279,7 +279,7 @@ Item {
                             }
                         }
 
-                        LinkButton {
+                        IconLink {
                             text: qsTr("View on GitHub")
                             onClicked: page.host.addons.open(page.addon.pageUrl)
                         }

@@ -433,7 +433,7 @@ private Q_SLOTS:
         QCOMPARE(LogitechService::shared(), service);
         QSignalSpy refreshed(service.get(), &LogitechService::refreshed);
         service->refresh();
-        QTRY_COMPARE_WITH_TIMEOUT(refreshed.size(), 1, 20'000);
+        QTRY_COMPARE(refreshed.size(), 1);
         for (const LogitechDevice &device : service->devices())
             QVERIFY(!device.name.isEmpty());
         const QPointer<LogitechService> watched = service.get();

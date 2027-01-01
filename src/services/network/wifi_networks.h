@@ -5,6 +5,7 @@
 #include "services/network/wifi_service.h"
 
 #include <QTimer>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <optional>
 
@@ -13,9 +14,10 @@
 class WifiNetworks : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // Set while a popup shows the networks
     Q_PROPERTY(bool watching READ watching WRITE setWatching NOTIFY settingsChanged)
-    Q_PROPERTY(WifiNetworkList *networks READ networks CONSTANT)
+    Q_PROPERTY(RowModel *networks READ networks CONSTANT)
     // Whether the PC has a Wi-Fi adapter. This is known after the first scan.
     Q_PROPERTY(bool available READ available NOTIFY stateChanged)
     // Whether Wi-Fi is turned on

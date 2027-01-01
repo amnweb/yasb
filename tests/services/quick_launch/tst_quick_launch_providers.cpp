@@ -95,10 +95,10 @@ private Q_SLOTS:
         writeJson(paths::appData(u"services/quick_launch/currency_rates.json"_s),
                   QJsonObject{{u"rates"_s, QJsonObject{{u"USD"_s, 2.0}}}, {u"timestamp"_s, 1000}});
         testkit::expectLog(QtWarningMsg, u"Could not read the currency rates"_s);
+        const testkit::LogWatch failed(u"Could not read the currency rates"_s);
         Launcher launcher(u"currency"_s, {{u"server"_s, m_server.url()}});
         QCOMPARE(launcher.find(u"! 10 eur usd"_s), QStringList{u"$20 USD"_s});
-        QTRY_COMPARE(m_server.requests.size(), 1);
-        QTest::qWait(100);
+        QVERIFY(failed.wait());
         QCOMPARE(launcher.find(u"! 20 eur usd"_s), QStringList{u"$40 USD"_s});
         QCOMPARE(m_server.requests.size(), 1);
     }

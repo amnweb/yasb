@@ -18,12 +18,12 @@ namespace paths {
 
 namespace {
 
-// The folder with this name next to an installed program, or the one in the source tree during development. inside is a
+// The folder with this name next to an installed program, or the given one during development. inside is a
 // subfolder it must contain.
-QString installedOr(const QString &name, const QString &inside, const char *source)
+QString installedOr(const QString &name, const QString &inside, const char *development)
 {
     const QString installed = programDir() + u'/' + name;
-    return QFileInfo(installed + u'/' + inside).isDir() ? installed : QString::fromUtf8(source);
+    return QFileInfo(installed + u'/' + inside).isDir() ? installed : QString::fromUtf8(development);
 }
 
 } // namespace
@@ -41,13 +41,17 @@ QString programDir()
 
 QString qmlDir()
 {
-    static const QString folder = installedOr(u"qml"_s, u"Yasb"_s, YASB_SOURCE_QML);
-    return folder;
+    return u":/qt/qml"_s;
+}
+
+QUrl url(const QString &path)
+{
+    return path.startsWith(u':') ? QUrl(u"qrc"_s + path) : QUrl::fromLocalFile(path);
 }
 
 bool isInstalled()
 {
-    return qmlDir() == programDir() + u"/qml"_s;
+    return assetsDir() == programDir() + u"/assets"_s;
 }
 
 QString librariesDir()
@@ -55,9 +59,10 @@ QString librariesDir()
     return programDir() + u"/lib"_s;
 }
 
-QString qmlTypesDir()
+QString qmlModulesDir()
 {
-    return programDir() + u"/qmltypes"_s;
+    static const QString folder = installedOr(u"qml"_s, u"Yasb"_s, YASB_BUILT_QML);
+    return folder;
 }
 
 QString assetsDir()

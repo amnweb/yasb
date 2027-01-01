@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QVariantMap>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class QTextDocument;
 
@@ -9,6 +10,8 @@ class QTextDocument;
 class Markdown : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
 
 public:
     using QObject::QObject;

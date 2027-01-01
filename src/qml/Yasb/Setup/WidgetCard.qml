@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Yasb.Cloud
+import Yasb.AppWindow
 
 // A widget on the bar with a handle for dragging and a remove button
 Frame {

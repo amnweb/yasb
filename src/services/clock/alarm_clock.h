@@ -2,11 +2,13 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // Gives QML access to the alarms and timers. All instances share the same ones. Times are in milliseconds since 1970.
 class AlarmClock : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // [{id, hour, minute, days, name, on, snoozedUntil}], sorted by time
     Q_PROPERTY(QVariantList alarms READ alarms NOTIFY alarmsChanged)
     // {id, kind: alarm or timer, name, at, duration} or null. Only set in the first instance.

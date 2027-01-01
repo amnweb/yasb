@@ -2,12 +2,15 @@
 
 #include "services/glazewm/glazewm_client.h"
 
+#include <QtQmlIntegration/qqmlintegration.h>
+
 #include <memory>
 
 // The base class of the GlazeWM types for QML. All objects with the same query share one connection.
 class GlazewmConnection : public QObject
 {
     Q_OBJECT
+    QML_ANONYMOUS
     Q_PROPERTY(QString serverUri MEMBER m_serverUri NOTIFY serverUriChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY connectionChanged)
 

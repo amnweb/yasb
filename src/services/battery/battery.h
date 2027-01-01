@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QVariantMap>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // {percent, charging, pluggedIn, timeRemaining, timeUnlimited, timeUnknown, timeText, timeNatural, rate, voltage,
 // capacity, fullCapacity, designedCapacity, temperature, cycleCount, health, chemistry}. All values after timeNatural
@@ -12,6 +13,7 @@
 class BatteryMonitor : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(bool available READ available NOTIFY dataChanged)
     Q_PROPERTY(QVariantMap data READ data NOTIFY dataChanged)
     Q_PROPERTY(int updateInterval READ updateInterval WRITE setUpdateInterval NOTIFY updateIntervalChanged)

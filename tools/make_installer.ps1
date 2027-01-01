@@ -15,6 +15,7 @@ $wixVersion = "5.0.2"
 $root = Split-Path $PSScriptRoot
 $build = "$root/build/$Preset"
 $files = "$build/installer/files"
+$isArm = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq "Arm64"
 . "$PSScriptRoot/environment.ps1"
 
 function Invoke-Tool([string] $program) {
@@ -27,9 +28,6 @@ if ($Step -ne "pack") {
     if (Test-Path $files) { Remove-Item $files -Recurse -Force }
     Invoke-Tool cmake --install $build --prefix $files | Out-Null
     & "$PSScriptRoot/check_files.ps1" $files
-    if (-not (Test-Path "$files/lib/plugins/imageformats/qwebp.dll")) {
-        Write-Warning "WebP pictures won't show: add 'Qt Image Formats' in Qt's maintenance tool, then build again."
-    }
 }
 
 if ($Step -ne "files") {

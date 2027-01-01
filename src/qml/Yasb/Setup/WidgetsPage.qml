@@ -4,7 +4,7 @@ import QtQml.Models
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Yasb.Cloud
+import Yasb.AppWindow
 
 // The widgets on the bar, grouped by position
 SetupPage {

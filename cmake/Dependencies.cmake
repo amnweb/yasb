@@ -3,29 +3,14 @@
 #   yasb_dependencies        what YASB links
 #   yasb_test_dependencies   what the tests link besides
 
-# Qt. The environment variable QT_DIR names its folder if it isn't in C:/Qt, such as D:/Qt/<version>/msvc2022_64.
+# Qt. CMake finds it through CMAKE_PREFIX_PATH, see docs/Contributing.md.
 set(YASB_QT_VERSION 6.12.1)
-if(DEFINED ENV{QT_DIR})
-    get_filename_component(YASB_QT_DIR "$ENV{QT_DIR}" ABSOLUTE)
-elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "ARM64")
-    set(YASB_QT_DIR "C:/Qt/${YASB_QT_VERSION}/msvc2022_arm64")
-else()
-    set(YASB_QT_DIR "C:/Qt/${YASB_QT_VERSION}/msvc2022_64")
-endif()
-list(PREPEND CMAKE_PREFIX_PATH ${YASB_QT_DIR})
-# CMake keeps the Qt it found first
-if(Qt6_DIR AND NOT Qt6_DIR STREQUAL "${YASB_QT_DIR}/lib/cmake/Qt6")
-    message(FATAL_ERROR "This build uses Qt from ${Qt6_DIR}, but it should be ${YASB_QT_DIR}. "
-                        "Delete the folder ${CMAKE_BINARY_DIR} and build again.")
-endif()
 # Only a static Qt links its QML plugins. Without this, CMake looks for all of them, and warns of one that needs a
 # part of Qt that isn't installed. For the same reason programs use add_executable: qt_add_executable searches the QML
 # files for plugins to link.
 set(QT_SKIP_AUTO_QML_PLUGIN_INCLUSION ON)
-# The contract test looks types up with a private class
-set(QT_NO_PRIVATE_MODULE_WARNING ON)
-find_package(Qt6 6.12 REQUIRED
-    COMPONENTS Core Gui Network Qml QmlPrivate Quick QuickControls2 Svg Test WebSockets)
+find_package(Qt6 ${YASB_QT_VERSION} REQUIRED
+    COMPONENTS Core Gui Network Qml Quick QuickControls2 Svg Test WebSockets)
 qt_standard_project_setup(REQUIRES 6.12)
 
 include(FetchContent)
@@ -88,4 +73,4 @@ target_link_libraries(yasb_dependencies INTERFACE
     ws2_32 wuguid)
 
 add_library(yasb_test_dependencies INTERFACE)
-target_link_libraries(yasb_test_dependencies INTERFACE Qt6::Test Qt6::QmlPrivate)
+target_link_libraries(yasb_test_dependencies INTERFACE Qt6::Test)

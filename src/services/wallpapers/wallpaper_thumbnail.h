@@ -4,11 +4,13 @@
 #include <QSize>
 #include <QTimer>
 #include <QUrl>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // A thumbnail of a wallpaper as a file for QML. It is created in the background and stored in the cache.
 class WallpaperThumbnail : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QString path MEMBER m_path NOTIFY pathChanged)
     // In pixels
     Q_PROPERTY(QSize size MEMBER m_size NOTIFY sizeChanged)

@@ -56,6 +56,11 @@ std::optional<int> addons::versionIn(const QJsonObject &data)
     return number >= 0 && number == int(number) ? std::optional(int(number)) : std::nullopt;
 }
 
+std::optional<addons::Type> addons::typeIn(const QJsonObject &data)
+{
+    return typeNamed(data[u"type"_s].toString());
+}
+
 addons::Repository::Repository(Web web)
     : m_web(std::move(web))
     , m_source(rawUrl())
@@ -145,7 +150,7 @@ QByteArray addons::Repository::kept(const QString &url, const QString &file, std
     return data;
 }
 
-QVariantMap addons::Repository::popularity() const
+QHash<QString, addons::Popularity> addons::Repository::popularity() const
 {
     const auto addonsIn = [](const QByteArray &data) {
         const QJsonObject summary = objectIn(data, u"summary.json"_s);
@@ -154,10 +159,10 @@ QVariantMap addons::Repository::popularity() const
         return summary[u"addons"_s].toObject();
     };
     const QJsonObject counts = addonsIn(kept(MIRROR + u"/summary.json"_s, u"addons/summary.json"_s, 12h, addonsIn));
-    QVariantMap popular;
+    QHash<QString, Popularity> popular;
     for (auto addon = counts.begin(); addon != counts.end(); ++addon) {
-        popular.insert(addon.key(), QVariantMap{{u"week"_s, addon.value()[u"last_7_days"_s].toInt()},
-                                                {u"month"_s, addon.value()[u"last_30_days"_s].toInt()}});
+        popular.insert(addon.key(), {.week = addon.value()[u"last_7_days"_s].toInt(),
+                                     .month = addon.value()[u"last_30_days"_s].toInt()});
     }
     return popular;
 }

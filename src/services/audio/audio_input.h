@@ -4,11 +4,13 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The default microphone with its level, and a list of all other microphones
 class AudioInput : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(bool available READ available NOTIFY deviceChanged)
     Q_PROPERTY(QString deviceName READ deviceName NOTIFY deviceChanged)
     // [{id, name, current}]

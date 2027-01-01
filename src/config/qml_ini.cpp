@@ -7,8 +7,7 @@
 
 QString writeQmlIni(const QString &folder)
 {
-    const QStringList importPaths = {QLibraryInfo::path(QLibraryInfo::QmlImportsPath), paths::qmlDir(),
-                                     paths::qmlTypesDir()};
+    const QStringList importPaths = {QLibraryInfo::path(QLibraryInfo::QmlImportsPath), paths::qmlModulesDir()};
     static constexpr std::pair<const char *, const char *> files[] = {
         {".qmlls.ini", "importPaths"},
         {".qmllint.ini", "AdditionalQmlImportPaths"},

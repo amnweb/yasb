@@ -292,7 +292,7 @@ private Q_SLOTS:
         m_server.reset();
         GitHubNotifications widget;
         widget.setToken(TOKEN);
-        QTRY_COMPARE_WITH_TIMEOUT(widget.error(), u"Could not connect to GitHub."_s, 10000);
+        QTRY_COMPARE(widget.error(), u"Could not connect to GitHub."_s);
     }
     void anAnswerThatIsNoListIsTold()
     {

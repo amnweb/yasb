@@ -2,11 +2,14 @@
 
 #include <QObject>
 #include <QTimer>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // Energy Saver, shared by all widgets. It was called Battery Saver before Windows 11 24H2.
 class EnergySaver : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(bool active READ active NOTIFY activeChanged)
 
 public:

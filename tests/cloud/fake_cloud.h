@@ -27,7 +27,7 @@ public:
 
     cloud::Outside outside()
     {
-        return {.server = {m_http.url(), std::chrono::seconds(2), std::chrono::milliseconds(20)},
+        return {.server = {m_http.url(), patience, std::chrono::milliseconds(20)},
                 .bar = bar.process(),
                 // Called on a background thread
                 .setSchedule =
@@ -99,6 +99,9 @@ public:
     int polls = 0;
     // The number of backups per page
     int pageSize = 50;
+
+    // How long YASB waits for a response
+    std::chrono::milliseconds patience = LONGEST_WAIT;
 
     FakeBar bar;
     QList<bool> scheduled;

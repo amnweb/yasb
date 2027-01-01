@@ -5,11 +5,13 @@
 #include <QObject>
 #include <QTimer>
 #include <QVariantMap>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The keyboard layout of the active window and the list of installed layouts. It can also switch the layout.
 class KeyboardLanguage : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // How often to check the layout and Caps Lock, in milliseconds
     Q_PROPERTY(int updateInterval READ updateInterval WRITE setUpdateInterval NOTIFY updateIntervalChanged)
     // {language_code, iso_language_code, country_code, full_name, native_country_name, native_lang_name, layout_name,

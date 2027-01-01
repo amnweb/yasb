@@ -1,11 +1,13 @@
 #pragma once
 
 #include <QObject>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The light and dark mode of Windows for QML. Provides the current mode and can change it.
 class WindowsTheme : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(bool dark READ dark NOTIFY darkChanged)
 
 public:

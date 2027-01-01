@@ -3,12 +3,14 @@
 #include <QObject>
 #include <QTimer>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The battery history of the last hours. It is loaded when the object is created, when a property changes and by
 // refresh().
 class BatteryHistory : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // Up to one week
     Q_PROPERTY(int hours READ hours WRITE setHours NOTIFY hoursChanged)
     // Whether to include energy used while plugged in. The Windows settings only show the usage on battery.

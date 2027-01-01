@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <optional>
 
@@ -14,6 +15,7 @@
 class ActiveWindowTracker : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // If monitorExclusive is set, only windows on this screen are used
     Q_PROPERTY(QString screenName MEMBER m_screenName NOTIFY settingsChanged)
     Q_PROPERTY(bool monitorExclusive MEMBER m_monitorExclusive NOTIFY settingsChanged)

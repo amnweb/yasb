@@ -39,7 +39,7 @@ private Q_SLOTS:
         const QImage blank = ask(IconSource::file(explorer), 24);
         QCOMPARE(blank.size(), QSize(24, 24));
         QVERIFY(icons::drawnArea(blank).isEmpty());
-        QVERIFY(changed.wait());
+        QVERIFY(changed.wait(testkit::LONGEST_WAIT));
         QVERIFY(IconService::instance().revision() > revision);
         const QImage icon = ask(IconSource::file(explorer), 24);
         QCOMPARE(icon.size(), QSize(24, 24));

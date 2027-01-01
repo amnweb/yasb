@@ -1,5 +1,5 @@
 name: Set up Qt
-description: Gets the Qt that cmake/Dependencies.cmake names, for the runner's architecture. CMake finds it through QT_DIR.
+description: Gets the Qt that cmake/Dependencies.cmake names, for the runner's architecture. CMake finds it through CMAKE_PREFIX_PATH.
 
 runs:
   using: composite
@@ -29,4 +29,4 @@ runs:
       shell: pwsh
       env:
         FOLDER: ${{ steps.qt.outputs.qt-root-dir }}
-      run: '"QT_DIR=$env:FOLDER" >> $env:GITHUB_ENV'
+      run: '"CMAKE_PREFIX_PATH=$env:FOLDER" >> $env:GITHUB_ENV'

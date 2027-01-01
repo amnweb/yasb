@@ -2,14 +2,32 @@
 
 #include <QAbstractListModel>
 #include <QList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <algorithm>
 #include <functional>
 
+// What QML knows about every RowList, because Qt can't register templates
+class RowModel : public QAbstractListModel
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("RowModel is created by YASB")
+    Q_PROPERTY(int count READ count NOTIFY countChanged)
+
+public:
+    using QAbstractListModel::QAbstractListModel;
+
+    int count() const { return rowCount(); }
+
+Q_SIGNALS:
+    void countChanged();
+};
+
 // A list model for QML. Rows are identified by their first role, for example an address. An update only changes rows
 // that are different, so that delegates that are open or dragged are kept.
 template<typename Row>
-class RowList : public QAbstractListModel
+class RowList : public RowModel
 {
 public:
     struct Role
@@ -19,7 +37,7 @@ public:
         std::function<QVariant(const Row &)> value;
     };
 
-    int rowCount(const QModelIndex &parent = {}) const override { return parent.isValid() ? 0 : count(); }
+    int rowCount(const QModelIndex &parent = {}) const override { return parent.isValid() ? 0 : int(m_rows.size()); }
 
     QHash<int, QByteArray> roleNames() const override
     {
@@ -37,18 +55,16 @@ public:
         return m_roles[position].value(m_rows[index.row()]);
     }
 
-    int count() const { return int(m_rows.size()); }
     const QList<Row> &rows() const { return m_rows; }
 
 protected:
     RowList(QList<Role> roles, QObject *parent)
-        : QAbstractListModel(parent)
+        : RowModel(parent)
         , m_roles(std::move(roles))
     {
     }
 
-    // Returns whether the number of rows has changed
-    bool replaceRows(const QList<Row> &rows)
+    void replaceRows(const QList<Row> &rows)
     {
         const qsizetype before = m_rows.size();
         const auto key = [this](const Row &row) { return m_roles.first().value(row); };
@@ -77,7 +93,8 @@ protected:
                 emit dataChanged(index(row), index(row));
             }
         }
-        return m_rows.size() != before;
+        if (m_rows.size() != before)
+            emit countChanged();
     }
 
 private:

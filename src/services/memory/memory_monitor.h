@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QVariantMap>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // In bytes
 struct MemoryReading
@@ -19,6 +20,7 @@ struct MemoryReading
 class MemoryMonitor : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QVariantMap data READ data NOTIFY dataChanged)
     Q_PROPERTY(int updateInterval READ updateInterval WRITE setUpdateInterval NOTIFY updateIntervalChanged)
 

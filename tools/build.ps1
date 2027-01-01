@@ -27,7 +27,9 @@ try {
         cmake --preset $Preset @options
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     }
-    cmake --build --preset $Preset
+    # Without the tests it starts much sooner
+    $target = $Run -and -not ($Test -or $Installer) ? "yasb_qt" : "all"
+    cmake --build --preset $Preset --target $target
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     if ($Test) {
         ctest --preset $Preset --output-junit tests.xml

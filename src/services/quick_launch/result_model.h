@@ -3,11 +3,14 @@
 #include "services/quick_launch/search_result.h"
 
 #include <QAbstractListModel>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The results as a model for a ListView
 class ResultModel : public QAbstractListModel
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("ResultModel is created by YASB")
 
 public:
     explicit ResultModel(QObject *parent = nullptr);

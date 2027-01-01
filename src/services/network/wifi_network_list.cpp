@@ -21,6 +21,5 @@ void WifiNetworkList::update(QList<WifiNetwork> networks)
     std::ranges::stable_sort(networks, {}, [](const WifiNetwork &network) {
         return std::tuple(!network.connected, network.ssid.isEmpty(), -network.quality);
     });
-    if (replaceRows(networks))
-        emit countChanged();
+    replaceRows(networks);
 }

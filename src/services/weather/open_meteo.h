@@ -1,5 +1,6 @@
 #pragma once
 
+#include "services/weather/weather_data.h"
 #include "services/weather/weather_places.h"
 
 #include <functional>
@@ -8,17 +9,20 @@
 // The free weather API of open-meteo.com
 namespace openmeteo {
 
-// The name of a value in QML and in the API
+// A value of an hour or a day, with its name in QML and in the API
+template<typename T>
 struct Field
 {
     const char16_t *name;
     const char16_t *source;
+    // Null for values that aren't numbers
+    WeatherNumber T::*number = nullptr;
 };
 
 // All values that YASB requests
-std::span<const Field> currentFields();
-std::span<const Field> hourlyFields();
-std::span<const Field> dailyFields();
+std::span<const Field<WeatherNow>> currentFields();
+std::span<const Field<WeatherHour>> hourlyFields();
+std::span<const Field<WeatherDay>> dailyFields();
 
 // The response data, or an error message for the user
 struct Answer

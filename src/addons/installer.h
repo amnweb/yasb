@@ -8,17 +8,34 @@ namespace addons {
 struct Installed
 {
     QString id;
-    // widget, theme, layout or config
-    QString type;
+    Type type;
     QString folder;
 };
 
 struct Newer
 {
+    enum Reason { UpToDate, Disabled, Skipped };
+
     // The version an update would install, or 0 if there is none
     int version = 0;
-    // Why there is no update, for example because the addon is up to date
+    // Why there is no update, also as a text for the user
+    Reason reason = UpToDate;
+    QString why = u"up to date"_s;
+};
+
+struct Updated
+{
+    // The version that was installed, or 0 if it was skipped
+    int version = 0;
+    // Why it was skipped
     QString why = {};
+    // Settings in the user's copy of a built-in widget that the new version no longer has
+    QStringList removedSettings = {};
+    // For a config, the path of the ZIP file with the user's old config
+    QString backup = {};
+
+    // For example "updated to v2"
+    QString text() const;
 };
 
 // Installs and updates widgets, themes, layouts and configs. They can come from the addons repository, from a GitHub
@@ -46,8 +63,8 @@ public:
     void checkNotOfficial(const QJsonObject &manifest);
 
     Newer newer(const QString &folder, const QJsonObject &manifest);
-    // Installs the update found by newer. Returns a message, for example "updated to v2".
-    QString update(const QString &folder, const QJsonObject &manifest);
+    // Installs the update found by newer
+    Updated update(const QString &folder, const QJsonObject &manifest);
     // Whether there is an open issue for the installed version
     bool hasKnownProblems(const QJsonObject &manifest);
 
@@ -63,7 +80,7 @@ private:
 QString cleanLink(const QString &link);
 
 // The target folder of an addon. Configs go to the config folder, everything else has its own folder.
-QString folderFor(const QString &id, const QString &type);
+QString folderFor(const QString &id, Type type);
 // Everything that was installed from the addons repository, from GitHub or from YASB. Doesn't include the user's own
 // widgets.
 QList<Installed> installed();

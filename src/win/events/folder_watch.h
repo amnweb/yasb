@@ -8,6 +8,7 @@
 namespace win {
 
 // Watches a folder for changes. changed is called on this thread with the full path of every changed file or folder.
+// QFileSystemWatcher doesn't watch subfolders.
 class FolderWatch
 {
 public:

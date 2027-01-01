@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QVariant>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class ProgramRun;
 
@@ -44,6 +45,7 @@ class ProgramRun;
 class Process : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // A command line, or a list with the program and its arguments
     Q_PROPERTY(QVariant command READ command WRITE setCommand NOTIFY settingsChanged)
     // Whether to run a command line with cmd.exe, which is needed for pipes and commands such as echo

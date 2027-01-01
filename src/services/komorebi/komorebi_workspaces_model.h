@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <memory>
 
@@ -11,6 +12,7 @@ class KomorebiFeed;
 class KomorebiWorkspacesModel : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // The screen of the bar. If it is empty, the primary screen is used.
     Q_PROPERTY(QString screenName MEMBER m_screenName NOTIFY settingsChanged)
     // Which workspaces show the icons of their windows: {enabledPopulated, enabledActive, maxIcons, hideDuplicates,

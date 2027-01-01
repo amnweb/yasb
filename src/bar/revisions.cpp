@@ -6,7 +6,7 @@ namespace {
 
 QUrl numbered(const QString &path, int number)
 {
-    QUrl url = QUrl::fromLocalFile(path);
+    QUrl url = paths::url(path);
     if (number > 0)
         url.setQuery(u"revision=%1"_s.arg(number));
     return url;

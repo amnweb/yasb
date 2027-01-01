@@ -52,7 +52,6 @@ QString imageUrl(const QString &icon)
 
 QString quickLaunchIcon(const QString &name)
 {
-    static const QString folder = QUrl::fromLocalFile(paths::qmlDir()).toString()
-                                  + u"/Yasb/Widgets/QuickLaunch/icons/"_s;
+    static const QString folder = paths::url(paths::qmlDir()).toString() + u"/Yasb/Widgets/QuickLaunch/icons/"_s;
     return folder + name + u".svg"_s;
 }

@@ -341,13 +341,11 @@ private Q_SLOTS:
             std::thread([&] { stop.request_stop(); }).join();
             return testkit::HttpResponse{0};
         };
-        const QElapsedTimer timer = [] {
-            QElapsedTimer started;
-            started.start();
-            return started;
-        }();
+        QElapsedTimer timer;
+        timer.start();
         QVERIFY_THROWS_EXCEPTION(background::Cancelled, cloud::backUp(api, {}, cloud::UNLIMITED, pc.status()));
-        QVERIFY(timer.elapsed() < 1500);
+        // It doesn't wait for the response
+        QVERIFY(timer.durationElapsed() < pc.server.patience);
         QCOMPARE(entriesIn(cloud::dataPath()), (QStringList{u"session.bin"_s, u"vault.bin"_s}));
     }
 
@@ -367,8 +365,6 @@ private Q_SLOTS:
         QCOMPARE(errorOf(), QString());
         response = {500, "<html>"};
         QCOMPARE(errorOf(), u"500 server_error Unexpected server response (500)"_s);
-        response = {0};
-        QCOMPARE(errorOf(), u"0 timeout The server did not respond in time"_s);
         response = FakeCloud::error(409, u"quota"_s, u"Your storage is full"_s);
         QCOMPARE(errorOf(), u"409 quota Your storage is full"_s);
         // Don't follow a redirect to another server, because it would receive the token
@@ -384,6 +380,14 @@ private Q_SLOTS:
         pc.server.tokens.clear();
         QCOMPARE(errorOf(), u"401 unauthenticated Session has expired"_s);
         QVERIFY(!cloud::Session().load());
+
+        // The server never responds
+        response = {0};
+        pc.server.patience = std::chrono::milliseconds(200);
+        FakeCloud::signIn();
+        cloud::Session impatient(pc.server.outside().server);
+        impatient.load();
+        QCOMPARE(failureOf([&] { cloud::Api(impatient).account(); }), u"The server did not respond in time"_s);
 
         QTcpServer unused;
         unused.listen(QHostAddress::LocalHost);

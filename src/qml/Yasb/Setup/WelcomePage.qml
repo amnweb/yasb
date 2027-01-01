@@ -5,7 +5,7 @@ import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
 import Yasb
-import Yasb.Cloud
+import Yasb.AppWindow
 
 // The first page. It also tells the user what has to be fixed before the setup: a YASB 2 config or a missing icon font.
 Item {

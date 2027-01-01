@@ -4,11 +4,13 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The default output device with its volume, the other output devices and the apps that play sound
 class AudioOutput : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(bool available READ available NOTIFY deviceChanged)
     Q_PROPERTY(QString deviceName READ deviceName NOTIFY deviceChanged)
     // [{id, name, current}]

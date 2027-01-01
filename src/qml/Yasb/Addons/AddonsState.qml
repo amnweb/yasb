@@ -7,8 +7,8 @@ QtObject {
     id: state
 
     required property Addons addons
-    // Cached here, because every access to addons.addons or addons.popular copies the whole list from C++
     readonly property var allAddons: addons.addons
+    // Cached here, because every access to addons.popular converts the whole map from C++
     readonly property var popular: addons.popular
     // all, widget, theme, layout, config, help or installed
     property string section: "all"

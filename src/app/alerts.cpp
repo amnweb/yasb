@@ -1,6 +1,5 @@
 #include "app/alerts.h"
 
-#include "core/paths.h"
 #include "win/windows.h"
 
 #include <QEventLoop>
@@ -24,7 +23,8 @@ void show(const QString &title, const QString &message, const QString &details, 
             open->close();
     }
     auto engine = std::make_unique<QQmlEngine>();
-    QQmlComponent component(engine.get(), QUrl::fromLocalFile(paths::qmlDir() + u"/Yasb/Common/AlertDialog.qml"_s));
+    QQmlComponent component(engine.get());
+    component.loadFromModule("Yasb.Common", "AlertDialog");
     std::unique_ptr<QObject> created(component.createWithInitialProperties(
         {{u"heading"_s, title}, {u"message"_s, message}, {u"details"_s, details}}));
     auto *dialog = qobject_cast<QWindow *>(created.get());

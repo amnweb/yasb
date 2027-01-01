@@ -1,6 +1,6 @@
 #include "support/testing.h"
 
-#include "qml_types/markdown.h"
+#include "core/markdown.h"
 
 #include <QTextBlock>
 #include <QTextTable>
@@ -92,7 +92,6 @@ private Q_SLOTS:
     {
         testkit::failOnWarnings();
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         QQmlComponent component(&engine);
         component.setData("import Yasb.Common\nMarkdownView { width: 300; markdown: '# Title\\n\\nText' }", {});
         const std::unique_ptr<QObject> view(component.create());

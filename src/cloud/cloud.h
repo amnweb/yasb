@@ -10,6 +10,7 @@
 #include <QElapsedTimer>
 #include <QUrl>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <memory>
 #include <optional>
@@ -18,6 +19,8 @@
 class Cloud : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Cloud is created by YASB")
     Q_PROPERTY(QString iconUrl READ iconUrl CONSTANT)
     Q_PROPERTY(QString termsUrl READ termsUrl CONSTANT)
     Q_PROPERTY(QString privacyUrl READ privacyUrl CONSTANT)

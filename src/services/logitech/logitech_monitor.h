@@ -5,12 +5,14 @@
 
 #include <QElapsedTimer>
 #include <QTimer>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The battery levels of the wireless Logitech devices
 class LogitechMonitor : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(LogitechDeviceList *devices READ devices CONSTANT)
+    QML_ELEMENT
+    Q_PROPERTY(RowModel *devices READ devices CONSTANT)
     // True from refresh() until all devices have responded
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
 

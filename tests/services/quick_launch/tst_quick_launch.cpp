@@ -5,6 +5,7 @@
 #include "icons/icon_provider.h"
 #include "services/quick_launch/launcher.h"
 
+#include <QQmlFile>
 #include <QQmlEngine>
 
 using testkit::Launcher;
@@ -35,7 +36,7 @@ private Q_SLOTS:
         int count = 0;
         for (const auto &file : files) {
             for (const auto &match : names.globalMatch(QString::fromUtf8(testkit::read(file.filePath())))) {
-                const QString path = QUrl(quickLaunchIcon(match.captured(1))).toLocalFile();
+                const QString path = QQmlFile::urlToLocalFileOrQrc(QUrl(quickLaunchIcon(match.captured(1))));
                 QVERIFY2(QFileInfo::exists(path), qPrintable(path));
                 ++count;
             }
@@ -155,7 +156,6 @@ private Q_SLOTS:
     void theWidgetSearches()
     {
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         addImageProviders(&engine);
         m_home.widget(u"test.Finder"_s, "import QtQuick\nimport Yasb.Widgets\nQuickLaunch { settings { homePage: true; "
                                         "calculator.enabled: true; webSearch { enabled: true; prefix: '??' } } }");

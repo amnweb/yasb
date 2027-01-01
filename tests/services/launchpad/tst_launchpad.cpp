@@ -227,7 +227,6 @@ private Q_SLOTS:
         testkit::failOnWarnings();
         m_start->show(APPS);
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         addImageProviders(&engine);
         BarManager bars(config::validate(YamlValue::parse("bars: {a: {widgets: {center: [Launchpad]}}}")), &engine);
         bars.createBars();

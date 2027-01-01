@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QVariantList>
 #include <QWindow>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class WindowTracker;
 
@@ -11,6 +12,7 @@ class WindowTracker;
 class WindowList : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // Sorted from front to back: {hwnd, appId, title, icon, process, className, active, flashing, minimized, cloaked,
     // canMinimize}. Cloaked windows are on other virtual desktops.
     Q_PROPERTY(QVariantList windows READ windows NOTIFY windowsChanged)

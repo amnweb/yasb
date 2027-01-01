@@ -1,4 +1,0 @@
-module Yasb
-typeinfo plugins.qmltypes
-depends QtQml 2.0
-depends QtQuick 2.0

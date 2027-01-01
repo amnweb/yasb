@@ -5,11 +5,13 @@
 #include <QPointer>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // Adds blur behind an item in a popup window if the bar has a backdrop
 class Backdrop : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QQuickItem *item READ item WRITE setItem NOTIFY itemChanged)
     // The bar whose backdrop setting is used
     Q_PROPERTY(QQuickWindow *bar READ bar WRITE setBar NOTIFY barChanged)

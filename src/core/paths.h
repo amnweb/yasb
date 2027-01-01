@@ -7,13 +7,17 @@ namespace paths {
 
 // The folder that contains yasb.exe
 QString programDir();
-// Next to the program if it is installed, or in the source tree during development
+// YASB's QML files, which are inside the program
 QString qmlDir();
-QString qmlTypesDir();
+// The address of a file on disk or inside the program
+QUrl url(const QString &path);
+// The folder with the same QML modules on disk, for editors and for copies of widgets
+QString qmlModulesDir();
 // Whether this program is installed, or was started from the build folder
 bool isInstalled();
 // The folder with the DLLs of YASB and Qt
 QString librariesDir();
+// Next to the program if it is installed, or in the source tree during development
 QString assetsDir();
 QString appIcon();
 QString appIconTransparent();

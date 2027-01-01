@@ -5,6 +5,7 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 struct DriveReading
 {
@@ -28,6 +29,7 @@ struct DriveReading
 class DiskMonitor : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QVariantList drives READ drives NOTIFY drivesChanged)
     Q_PROPERTY(int updateInterval READ updateInterval WRITE setUpdateInterval NOTIFY updateIntervalChanged)
 

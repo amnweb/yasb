@@ -1,4 +1,4 @@
-#include "qml_types/file_store.h"
+#include "config/file_store.h"
 
 #include "config/widget_files.h"
 #include "core/paths.h"

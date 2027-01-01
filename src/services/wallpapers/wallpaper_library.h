@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QStringList>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class WallpaperChanger;
 
@@ -11,6 +12,7 @@ class WallpaperChanger;
 class WallpaperLibrary : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // Subfolders are included. If it is empty, the Pictures folder is used.
     Q_PROPERTY(QStringList folders MEMBER m_folders NOTIFY foldersChanged)
     // The effect that is played before the wallpaper is changed, or an empty string

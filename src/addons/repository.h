@@ -1,10 +1,10 @@
 #pragma once
 
+#include "addons/addon.h"
 #include "addons/web.h"
 
-#include <QJsonObject>
+#include <QHash>
 #include <QMap>
-#include <QVariantMap>
 
 #include <mutex>
 #include <variant>
@@ -17,6 +17,8 @@ QString repositoryName();
 QString disabledText();
 // Reads the version from a manifest or from index.json
 std::optional<int> versionIn(const QJsonObject &data);
+// Reads the type from a manifest or from index.json. Returns nothing if this version of YASB doesn't know it.
+std::optional<Type> typeIn(const QJsonObject &data);
 
 // The addons repository on GitHub. If GitHub can't be reached or its rate limit is exceeded, YASB's mirror is used. All
 // functions block while they wait for the server and throw background::Failure on errors. They can be called from any
@@ -37,8 +39,8 @@ public:
     QByteArray download(const QString &url) const { return m_web.download(url); }
     void post(const QString &url, const QByteArray &json) const { m_web.post(url, json); }
 
-    // Installs per addon in the last 7 and 30 days, as {id: {week, month}}
-    QVariantMap popularity() const;
+    // By the ID of the addon
+    QHash<QString, Popularity> popularity() const;
     // Installs and updates per addon and day, and when they were counted
     QJsonObject statistics() const;
     // The path of the author's avatar

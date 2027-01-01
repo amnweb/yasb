@@ -4,6 +4,10 @@
 #include "support/fake_http.h"
 #include "support/testing.h"
 
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQmlExpression>
+
 namespace {
 
 const QVariantMap BERLIN{{u"name"_s, u"Berlin"_s},     {u"latitude"_s, 52.52},          {u"longitude"_s, 13.41},
@@ -24,13 +28,13 @@ QJsonObject forecast(bool imperial = false)
     for (int hour = 0; hour < 48; ++hour)
         times.append(u"2026-11-0%1T%2:00"_s.arg(3 + hour / 24).arg(hour % 24, 2, 10, u'0'));
     QJsonObject current{{u"time"_s, u"2026-11-03T14:15"_s}};
-    for (const openmeteo::Field &field : openmeteo::currentFields())
+    for (const auto &field : openmeteo::currentFields())
         current[QString(field.source)] = 1.5;
     QJsonObject hourly{{u"time"_s, times}};
-    for (const openmeteo::Field &field : openmeteo::hourlyFields())
+    for (const auto &field : openmeteo::hourlyFields())
         hourly[QString(field.source)] = repeated(0, 48);
     QJsonObject daily{{u"time"_s, QJsonArray{u"2026-11-03"_s, u"2026-11-04"_s}}};
-    for (const openmeteo::Field &field : openmeteo::dailyFields())
+    for (const auto &field : openmeteo::dailyFields())
         daily[QString(field.source)] = QJsonArray{1.5, 2.5};
 
     current[u"temperature_2m"_s] = 12.4;
@@ -74,11 +78,6 @@ QJsonObject forecast(bool imperial = false)
 WeatherModel model(const WeatherStyle &style = {u"metric"_s, 7, false, u"24h"_s}, bool imperial = false)
 {
     return *WeatherModel::from(forecast(imperial), style, *WeatherPlace::from(BERLIN));
-}
-
-QVariantMap at(const QVariantList &list, qsizetype index)
-{
-    return list.at(index).toMap();
 }
 
 } // namespace
@@ -130,29 +129,74 @@ private Q_SLOTS:
         QCOMPARE(values[u"location"_s], u"Berlin"_s);
         QCOMPARE(values[u"is_day"_s], u"Day"_s);
         QCOMPARE(values[u"sunrise"_s], u"07:01"_s);
-        QCOMPARE(model().condition, u"rainyDay"_s);
+        QCOMPARE(model().current.condition, u"rainyDay"_s);
     }
 
     void daysAndHoursHaveTextBesideEachNumber()
     {
         const WeatherModel shown = model();
         QCOMPARE(shown.days.size(), 2);
-        QCOMPARE(at(shown.days, 0)[u"weekday"_s], 2);
-        QCOMPARE(at(shown.days, 0)[u"high"_s], 13.6);
-        QCOMPARE(at(shown.days, 1)[u"condition"_s], u"cloudyDay"_s);
+        QCOMPARE(shown.days[0].weekday, 2);
+        QCOMPARE(shown.days[0].high.value, 13.6);
+        QCOMPARE(shown.days[1].condition, u"cloudyDay"_s);
         // Open-Meteo returned no value
-        QCOMPARE(at(shown.days, 1)[u"lowText"_s], u"--"_s);
+        QVERIFY(!shown.days[1].low.value);
+        QCOMPARE(shown.days[1].lowText, u"--"_s);
         QCOMPARE(shown.hours.size(), 2);
-        const QVariantList today = shown.hours[0].toList();
+        const QList<WeatherHour> today = shown.hours[0];
         QCOMPARE(today.size(), 24);
-        QCOMPARE(at(today, 14)[u"rainChance"_s], 60);
-        QCOMPARE(at(today, 14)[u"snowChance"_s], 0);
-        QCOMPARE(at(today, 20)[u"snowChance"_s], 55);
-        QCOMPARE(at(today, 20)[u"condition"_s], u"snowyNight"_s);
-        QVERIFY(at(today, 14)[u"now"_s].toBool() && !at(today, 13)[u"now"_s].toBool());
+        QCOMPARE(today[14].rainChance, 60);
+        QCOMPARE(today[14].snowChance, 0);
+        QCOMPARE(today[20].snowChance, 55);
+        QCOMPARE(today[20].condition, u"snowyNight"_s);
+        QVERIFY(today[14].isNow && !today[13].isNow);
         QCOMPARE(shown.upcoming.size(), 24);
-        QCOMPARE(at(shown.upcoming, 0)[u"time"_s], u"2026-11-03T14:00"_s);
-        QCOMPARE(at(shown.upcoming, 23)[u"timeText"_s], u"13:00"_s);
+        QCOMPARE(shown.upcoming[0].time, u"2026-11-03T14:00"_s);
+        QCOMPARE(shown.upcoming[23].timeText, u"13:00"_s);
+    }
+
+    // What the widgets of users do with the forecast
+    void theForecastInQml_data()
+    {
+        QTest::addColumn<QString>("code");
+        QTest::addColumn<QString>("expected");
+        const auto row = [](const char *name, const QString &code, const QString &expected) {
+            QTest::newRow(name) << code << expected;
+        };
+        row("number", u"weather.current.temperature"_s, u"12.4"_s);
+        row("number of the day", u"weather.days[0].high + 1"_s, u"14.6"_s);
+        row("missing number", u"weather.days[1].low === null"_s, u"true"_s);
+        row("missing number with a default", u"weather.days.map(day => day.low ?? 0).join()"_s, u"7.2,0"_s);
+        row("finite numbers", u"weather.days.map(day => day.low).filter(Number.isFinite).length"_s, u"1"_s);
+        row("name in a variable", u"['high', 'text'].map(name => weather.days[0][name]).join()"_s,
+            u"13.6,Slight rain"_s);
+        row("day without hours", u"(weather.hours[5] ?? []).length"_s, u"0"_s);
+        row("hour of a day", u"weather.hours[1][3].time"_s, u"2026-11-04T03:00"_s);
+        row("all hours", u"[].concat(...weather.hours).length"_s, u"48"_s);
+        row("current hour", u"weather.hours[0].findIndex(hour => hour.now)"_s, u"14"_s);
+        row("every second hour", u"weather.upcoming.filter((hour, index) => index % 2 === 0).slice(0, 8).length"_s,
+            u"8"_s);
+        row("copy", u"Object.assign({}, weather.days[0], {more: 1}).highText"_s, u"13.6°C"_s);
+        row("names", u"Object.keys(weather.upcoming[0]).includes('dewPoint')"_s, u"true"_s);
+        row("unit", u"weather.unitLabels.windSpeed"_s, u"km/h"_s);
+        row("before the forecast", u"empty.current.temperature ?? '--'"_s, u"--"_s);
+        row("day before the forecast", u"(empty.days[0]?.text ?? '') + empty.days.length"_s, u"0"_s);
+    }
+    void theForecastInQml()
+    {
+        QFETCH(const QString, code);
+        WeatherForecast weather, empty;
+        empty.setLocationId(u"other"_s);
+        QTest::qWait(20);
+        weather.setLocation(BERLIN);
+        QTRY_VERIFY(weather.ready());
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty(u"weather"_s, &weather);
+        engine.rootContext()->setContextProperty(u"empty"_s, &empty);
+        QQmlExpression expression(engine.rootContext(), nullptr, u"String(%1)"_s.arg(code));
+        const QString result = expression.evaluate().toString();
+        QVERIFY2(!expression.hasError(), qPrintable(expression.error().toString()));
+        QTEST(result, "expected");
     }
 
     void imperialWholeDegreesAndA12HourClock()
@@ -163,7 +207,7 @@ private Q_SLOTS:
         QCOMPARE(shown.values[u"precipitation"_s], u"1.5 in"_s);
         QCOMPARE(shown.values[u"sunrise"_s], u"7:01 AM"_s);
         QCOMPARE(shown.values[u"sunset"_s], u"4:40 PM"_s);
-        QCOMPARE(shown.condition, u"clearNight"_s);
+        QCOMPARE(shown.current.condition, u"clearNight"_s);
         QCOMPARE(shown.days.size(), 1);
     }
 
@@ -340,7 +384,7 @@ private Q_SLOTS:
         QCOMPARE(m_server->requests[0].query(u"name"_s), u"Paris"_s);
         weather.search(u"Paris, ile"_s);
         QTRY_COMPARE(weather.searchResults().size(), 1);
-        QCOMPARE(at(weather.searchResults(), 0)[u"region"_s], u"Île-de-France, France"_s);
+        QCOMPARE(weather.searchResults()[0].toMap()[u"region"_s], u"Île-de-France, France"_s);
         weather.search({});
         QVERIFY(weather.searchResults().isEmpty() && !weather.searching());
     }

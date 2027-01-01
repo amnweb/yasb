@@ -171,8 +171,9 @@ private Q_SLOTS:
     void excludedUpdatesAreLeftOut()
     {
         AvailableUpdates updates;
+        QTRY_COMPARE(updates.count(), 4);
         updates.setExclude({u"microsoft.edge"_s, u"Cumulative"_s, u" "_s});
-        QTRY_COMPARE(updates.count(), 2);
+        QCOMPARE(updates.count(), 2);
         QCOMPARE(shown(updates), (QStringList{u"winget:Git.Git"_s, u"scoop:ffmpeg"_s}));
         updates.setExclude({});
         QCOMPARE(updates.count(), 4);
@@ -331,7 +332,6 @@ private Q_SLOTS:
                 found = {};
         }
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         addImageProviders(&engine);
         const QByteArray yaml = "bars: {a: {length: 100%, widgets: {center: [Updates]}}}";
         BarManager manager(config::validate(YamlValue::parse(yaml)), &engine);

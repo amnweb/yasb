@@ -22,7 +22,8 @@ Setup::Setup(setupfiles::Reason reason, QObject *parent)
 
 bool Setup::show(QQmlEngine *engine)
 {
-    QWindow *const window = appwindow::show(engine, u"Setup/SetupWindow"_s, {{u"setup"_s, QVariant::fromValue(this)}});
+    QWindow *const window = appwindow::show(engine, u"Yasb.Setup"_s, u"SetupWindow"_s,
+                                            {{u"setup"_s, QVariant::fromValue(this)}});
     if (window == nullptr)
         return false;
     connect(window, &QWindow::visibleChanged, this, [this](bool visible) {

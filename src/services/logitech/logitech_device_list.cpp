@@ -28,6 +28,5 @@ LogitechDeviceList::LogitechDeviceList(QObject *parent)
 
 void LogitechDeviceList::update(const QList<LogitechDevice> &devices)
 {
-    if (replaceRows(devices))
-        emit countChanged();
+    replaceRows(devices);
 }

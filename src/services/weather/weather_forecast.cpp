@@ -48,6 +48,14 @@ QDateTime WeatherForecast::updated() const
     return m_state.updated != 0 ? QDateTime::fromMSecsSinceEpoch(m_state.updated) : QDateTime();
 }
 
+QVariantList WeatherForecast::hours() const
+{
+    QVariantList days;
+    for (const QList<WeatherHour> &hours : m_model.hours)
+        days.append(QVariant::fromValue(hours));
+    return days;
+}
+
 void WeatherForecast::join()
 {
     if (m_feed == nullptr || m_joined != m_key) {

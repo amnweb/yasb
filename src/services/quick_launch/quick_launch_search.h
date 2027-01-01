@@ -5,6 +5,7 @@
 
 #include <QTimer>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class QWindow;
 
@@ -12,6 +13,7 @@ class QWindow;
 class QuickLaunchSearch : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // The settings of each provider by its ID: enabled, prefix, priority and its own options
     Q_PROPERTY(QVariantMap providers READ providers WRITE setProviders NOTIFY settingsChanged)
     Q_PROPERTY(int maxResults READ maxResults WRITE setMaxResults NOTIFY settingsChanged)

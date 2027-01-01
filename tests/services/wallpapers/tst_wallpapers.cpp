@@ -519,7 +519,6 @@ private Q_SLOTS:
         testkit::failOnWarnings();
         useRealScreen();
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         BarManager bars(config::validate(YamlValue::parse("bars: {a: {widgets: {center: [Wallpapers]}}}")), &engine);
         bars.createBars();
         QQuickItem *widget = nullptr;

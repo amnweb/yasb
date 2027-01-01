@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb
 import Yasb.AppWindow
 
 // Installed addons and their available updates
@@ -71,7 +72,7 @@ Item {
 
             Label {
                 anchors.centerIn: parent
-                visible: page.host.addons.state !== "loading"
+                visible: page.host.addons.state !== Addons.Loading
                 text: qsTr("No addons installed yet.")
                 color: Colors.secondaryText
             }
@@ -175,8 +176,7 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         Layout.maximumWidth: 260
                         visible: row.modelData.update === 0 && !row.busy
-                        text: row.modelData.note === "up to date" || row.modelData.note === "" ? qsTr("Up to date")
-                            : row.modelData.note
+                        text: row.modelData.note === "" ? qsTr("Up to date") : row.modelData.note
                         font.pixelSize: 12
                         color: Colors.secondaryText
                         elide: Text.ElideRight
@@ -188,10 +188,7 @@ Item {
                         text: row.busy ? qsTr("Updating...") : qsTr("Update")
                         highlighted: true
                         enabled: !row.busy && page.host.canStart(row.modelData.type)
-                        onClicked: {
-                            const data = row.modelData
-                            page.host.actRequested(row.entry ?? { id: data.id, title: data.title, type: data.type })
-                        }
+                        onClicked: page.host.actRequested(row.entry ?? row.modelData)
                     }
 
                     Button {

@@ -191,7 +191,7 @@ Item {
                         + "send anything about you.")
                 }
 
-                LinkButton {
+                IconLink {
                     // Aligns the text of the control with the text above
                     Layout.leftMargin: -leftPadding
                     text: qsTr("Privacy policy")

@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
 import Yasb.AppWindow
-import Yasb.Cloud
 
 // The position and style of the bar
 SetupPage {

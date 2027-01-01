@@ -3,14 +3,21 @@
 #include "core/background.h"
 
 #include <QJsonValue>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QSemaphore>
 #include <QThread>
+#include <QUuid>
 
 namespace {
 
 // If a program writes more than this, it is stopped, so that it can't use up the memory of YASB
 constexpr qsizetype MOST_OUTPUT = 16 * 1024 * 1024;
 constexpr qsizetype MOST_ERRORS = 1024 * 1024;
+// How much is read at once. A program that prints faster than it is read has to wait.
+constexpr qsizetype PIECE = 16 * 1024;
+// How long to wait for the end of the output, because a program that was started by this one can keep it open
+constexpr auto LAST_OUTPUT = std::chrono::seconds(1);
 constexpr auto LONGEST_EXIT = std::chrono::seconds(3);
 
 QVariant parseJson(QByteArrayView json, const QString &what)
@@ -39,10 +46,15 @@ ProgramRun::ProgramRun(const Process::Settings &settings)
     : m_settings(settings)
     , m_process(this)
     , m_timeout(this)
+    , m_lastOutput(this)
 {
-    connect(&m_process, &QProcess::readyReadStandardOutput, this, &ProgramRun::readOutput);
-    connect(&m_process, &QProcess::readyReadStandardError, this, &ProgramRun::readErrors);
-    connect(&m_process, &QProcess::finished, this, &ProgramRun::end);
+    connect(&m_process, &QProcess::finished, this, [this] {
+        m_programEnded = true;
+        m_lastOutput.start(LAST_OUTPUT);
+        endIfRead();
+    });
+    m_lastOutput.setSingleShot(true);
+    connect(&m_lastOutput, &QTimer::timeout, this, &ProgramRun::endIfRead);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError problem) {
         if (problem != QProcess::FailedToStart)
             return;
@@ -100,6 +112,38 @@ void ProgramRun::abandonBeforeExit()
         qWarning() << "Windows is still starting a program, so YASB exits without stopping it";
 }
 
+void ProgramRun::readOn()
+{
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            m_paused = false;
+            if (m_programEnded)
+                endIfRead();
+            else
+                readOutput();
+        },
+        Qt::QueuedConnection);
+}
+
+win::Handle ProgramRun::openChannel(QLocalSocket *&channel)
+{
+    QLocalServer server;
+    server.setSocketOptions(QLocalServer::UserAccessOption);
+    if (!server.listen(u"yasb-"_s + QUuid::createUuid().toString(QUuid::WithoutBraces)))
+        return {};
+    SECURITY_ATTRIBUTES inherited{sizeof inherited, nullptr, TRUE};
+    win::Handle programsEnd(CreateFileW(win::wide(server.fullServerName()), GENERIC_WRITE | FILE_READ_ATTRIBUTES, 0,
+                                        &inherited, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    // It is already connected, so this doesn't wait
+    if (programsEnd.get() == INVALID_HANDLE_VALUE || !server.waitForNewConnection(0))
+        return {};
+    channel = server.nextPendingConnection();
+    channel->setParent(this);
+    channel->setReadBufferSize(PIECE);
+    return programsEnd;
+}
+
 void ProgramRun::startProgram()
 {
     m_elapsed.start();
@@ -125,8 +169,20 @@ void ProgramRun::startProgram()
         }
         m_commandLine = line.toStdWString();
     }
-    m_process.setCreateProcessArgumentsModifier([this](QProcess::CreateProcessArguments *arguments) {
+    const win::Handle outputEnd = openChannel(m_outputChannel), errorEnd = openChannel(m_errorChannel);
+    if (outputEnd == nullptr || errorEnd == nullptr) {
+        fail(u"Could not read the output of %1"_s.arg(programName(m_settings.command)));
+        return;
+    }
+    connect(m_outputChannel, &QLocalSocket::readyRead, this, &ProgramRun::readOutput);
+    connect(m_errorChannel, &QLocalSocket::readyRead, this, &ProgramRun::readErrors);
+    connect(m_outputChannel, &QLocalSocket::disconnected, this, &ProgramRun::endIfRead, Qt::QueuedConnection);
+    connect(m_errorChannel, &QLocalSocket::disconnected, this, &ProgramRun::endIfRead, Qt::QueuedConnection);
+    m_process.setProcessChannelMode(QProcess::ForwardedChannels);
+    m_process.setCreateProcessArgumentsModifier([&](QProcess::CreateProcessArguments *arguments) {
         arguments->flags |= CREATE_NO_WINDOW;
+        arguments->startupInfo->hStdOutput = outputEnd.get();
+        arguments->startupInfo->hStdError = errorEnd.get();
         if (!m_commandLine.empty())
             arguments->arguments = m_commandLine.data();
     });
@@ -135,6 +191,7 @@ void ProgramRun::startProgram()
     if (!m_settings.workingDirectory.isEmpty())
         m_process.setWorkingDirectory(m_settings.workingDirectory);
     m_process.start(QIODevice::ReadOnly);
+    m_process.setCreateProcessArgumentsModifier({});
     // The timeout starts when the program has been started
     if (m_settings.timeout > 0 && m_process.state() != QProcess::NotRunning)
         m_timeout.start(m_settings.timeout);
@@ -160,7 +217,10 @@ void ProgramRun::abandonProgram()
 
 void ProgramRun::readOutput()
 {
-    m_output.append(m_process.readAllStandardOutput());
+    // Once the program is stopped, the rest doesn't matter
+    if (m_paused || !m_reason.isEmpty())
+        return;
+    m_output.append(m_outputChannel->readAll());
     if (streams()) {
         const QByteArray printed = std::exchange(m_output, {});
         QList<Line> lines;
@@ -171,8 +231,10 @@ void ProgramRun::readOutput()
             start = end + 1;
         }
         m_output = printed.sliced(start);
-        if (!lines.isEmpty())
+        if (!lines.isEmpty()) {
+            m_paused = true;
             emit linesRead(lines);
+        }
     }
     if (m_output.size() > MOST_OUTPUT) {
         m_output.clear();
@@ -183,7 +245,7 @@ void ProgramRun::readOutput()
 void ProgramRun::readErrors()
 {
     // Read everything, because the program would block if the pipe is full, but only keep the beginning
-    const QByteArray errors = m_process.readAllStandardError();
+    const QByteArray errors = m_errorChannel->readAll();
     m_errors.append(errors.first(std::min(errors.size(), MOST_ERRORS - m_errors.size())));
 }
 
@@ -212,11 +274,26 @@ void ProgramRun::fail(const QString &problem)
     emit ended();
 }
 
+void ProgramRun::endIfRead()
+{
+    if (!m_programEnded)
+        return;
+    readErrors();
+    const bool isLate = !m_lastOutput.isActive();
+    if (!isLate)
+        readOutput();
+    const auto isRead = [](const QLocalSocket *channel) {
+        return channel->state() == QLocalSocket::UnconnectedState && channel->bytesAvailable() == 0;
+    };
+    if (!m_reason.isEmpty() || (!m_paused && (isLate || (isRead(m_outputChannel) && isRead(m_errorChannel)))))
+        end();
+}
+
 void ProgramRun::end()
 {
+    m_programEnded = false;
+    m_lastOutput.stop();
     m_timeout.stop();
-    readErrors();
-    readOutput();
     if (streams() && !m_output.isEmpty()) {
         if (const auto line = readLine(std::exchange(m_output, {})))
             emit linesRead({*line});

@@ -54,7 +54,7 @@ QtObject {
     readonly property QtObject bar: anchor?.Window.window ?? null
 
     readonly property Backdrop backdrop: Backdrop {
-        bar: popup.bar
+        bar: popup.anchor?.Window.window ?? null
         item: popup.backdropItem
     }
 

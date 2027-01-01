@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QTimer>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <optional>
 
@@ -11,6 +12,7 @@
 class NowPlaying : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // How often position is updated during playback, in milliseconds
     Q_PROPERTY(int positionInterval READ positionInterval WRITE setPositionInterval NOTIFY positionIntervalChanged)
     // Whether there is a player. If this is false, all other properties are empty.

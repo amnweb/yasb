@@ -132,7 +132,8 @@ without a forecast, or for a weather code YASB doesn't know.
 
 #### current : object `read-only`
 
-The weather now, empty without a forecast. See [Forecast values](#forecast-values) for its values. It also has:
+The weather now. Its numbers are `null` without a forecast. See [Forecast values](#forecast-values) for its values. It
+also has:
 
 - `time` : string, the time of the reading, such as `2026-11-03T06:45`.
 - `isDay` : bool, `true` in daylight.
@@ -189,7 +190,7 @@ The error from the last search, or `""`.
 ### Forecast values
 
 Open-Meteo's values in `current`, `days` and `hours`, by these names. Each has its unit in `unitLabels`, and is
-`null` when Open-Meteo has none.
+`null` when Open-Meteo has none. `sunrise` and `sunset` are `""` then.
 
 Now (`current`): `temperature`, `feelsLike`, `humidity`, `precipitation`, `rain`, `showers`, `snowfall`,
 `weatherCode`, `cloudCover`, `pressure` (at sea level), `windSpeed`, `windDirection` and `windGusts`.

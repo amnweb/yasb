@@ -1,6 +1,5 @@
 #include "addons/addons.h"
 
-#include "addons/author_statistics.h"
 #include "config/widget_files.h"
 #include "core/markdown_text.h"
 #include "core/paths.h"
@@ -12,80 +11,99 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
-#include <QRegularExpression>
 
-using addons::Installer, addons::Repository;
+using addons::Addon, addons::InstalledAddon, addons::Installer, addons::Repository, addons::Type;
 using background::Failure;
 
 namespace {
 
-// The addon with that id among rows, or an empty one
-QVariantMap rowOf(const QVariantList &rows, const QString &id)
+// Returns null if the list has no addon with this ID
+template<typename T>
+const T *find(const QList<T> &addons, const QString &id)
 {
-    const auto row = std::ranges::find_if(rows, [&](const QVariant &r) { return r.toMap()[u"id"_s] == id; });
-    return row == rows.end() ? QVariantMap() : row->toMap();
+    const auto addon = std::ranges::find(addons, id, &T::id);
+    return addon == addons.end() ? nullptr : &*addon;
 }
 
-QVariantMap entryRow(const QJsonObject &entry, const QString &source)
+// The addons in the repository that can be installed, from newest to oldest
+QList<Addon> availableAddons(Repository &repository)
 {
-    const QJsonObject latest = Repository::release(entry);
-    const QString folder = Repository::folderOf(entry), assets = u"%1/%2/assets/"_s.arg(source, folder);
-    const QString cover = entry[u"cover"_s].toString();
-    QStringList previews;
-    for (const QJsonValue &preview : entry[u"previews"_s].toArray())
-        previews.append(assets + preview.toString());
-    QVariantMap row;
-    for (const QString &name : {u"id"_s, u"type"_s, u"author"_s, u"title"_s, u"description"_s})
-        row.insert(name, entry[name].toString());
-    row.insert(u"version"_s, addons::versionIn(latest).value_or(0));
-    row.insert(u"first"_s, entry[u"versions"_s][0][u"version"_s].toInt());
-    row.insert(u"released"_s, latest[u"released"_s].toString());
-    row.insert(u"broken"_s, latest.contains(u"issue"_s));
-    row.insert(u"cover"_s, cover.isEmpty() ? QString() : assets + cover);
-    row.insert(u"previews"_s, previews);
-    row.insert(u"pageUrl"_s, u"%1/tree/main/%2"_s.arg(QLatin1StringView(settings::ADDONS_URL), folder));
-    return row;
+    QList<Addon> available;
+    const QMap<QString, QJsonObject> index = repository.index();
+    for (const QJsonObject &entry : index) {
+        const std::optional<Type> type = addons::typeIn(entry);
+        if (!type || Repository::enabledVersions(entry).isEmpty())
+            continue;
+        const QJsonObject latest = Repository::release(entry);
+        const QString folder = Repository::folderOf(entry);
+        const QString assets = u"%1/%2/assets/"_s.arg(repository.source(), folder);
+        Addon addon{
+            .id = entry[u"id"_s].toString(),
+            .type = *type,
+            .author = entry[u"author"_s].toString(),
+            .title = entry[u"title"_s].toString(),
+            .description = entry[u"description"_s].toString(),
+            .version = addons::versionIn(latest).value_or(0),
+            .firstVersion = entry[u"versions"_s][0][u"version"_s].toInt(),
+            .released = latest[u"released"_s].toString(),
+            .isBroken = latest.contains(u"issue"_s),
+            .folder = folder,
+            .pageUrl = u"%1/tree/main/%2"_s.arg(QLatin1StringView(settings::ADDONS_URL), folder),
+        };
+        if (const QString cover = entry[u"cover"_s].toString(); !cover.isEmpty())
+            addon.cover = assets + cover;
+        for (const QJsonValue &preview : entry[u"previews"_s].toArray())
+            addon.previews.append(assets + preview.toString());
+        available.append(addon);
+    }
+    std::ranges::stable_sort(available, std::ranges::greater(), &Addon::released);
+    return available;
 }
 
-QVariantMap installedRow(Installer &installer, const addons::Installed &addon)
+InstalledAddon describe(Installer &installer, const addons::Installed &found)
 {
-    const auto manifest = addons::manifestIn(addon.folder);
-    addons::Newer newer{0, u"no manifest.json"_s};
-    bool isBroken = false;
-    if (manifest) {
-        try {
-            newer = installer.newer(addon.folder, *manifest);
-            isBroken = installer.hasKnownProblems(*manifest);
-        } catch (const Failure &failure) {
-            newer = {0, u"could not check for an update: "_s + failure.text};
+    const auto manifest = addons::manifestIn(found.folder);
+    InstalledAddon addon{
+        .id = found.id,
+        .type = found.type,
+        .title = addons::titleOf(found.folder, manifest),
+        .version = manifest ? addons::versionIn(*manifest).value_or(0) : 0,
+        .source = addons::sourceOf(manifest),
+        .isExternal = manifest && manifest->contains(u"source"_s),
+        .folder = QDir::toNativeSeparators(found.folder),
+    };
+    if (found.type == Type::Widget)
+        addon.problem = widgets::manifestProblem(found.id);
+    if (!manifest) {
+        addon.note = u"no manifest.json"_s;
+        return addon;
+    }
+    try {
+        const addons::Newer newer = installer.newer(found.folder, *manifest);
+        addon.update = newer.version;
+        if (newer.reason == addons::Newer::Disabled) {
+            // Shown as a warning, the same way as a broken addon
+            addon.note = u"disabled"_s;
+            addon.problem = newer.why;
+        } else {
+            if (newer.reason == addons::Newer::Skipped)
+                addon.note = newer.why;
+            if (addon.problem.isEmpty() && installer.hasKnownProblems(*manifest))
+                addon.problem = u"Known problems: some parts may not work with the newest YASB"_s;
         }
+    } catch (const Failure &failure) {
+        addon.update = 0;
+        addon.note = u"could not check for an update: "_s + failure.text;
     }
-    QString problem = addon.type == "widget"_L1 ? widgets::manifestProblem(addon.id) : QString();
-    // A disabled version is shown as a warning, the same way as a broken addon
-    if (newer.why.contains(addons::disabledText())) {
-        problem = newer.why;
-        newer.why = u"disabled"_s;
-    } else if (isBroken && problem.isEmpty()) {
-        problem = u"Known problems: some parts may not work with the newest YASB"_s;
-    }
-    return {{u"id"_s, addon.id},
-            {u"type"_s, addon.type},
-            {u"title"_s, addons::titleOf(addon.folder, manifest)},
-            {u"version"_s, manifest ? addons::versionIn(*manifest).value_or(0) : 0},
-            {u"source"_s, addons::sourceOf(manifest)},
-            {u"external"_s, manifest && manifest->contains(u"source"_s)},
-            {u"update"_s, newer.version},
-            {u"note"_s, newer.why},
-            {u"problem"_s, problem},
-            {u"folder"_s, QDir::toNativeSeparators(addon.folder)}};
+    return addon;
 }
 
-QVariantList installedRows(Installer &installer)
+QList<InstalledAddon> installedAddons(Installer &installer)
 {
-    QVariantList rows;
-    for (const addons::Installed &addon : addons::installed())
-        rows.append(installedRow(installer, addon));
-    return rows;
+    QList<InstalledAddon> installed;
+    for (const addons::Installed &found : addons::installed())
+        installed.append(describe(installer, found));
+    return installed;
 }
 
 // The author's part of the README. The title, description and install command are left out, because the page already
@@ -176,14 +194,14 @@ void Addons::saveSettings(const addons::Settings &settings)
     emit settingsChanged();
 }
 
-void Addons::setState(const QString &state, const QString &error)
+void Addons::setState(State state, const QString &error)
 {
     m_state = state;
     m_error = error;
     emit stateChanged();
 }
 
-void Addons::setInstalled(const QVariantList &installed)
+void Addons::setInstalled(const QList<InstalledAddon> &installed)
 {
     m_installed = installed;
     emit listsChanged();
@@ -197,11 +215,11 @@ void Addons::reopen(const QString &id)
 
 void Addons::refresh()
 {
-    setState(u"loading"_s);
+    setState(Loading);
     struct Lists
     {
-        QVariantList addons;
-        QVariantList installed;
+        QList<Addon> addons;
+        QList<InstalledAddon> installed;
         QString error;
     };
     background::run(
@@ -211,43 +229,38 @@ void Addons::refresh()
             Repository &repository = installer->repository();
             repository.forget();
             try {
-                const QMap<QString, QJsonObject> index = repository.index();
-                for (const QJsonObject &entry : index) {
-                    if (!Repository::enabledVersions(entry).isEmpty())
-                        lists.addons.append(entryRow(entry, repository.source()));
-                }
-                std::ranges::stable_sort(lists.addons, std::ranges::greater(),
-                                         [](const QVariant &row) { return row.toMap()[u"released"_s].toString(); });
+                lists.addons = availableAddons(repository);
             } catch (const Failure &failure) {
                 qWarning().noquote() << u"Could not read %1: %2"_s.arg(addons::repositoryName(), failure.text);
                 lists.error = failure.text;
             }
-            lists.installed = installedRows(*installer);
+            lists.installed = installedAddons(*installer);
             return lists;
         },
         [this](const Lists &lists, const QString &failure) {
             const QString error = failure.isEmpty() ? lists.error : failure;
             m_addons = lists.addons;
             setInstalled(failure.isEmpty() ? lists.installed : m_installed);
-            setState(error.isEmpty() ? u"ready"_s : u"failed"_s, error);
+            setState(error.isEmpty() ? Ready : Failed, error);
         },
         u"The addons could not be read"_s);
     background::run(
         this, [installer = m_installer] { return installer->repository().popularity(); },
-        [this](const QVariantMap &popular, const QString &failure) {
+        [this](const QHash<QString, addons::Popularity> &popular, const QString &failure) {
             if (!failure.isEmpty())
                 qInfo().noquote() << "Could not read how popular the addons are:" << failure;
-            m_popular = popular;
+            m_popular.clear();
+            for (auto addon = popular.begin(); addon != popular.end(); ++addon)
+                m_popular.insert(addon.key(), QVariant::fromValue(addon.value()));
             emit popularChanged();
         },
         u"the answer can't be read"_s);
 }
 
-void Addons::workOn(const QString &id, const QString &type, const QString &failure, std::function<QString()> work)
+void Addons::workOn(const QString &id, bool isConfig, const QString &failure, std::function<QString()> work)
 {
     if (m_busy.contains(id))
         return;
-    const bool isConfig = type == "config"_L1;
     if (m_configBusy || (isConfig && !m_busy.isEmpty())) {
         emit messageRequested(u"Please wait"_s, u"Another install is still running. Try again when it's done."_s);
         return;
@@ -259,7 +272,7 @@ void Addons::workOn(const QString &id, const QString &type, const QString &failu
     {
         QString title = u"Done"_s;
         QString message;
-        QVariantList installed;
+        QList<InstalledAddon> installed;
     };
     m_writes.start(background::withAnswer(
         this,
@@ -272,7 +285,7 @@ void Addons::workOn(const QString &id, const QString &type, const QString &failu
                 result.title = failure;
                 result.message = problem.text;
             }
-            result.installed = installedRows(*installer);
+            result.installed = installedAddons(*installer);
             return result;
         },
         [this, id, failure](const Result &result, const QString &problem) {
@@ -290,7 +303,9 @@ void Addons::workOn(const QString &id, const QString &type, const QString &failu
 
 void Addons::install(const QString &id)
 {
-    workOn(id, rowOf(m_addons, id)[u"type"_s].toString(), u"Couldn't install "_s + id, [installer = m_installer, id] {
+    const Addon *addon = find(m_addons, id);
+    const bool isConfig = addon != nullptr && addon->type == Type::Config;
+    workOn(id, isConfig, u"Couldn't install "_s + id, [installer = m_installer, id] {
         const QJsonObject entry = installer->repository().index().value(id.toLower());
         if (entry.isEmpty())
             throw Failure{u"not in "_s + addons::repositoryName()};
@@ -307,70 +322,63 @@ void Addons::checkLink(const QString &link)
         [installer = m_installer, repository] {
             const QJsonObject manifest = installer->linkManifest(repository);
             installer->checkNotOfficial(manifest);
-            QVariantMap checked = manifest.toVariantMap();
-            const QString id = checked[u"id"_s].toString(), type = checked[u"type"_s].toString();
-            checked.insert(u"link"_s, repository);
-            checked.insert(u"exists"_s, type != "config"_L1 && QFileInfo::exists(addons::folderFor(id, type)));
-            return checked;
+            addons::LinkedAddon addon{
+                .id = manifest[u"id"_s].toString(),
+                .type = addons::typeIn(manifest).value(),
+                .title = manifest[u"title"_s].toString(),
+                .description = manifest[u"description"_s].toString(),
+                .version = addons::versionIn(manifest).value_or(0),
+                .link = repository,
+                .manifest = manifest,
+            };
+            addon.exists = addon.type != Type::Config && QFileInfo::exists(addons::folderFor(addon.id, addon.type));
+            return addon;
         },
-        [this, check = ++m_linkChecks](const QVariantMap &checked, const QString &failure) {
-            if (check == m_linkChecks)
-                emit linkChecked(failure.isEmpty() ? checked : QVariantMap{{u"error"_s, capitalized(failure)}});
+        [this, check = ++m_linkChecks](const addons::LinkedAddon &addon, const QString &failure) {
+            if (check != m_linkChecks)
+                return;
+            if (failure.isEmpty())
+                emit linkChecked(addon);
+            else
+                emit linkFailed(capitalized(failure));
         },
         u"The link could not be checked"_s);
 }
 
-void Addons::installLink(const QVariantMap &checked)
+void Addons::installLink(const addons::LinkedAddon &addon)
 {
-    const QString link = checked[u"link"_s].toString();
-    // The manifest the user agreed to. The archive must contain the same one.
-    QJsonObject manifest = QJsonObject::fromVariantMap(checked);
-    manifest.remove(u"link"_s);
-    manifest.remove(u"exists"_s);
-    workOn(manifest[u"id"_s].toString(), manifest[u"type"_s].toString(), u"Couldn't install "_s + link,
-           [installer = m_installer, link, manifest] {
-               return installedText(manifest[u"title"_s].toString(), installer->installLink(link, manifest));
-           });
+    workOn(addon.id, addon.type == Type::Config, u"Couldn't install "_s + addon.link, [installer = m_installer, addon] {
+        return installedText(addon.title, installer->installLink(addon.link, addon.manifest));
+    });
 }
 
 void Addons::update(const QString &id)
 {
-    const QVariantMap row = rowOf(m_installed, id);
-    if (row.isEmpty())
+    const InstalledAddon *found = find(m_installed, id);
+    if (found == nullptr)
         return;
-    const QString type = row[u"type"_s].toString(), title = row[u"title"_s].toString();
-    const QString folder = row[u"folder"_s].toString();
-    workOn(id, type, u"Couldn't update "_s + id, [installer = m_installer, id, type, title, folder]() -> QString {
-        const QJsonObject manifest = addons::manifestIn(folder).value_or(QJsonObject());
-        if (type != "config"_L1) {
-            static const QRegularExpression onlyUpdated(u"^updated to v\\d+$"_s);
-            const QString message = installer->update(folder, manifest);
-            return onlyUpdated.match(message).hasMatch() ? QString() : u"%1: %2"_s.arg(title, message);
-        }
-        if (manifest.contains(u"source"_s)) {
-            const QString link = manifest[u"source"_s].toString();
-            return installedText(title, installer->installLink(link, installer->linkManifest(link)));
-        }
-        const QJsonObject entry = installer->repository().index().value(id.toLower());
-        return installedText(title, installer->installRelease(entry, Repository::release(entry)));
-    });
+    workOn(id, found->type == Type::Config, u"Couldn't update "_s + id,
+           [installer = m_installer, addon = *found]() -> QString {
+               const QJsonObject manifest = addons::manifestIn(addon.folder).value_or(QJsonObject());
+               const addons::Updated updated = installer->update(addon.folder, manifest);
+               if (updated.version == 0 || !updated.removedSettings.isEmpty())
+                   return u"%1: %2"_s.arg(addon.title, updated.text());
+               return installedText(addon.title, updated.backup);
+           });
 }
 
 bool Addons::changed(const QString &id)
 {
-    const QVariantMap row = rowOf(m_installed, id);
-    return !row.isEmpty() && addons::isChanged(row[u"folder"_s].toString());
+    const InstalledAddon *addon = find(m_installed, id);
+    return addon != nullptr && addons::isChanged(addon->folder);
 }
 
 QStringList Addons::updateAll()
 {
     QStringList waiting, changedOnes;
-    for (const QVariant &installed : std::as_const(m_installed)) {
-        const QVariantMap row = installed.toMap();
-        if (row[u"update"_s].toInt() == 0 || row[u"type"_s] == u"config"_s)
-            continue;
-        const QString id = row[u"id"_s].toString();
-        (changed(id) ? changedOnes : waiting).append(id);
+    for (const InstalledAddon &addon : std::as_const(m_installed)) {
+        if (addon.update != 0 && addon.type != Type::Config)
+            (addons::isChanged(addon.folder) ? changedOnes : waiting).append(addon.id);
     }
     for (const QString &id : std::as_const(waiting))
         update(id);
@@ -379,8 +387,8 @@ QStringList Addons::updateAll()
 
 void Addons::loadReadme(const QString &id)
 {
-    const QVariantMap row = rowOf(m_addons, id);
-    if (row.isEmpty()) {
+    const Addon *found = find(m_addons, id);
+    if (found == nullptr) {
         emit readmeLoaded(id, {}, {});
         return;
     }
@@ -392,27 +400,24 @@ void Addons::loadReadme(const QString &id)
     };
     background::run(
         this,
-        [installer = m_installer, id, row] {
+        [installer = m_installer, addon = *found] {
             Page page;
-            const QString folder = Repository::folderOf(QJsonObject::fromVariantMap(row));
             try {
-                page.readme = readmeText(installer->repository().file(folder + u"/README.md"_s));
+                page.readme = readmeText(installer->repository().file(addon.folder + u"/README.md"_s));
             } catch (const addons::DownloadError &error) {
-                qWarning().noquote() << u"Could not read the README of %1: %2"_s.arg(id, error.text);
+                qWarning().noquote() << u"Could not read the README of %1: %2"_s.arg(addon.id, error.text);
                 if (error.status == 0) {
                     page.offline = error.text;
                     return page;
                 }
             }
             // Only updates have release notes
-            const int version = row[u"version"_s].toInt();
-            if (version > row[u"first"_s].toInt()) {
+            if (addon.version > addon.firstVersion) {
                 try {
-                    page.changes = QString::fromUtf8(
-                                       installer->repository().file(u"%1/%2/changes.txt"_s.arg(folder).arg(version)))
-                                       .trimmed();
+                    const QString changes = u"%1/%2/changes.txt"_s.arg(addon.folder).arg(addon.version);
+                    page.changes = QString::fromUtf8(installer->repository().file(changes)).trimmed();
                 } catch (const Failure &failure) {
-                    qWarning().noquote() << u"Could not read what changed in %1: %2"_s.arg(id, failure.text);
+                    qWarning().noquote() << u"Could not read what changed in %1: %2"_s.arg(addon.id, failure.text);
                 }
             }
             return page;
@@ -420,41 +425,33 @@ void Addons::loadReadme(const QString &id)
         [this, id](const Page &page, const QString &) {
             if (page.offline.isEmpty())
                 emit readmeLoaded(id, page.readme, page.changes);
-            else if (m_state == "ready"_L1)
-                setState(u"failed"_s, page.offline);
+            else if (m_state == Ready)
+                setState(Failed, page.offline);
         },
         u"The README of %1 could not be read"_s.arg(id));
 }
 
-void Addons::showStatistics(const QString &author, const QString &status)
+void Addons::showNoStatistics(const QString &author, State state)
 {
-    QVariantList own;
-    for (const QVariant &addon : std::as_const(m_addons)) {
-        if (addon.toMap()[u"author"_s] == author)
-            own.append(addon);
-    }
-    QVariantMap found = addons::authorStatistics(
-        author, own, {{u"updated"_s, QDate::currentDate().toString(Qt::ISODate)}, {u"addons"_s, QJsonObject()}});
-    found.insert(u"status"_s, status);
-    emit statisticsLoaded(author, found);
+    const QJsonObject noCounts{{u"updated"_s, QDate::currentDate().toString(Qt::ISODate)}};
+    emit statisticsLoaded(author, state, addons::authorStatistics(author, m_addons, noCounts));
 }
 
 void Addons::loadAuthor(const QString &author)
 {
-    showStatistics(author, u"loading"_s);
+    showNoStatistics(author, Loading);
     background::run(
         this,
         [installer = m_installer, author, all = m_addons] {
             return addons::authorStatistics(author, all, installer->repository().statistics());
         },
-        [this, author](QVariantMap found, const QString &failure) {
+        [this, author](const addons::AuthorStatistics &statistics, const QString &failure) {
             if (!failure.isEmpty()) {
                 qWarning().noquote() << u"Could not read the installs of %1's addons: %2"_s.arg(author, failure);
-                showStatistics(author, u"missing"_s);
+                showNoStatistics(author, Failed);
                 return;
             }
-            found.insert(u"status"_s, u"ready"_s);
-            emit statisticsLoaded(author, found);
+            emit statisticsLoaded(author, Ready, statistics);
         },
         u"the answer can't be read"_s);
     background::run(

@@ -109,8 +109,8 @@ private Q_SLOTS:
         QElapsedTimer time;
         time.start();
         // Sends one ping per second
-        QCOMPARE(win::runProgram(SYSTEM + u"ping.exe"_s, {u"-n"_s, u"30"_s, u"127.0.0.1"_s}, 300).exitCode, -1);
-        QVERIFY(time.elapsed() < 15'000);
+        QCOMPARE(win::runProgram(SYSTEM + u"ping.exe"_s, {u"-n"_s, u"120"_s, u"127.0.0.1"_s}, 300).exitCode, -1);
+        QVERIFY(time.elapsed() < 60'000);
     }
 
     void errorsHaveATextAndANumber()

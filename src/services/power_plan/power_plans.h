@@ -2,11 +2,14 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The installed power plans and the active one, shared by all widgets
 class PowerPlans : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     // [{id, name}]
     Q_PROPERTY(QVariantList plans READ plans NOTIFY plansChanged)
     Q_PROPERTY(QString activeId READ activeId NOTIFY changed)

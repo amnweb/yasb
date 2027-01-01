@@ -5,6 +5,7 @@
 
 #include <QObject>
 #include <QVariantMap>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 struct GpuReading
 {
@@ -25,6 +26,7 @@ struct GpuReading
 class GpuMonitor : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QVariantMap data READ data NOTIFY dataChanged)
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
     Q_PROPERTY(int gpuIndex READ gpuIndex WRITE setGpuIndex NOTIFY gpuIndexChanged)

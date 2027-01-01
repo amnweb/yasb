@@ -23,7 +23,6 @@ namespace {
 const QString GITHUB = u"https://github.com/"_s;
 const QString MANIFEST = u"manifest.json"_s;
 const QString FILES_LIST = u".install.json"_s;
-const QString UP_TO_DATE = u"up to date"_s;
 
 QString text(const QJsonObject &data, const QString &name)
 {
@@ -54,9 +53,9 @@ bool isPlainText(const QJsonValue &value)
            });
 }
 
-QString folderOfType(const QString &type)
+QString folderOfType(addons::Type type)
 {
-    return u"%1/%2s"_s.arg(paths::configDir(), type);
+    return u"%1/%2s"_s.arg(paths::configDir(), addons::nameOf(type));
 }
 
 // The ID of the installed config, or an empty string if the user has their own
@@ -125,7 +124,7 @@ QJsonObject builtinManifest(const QString &widget)
 
 QString builtinFolder(const QString &widget)
 {
-    return u"%1/Yasb/Widgets/%2"_s.arg(paths::qmlDir(), widget);
+    return u"%1/Yasb/Widgets/%2"_s.arg(paths::qmlModulesDir(), widget);
 }
 
 } // namespace
@@ -140,9 +139,9 @@ QString addons::cleanLink(const QString &link)
     return clean;
 }
 
-QString addons::folderFor(const QString &id, const QString &type)
+QString addons::folderFor(const QString &id, Type type)
 {
-    return type == "config"_L1 ? paths::configDir() : folderOfType(type) + u'/' + id;
+    return type == Type::Config ? paths::configDir() : folderOfType(type) + u'/' + id;
 }
 
 std::optional<QJsonObject> addons::manifestIn(const QString &folder)
@@ -158,8 +157,8 @@ QList<addons::Installed> addons::installed()
 {
     QList<Installed> found;
     if (const QString id = configId(); !id.isEmpty())
-        found.append({id, u"config"_s, paths::configDir()});
-    for (const QString &type : {u"widget"_s, u"theme"_s, u"layout"_s}) {
+        found.append({id, Type::Config, paths::configDir()});
+    for (const Type type : {Type::Widget, Type::Theme, Type::Layout}) {
         const QDir folder(folderOfType(type));
         for (const QString &name :
              folder.entryList(QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase)) {
@@ -228,7 +227,10 @@ void addons::Installer::count(const QString &id, int version, bool isUpdate)
 
 QString addons::Installer::installRelease(const QJsonObject &entry, const QJsonObject &release)
 {
-    const QString id = idOf(entry), type = text(entry, u"type"_s);
+    const QString id = idOf(entry);
+    const std::optional<Type> type = typeIn(entry);
+    if (!type)
+        throw Failure{u"this version of YASB can't install the type %1"_s.arg(text(entry, u"type"_s))};
     const int version = versionIn(release).value_or(0);
     const QByteArray data = m_repository.file(
         u"%1/%2/%3.zip"_s.arg(Repository::folderOf(entry)).arg(version).arg(id.section(u'.', 1)));
@@ -237,9 +239,9 @@ QString addons::Installer::installRelease(const QJsonObject &entry, const QJsonO
         throw Failure{u"the download of v%1 does not match its sha256 in index.json"_s.arg(version)};
     const QMap<QString, QByteArray> files = zip::read(data);
 
-    const QString folder = folderFor(id, type);
+    const QString folder = folderFor(id, *type);
     QString backup, before;
-    if (type == "config"_L1) {
+    if (type == Type::Config) {
         before = configId();
         backup = replaceConfig(files, before.isEmpty() ? u"mine"_s : before, m_bar);
     } else {
@@ -270,7 +272,8 @@ QString addons::Installer::installLink(const QString &link, const QJsonObject &m
         throw Failure{u"the repository has just changed, try again in a few minutes"_s};
     if (!programs.isEmpty())
         throw Failure{u"addons can't include .exe or .dll files: %1"_s.arg(programs.join(u", "_s))};
-    const bool isConfig = manifest[u"type"_s] == "config"_L1;
+    const Type type = typeIn(manifest).value();
+    const bool isConfig = type == Type::Config;
     const QString main = isConfig ? QFileInfo(paths::configFile()).fileName() : widgets::fileName(idOf(manifest));
     if (!names.contains(main.toLower()))
         throw Failure{u"it has no "_s + main};
@@ -282,7 +285,7 @@ QString addons::Installer::installLink(const QString &link, const QJsonObject &m
         const QString before = configId();
         return replaceConfig(files, before.isEmpty() ? u"mine"_s : before, m_bar);
     }
-    replaceFolder(folderFor(idOf(manifest), text(manifest, u"type"_s)), files, true);
+    replaceFolder(folderFor(idOf(manifest), type), files, true);
     return {};
 }
 
@@ -292,11 +295,14 @@ QString addons::Installer::copyBuiltin(const QString &widget, const std::optiona
     if (settings) {
         files.insert(widget + u".qml"_s, settings->toUtf8());
     } else {
-        for (const QString &file : files::in(builtinFolder(widget)))
-            files.insert(file, files::read(builtinFolder(widget) + u'/' + file));
+        for (const QString &file : files::in(builtinFolder(widget))) {
+            // Qt's build writes a qmldir into every folder, which is only for YASB's own module
+            if (file != "qmldir"_L1)
+                files.insert(file, files::read(builtinFolder(widget) + u'/' + file));
+        }
     }
     files.insert(MANIFEST, QJsonDocument(builtinManifest(widget)).toJson());
-    const QString folder = folderFor(widget, u"widget"_s);
+    const QString folder = folderFor(widget, Type::Widget);
     replaceFolder(folder, files, false);
     return folder;
 }
@@ -323,7 +329,7 @@ QJsonObject addons::Installer::linkManifest(const QString &link) const
     const QString owner = match.captured(1).toLower(), id = idOf(manifest);
     if (!isAddonId(id) || id.section(u'.', 0, 0) != owner)
         throw Failure{u"the id in %1 must be %2.<name>, in lower case"_s.arg(MANIFEST, owner)};
-    if (!QStringList{u"widget"_s, u"theme"_s, u"layout"_s, u"config"_s}.contains(manifest[u"type"_s].toString()))
+    if (!typeIn(manifest))
         throw Failure{u"the type in %1 must be widget, theme, layout or config"_s.arg(MANIFEST)};
     if (!isPlainText(manifest[u"title"_s]) || !isPlainText(manifest[u"description"_s]))
         throw Failure{u"the title and description in %1 must be text on one line"_s.arg(MANIFEST)};
@@ -342,21 +348,22 @@ void addons::Installer::checkNotOfficial(const QJsonObject &manifest)
 addons::Newer addons::Installer::newer(const QString &folder, const QJsonObject &manifest)
 {
     const std::optional<int> current = versionIn(manifest);
-    const auto compared = [current](int version) { return current >= version ? Newer{0, UP_TO_DATE} : Newer{version}; };
+    const auto compared = [current](int version) { return current >= version ? Newer{} : Newer{version}; };
     if (manifest.contains(u"source"_s)) {
         const QString source = text(manifest, u"source"_s);
         const QJsonObject theirs = linkManifest(source);
         if (theirs[u"id"_s] != manifest[u"id"_s] || theirs[u"type"_s] != manifest[u"type"_s])
-            return {0, u"%1 now holds the %2 %3, skipped"_s.arg(source, text(theirs, u"type"_s), idOf(theirs))};
+            return {0, Newer::Skipped,
+                    u"%1 now holds the %2 %3, skipped"_s.arg(source, text(theirs, u"type"_s), idOf(theirs))};
         return compared(*versionIn(theirs));
     }
     if (isNamespaced(manifest)) {
         const QMap<QString, QJsonObject> index = m_repository.index();
         const auto entry = index.constFind(idOf(manifest).toLower());
         if (entry == index.constEnd())
-            return {0, u"not in %1, skipped"_s.arg(repositoryName())};
+            return {0, Newer::Skipped, u"not in %1, skipped"_s.arg(repositoryName())};
         if (const QString reason = text(*entry, u"disabled"_s); !reason.isEmpty())
-            return {0, u"%1: %2"_s.arg(disabledText(), reason)};
+            return {0, Newer::Disabled, u"%1: %2"_s.arg(disabledText(), reason)};
         const Newer found = compared(versionIn(Repository::release(*entry)).value_or(0));
         if (found.version != 0)
             return found;
@@ -364,47 +371,54 @@ addons::Newer addons::Installer::newer(const QString &folder, const QJsonObject 
         for (const QJsonValue &version : (*entry)[u"versions"_s].toArray()) {
             const QString reason = version[u"disabled"_s].toString();
             if (versionIn(version.toObject()) == current && !reason.isEmpty())
-                return {0, u"v%1 is %2: %3"_s.arg(*current).arg(disabledText(), reason)};
+                return {0, Newer::Disabled, u"v%1 is %2: %3"_s.arg(*current).arg(disabledText(), reason)};
         }
         return found;
     }
     const QJsonObject builtin = builtinManifest(QFileInfo(folder).fileName());
     if (builtin.isEmpty())
-        return {0, u"not a YASB widget, skipped"_s};
+        return {0, Newer::Skipped, u"not a YASB widget, skipped"_s};
     if (manifest[u"version"_s] == builtin[u"version"_s])
-        return {0, UP_TO_DATE};
+        return {};
     return {versionIn(builtin).value_or(0)};
 }
 
-QString addons::Installer::update(const QString &folder, const QJsonObject &manifest)
+QString addons::Updated::text() const
 {
-    const auto updated = [](const QJsonObject &to) { return u"updated to v%1"_s.arg(versionIn(to).value_or(0)); };
+    if (version == 0)
+        return why;
+    const QString updated = u"updated to v%1"_s.arg(version);
+    return removedSettings.isEmpty() ? updated
+                                     : u"%1. Removed settings: %2"_s.arg(updated, removedSettings.join(u", "_s));
+}
+
+addons::Updated addons::Installer::update(const QString &folder, const QJsonObject &manifest)
+{
     if (manifest.contains(u"source"_s)) {
         const QString source = text(manifest, u"source"_s);
         const QJsonObject theirs = linkManifest(source);
-        installLink(source, theirs);
-        return updated(theirs);
+        const QString backup = installLink(source, theirs);
+        return {.version = versionIn(theirs).value_or(0), .backup = backup};
     }
     if (isNamespaced(manifest)) {
         const QJsonObject entry = m_repository.index().value(idOf(manifest).toLower());
         const QJsonObject release = Repository::release(entry);
-        installRelease(entry, release);
-        return updated(release);
+        const QString backup = installRelease(entry, release);
+        return {.version = versionIn(release).value_or(0), .backup = backup};
     }
     const QString widget = QFileInfo(folder).fileName();
     const QJsonObject builtin = builtinManifest(widget);
     if (builtin.isEmpty())
-        return u"not a YASB widget, skipped"_s;
+        return {.why = u"not a YASB widget, skipped"_s};
     const QString id = idOf(builtin), file = folder + u'/' + widgets::fileName(widget);
     const auto copy = refreshCopy(id, QString::fromUtf8(files::read(file)),
                                   QString::fromUtf8(files::read(u"%1/%2.qml"_s.arg(builtinFolder(id), id))));
     if (!copy)
-        return u"full copy of v%1, YASB has v%2. Use install %3 --full --force to replace it"_s.arg(
-            text(manifest, u"version"_s), text(builtin, u"version"_s), id);
+        return {.why = u"full copy of v%1, YASB has v%2. Use install %3 --full --force to replace it"_s.arg(
+                    text(manifest, u"version"_s), text(builtin, u"version"_s), id)};
     files::write(file, copy->text.toUtf8());
     files::write(folder + u'/' + MANIFEST, QJsonDocument(builtin).toJson());
-    return updated(builtin)
-           + (copy->dropped.isEmpty() ? QString() : u". Removed settings: "_s + copy->dropped.join(u", "_s));
+    return {.version = versionIn(builtin).value_or(0), .removedSettings = copy->dropped};
 }
 
 bool addons::Installer::hasKnownProblems(const QJsonObject &manifest)

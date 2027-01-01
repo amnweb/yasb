@@ -4,6 +4,7 @@
 #include "services/weather/weather_model.h"
 
 #include <QDateTime>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <memory>
 
@@ -11,6 +12,7 @@
 class WeatherForecast : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // Widgets with the same ID use the same saved location
     Q_PROPERTY(QString locationId READ locationId WRITE setLocationId NOTIFY settingsChanged)
     // metric or imperial
@@ -29,13 +31,13 @@ class WeatherForecast : public QObject
     // When the current forecast was loaded. Invalid if there is none.
     Q_PROPERTY(QDateTime updated READ updated NOTIFY stateChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY forecastChanged)
-    // The following properties are described in WeatherModel
+    // The following properties are described in WeatherModel. Before there is a forecast, current has no values.
     Q_PROPERTY(QVariantMap values READ values NOTIFY forecastChanged)
     Q_PROPERTY(QString condition READ condition NOTIFY forecastChanged)
-    Q_PROPERTY(QVariantMap current READ current NOTIFY forecastChanged)
-    Q_PROPERTY(QVariantList days READ days NOTIFY forecastChanged)
+    Q_PROPERTY(WeatherNow current READ current NOTIFY forecastChanged)
+    Q_PROPERTY(QList<WeatherDay> days READ days NOTIFY forecastChanged)
     Q_PROPERTY(QVariantList hours READ hours NOTIFY forecastChanged)
-    Q_PROPERTY(QVariantList upcoming READ upcoming NOTIFY forecastChanged)
+    Q_PROPERTY(QList<WeatherHour> upcoming READ upcoming NOTIFY forecastChanged)
     Q_PROPERTY(QVariantMap unitLabels READ unitLabels NOTIFY forecastChanged)
     // The results of the last search. Every entry can be passed to setLocation().
     Q_PROPERTY(QVariantList searchResults READ searchResults NOTIFY searchChanged)
@@ -66,11 +68,12 @@ public:
 
     bool ready() const { return !m_model.days.isEmpty(); }
     QVariantMap values() const { return m_model.values; }
-    QString condition() const { return m_model.condition; }
-    QVariantMap current() const { return m_model.current; }
-    QVariantList days() const { return m_model.days; }
-    QVariantList hours() const { return m_model.hours; }
-    QVariantList upcoming() const { return m_model.upcoming; }
+    QString condition() const { return m_model.current.condition; }
+    const WeatherNow &current() const { return m_model.current; }
+    const QList<WeatherDay> &days() const { return m_model.days; }
+    // A list of WeatherHour for each day
+    QVariantList hours() const;
+    const QList<WeatherHour> &upcoming() const { return m_model.upcoming; }
     QVariantMap unitLabels() const { return m_model.unitLabels; }
 
     QVariantList searchResults() const { return m_search.results; }

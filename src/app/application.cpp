@@ -11,9 +11,8 @@
 #include "bar/bar_manager.h"
 #include "bar/graphics_memory.h"
 #include "config/config.h"
-#include "core/paths.h"
 #include "icons/icon_service.h"
-#include "qml_types/register_types.h"
+#include "icons/image_providers.h"
 #include "services/common/http.h"
 #include "services/theme/windows_theme.h"
 #include "updater/update_check.h"
@@ -33,8 +32,6 @@ Application::Application(int &argc, char **argv)
     // Alerts and popups are windows too, and closing the last one must not exit YASB
     setQuitOnLastWindowClosed(false);
     http::useWindowsTls();
-    registerQmlTypes();
-    m_engine->addImportPath(paths::qmlDir());
     addImageProviders(m_engine.get());
     connect(new WindowsTheme(this), &WindowsTheme::darkChanged, &IconService::instance(), &IconService::reload);
     win::followInstalledFonts(this);

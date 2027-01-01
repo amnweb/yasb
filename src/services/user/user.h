@@ -2,11 +2,13 @@
 
 #include <QObject>
 #include <QUrl>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The current Windows user
 class User : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(QString name READ name CONSTANT)
     Q_PROPERTY(QString email READ email CONSTANT)
     // Administrator or Standard User

@@ -7,9 +7,9 @@
 #include "bar/bar_manager.h"
 #include "bar/bar_window.h"
 #include "config/config.h"
+#include "config/file_store.h"
 #include "config/widget_files.h"
 #include "core/log.h"
-#include "qml_types/file_store.h"
 #include "win/windows.h"
 
 using testkit::expectLog;
@@ -145,7 +145,6 @@ private Q_SLOTS:
         // This would move the windows on the real screen
         config.bars.first().second.reserveSpace = false;
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         addImageProviders(&engine);
         BarManager bars(config, &engine);
         bars.createBars();
@@ -188,10 +187,10 @@ private Q_SLOTS:
     {
         const testkit::Home home;
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         addImageProviders(&engine);
         Setup setup(setupfiles::Reason::New);
-        QQmlComponent component(&engine, QUrl::fromLocalFile(paths::qmlDir() + u"/Yasb/Setup/SetupWindow.qml"_s));
+        QQmlComponent component(&engine);
+        component.loadFromModule("Yasb.Setup", "SetupWindow");
         const std::unique_ptr<QObject> window(
             component.createWithInitialProperties({{u"setup"_s, QVariant::fromValue(&setup)}}));
         QVERIFY2(window, qPrintable(component.errorString()));
@@ -296,7 +295,6 @@ private Q_SLOTS:
     {
         const testkit::Home home;
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         const auto dataPath = [&](const QByteArray &name) {
             const QString file = home.widget(u"me.notes"_s, "import QtQml\nimport Yasb\nQtObject {\n id: root\n"
                                                             " property string path: FileStore.dataPath(root, '"

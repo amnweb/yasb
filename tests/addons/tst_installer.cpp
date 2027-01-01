@@ -59,14 +59,14 @@ private Q_SLOTS:
         FakeWeb web;
         web.publish(u"someone.note"_s, u"theme"_s, {1, 2});
         addons::Installer installer(web.web(), testkit::stoppedBar());
-        const QString folder = addons::folderFor(u"someone.note"_s, u"theme"_s);
+        const QString folder = addons::folderFor(u"someone.note"_s, addons::Type::Theme);
         installer.installRelease(web.entry(), addons::Repository::release(web.entry(), 1));
         QCOMPARE(testkit::read(folder + u"/Note.qml"_s), "// v1\n");
         QCOMPARE(files::in(folder),
                  (QStringList{u".install.json"_s, u"Note.qml"_s, u"icons/a.svg"_s, u"manifest.json"_s}));
         QCOMPARE(addons::installed().size(), 1);
         QCOMPARE(addons::installed()[0].id, u"someone.note"_s);
-        QCOMPARE(addons::installed()[0].type, u"theme"_s);
+        QCOMPARE(addons::installed()[0].type, addons::Type::Theme);
         QVERIFY(!addons::isChanged(folder));
 
         const QJsonObject manifest = *addons::manifestIn(folder);
@@ -74,7 +74,7 @@ private Q_SLOTS:
         // Files that don't exist in the new version are removed
         QVERIFY(testkit::write(folder + u"/icons/old.svg"_s, "x"));
         QVERIFY(addons::isChanged(folder));
-        QCOMPARE(installer.update(folder, manifest), u"updated to v2"_s);
+        QCOMPARE(installer.update(folder, manifest).text(), u"updated to v2"_s);
         QCOMPARE(testkit::read(folder + u"/Note.qml"_s), "// v2\n");
         QVERIFY(!QFileInfo::exists(folder + u"/icons/old.svg"_s));
         QVERIFY(!addons::isChanged(folder));
@@ -88,7 +88,8 @@ private Q_SLOTS:
         FakeWeb web;
         web.publish(u"someone.note"_s, u"widget"_s, {1, 2});
         addons::Installer installer(web.web(), testkit::stoppedBar());
-        const QString folder = addons::folderFor(u"someone.note"_s, u"widget"_s), file = folder + u"/Note.qml"_s;
+        const QString folder = addons::folderFor(u"someone.note"_s, addons::Type::Widget),
+                      file = folder + u"/Note.qml"_s;
         const auto install = [&](int version) {
             return failureOf(
                 [&] { installer.installRelease(web.entry(), addons::Repository::release(web.entry(), version)); });
@@ -261,7 +262,7 @@ private Q_SLOTS:
 
         push(good);
         installer.installLink(link, manifest);
-        const QString folder = addons::folderFor(u"someone.note"_s, u"widget"_s);
+        const QString folder = addons::folderFor(u"someone.note"_s, addons::Type::Widget);
         QCOMPARE(files::in(folder),
                  (QStringList{u".install.json"_s, u"Note.qml"_s, u"icons/a.svg"_s, u"manifest.json"_s}));
         const QJsonObject own = *addons::manifestIn(folder);
@@ -269,7 +270,7 @@ private Q_SLOTS:
         QCOMPARE(installer.newer(folder, own).why, u"up to date"_s);
         push(good, {{u"version"_s, 2}});
         QCOMPARE(installer.newer(folder, own).version, 2);
-        QCOMPARE(installer.update(folder, own), u"updated to v2"_s);
+        QCOMPARE(installer.update(folder, own).version, 2);
         QCOMPARE(testkit::read(folder + u"/Note.qml"_s), "v2");
         push(good, {{u"id"_s, u"someone.other"_s}});
         QVERIFY(installer.newer(folder, own).why.contains(u"now holds the widget someone.other"_s));
@@ -321,7 +322,7 @@ private Q_SLOTS:
         FakeWeb web;
         const addons::Repository repository(web.web());
         const QString url = testkit::MIRROR + u"summary.json"_s, saved = paths::appData(u"addons/summary.json"_s);
-        const auto month = [&] { return repository.popularity()[u"a.b"_s].toMap()[u"month"_s].toInt(); };
+        const auto month = [&] { return repository.popularity()[u"a.b"_s].month; };
         const auto answer = [&](int number) {
             web.put(url, u"{\"addons\": {\"a.b\": {\"last_7_days\": 1, \"last_30_days\": %1}}}"_s.arg(number).toUtf8());
         };
@@ -386,7 +387,8 @@ private Q_SLOTS:
         QTest::addColumn<QString>("copy");
         const QVariantMap manifests = widgets::builtinManifests();
         for (auto widget = manifests.begin(); widget != manifests.end(); ++widget) {
-            const QByteArray text = testkit::read(paths::qmlDir() + u"/Yasb/Widgets/%1/%1.qml"_s.arg(widget.key()));
+            const QByteArray text = testkit::read(paths::qmlModulesDir()
+                                                  + u"/Yasb/Widgets/%1/%1.qml"_s.arg(widget.key()));
             if (const auto copy = addons::settingsCopy(widget.key(), QString::fromUtf8(text)))
                 QTest::newRow(qPrintable(widget.key())) << *copy;
         }
@@ -397,9 +399,7 @@ private Q_SLOTS:
         const testkit::Home home;
         const QString name = QString::fromLatin1(QTest::currentDataTag());
         static QQmlEngine *const engine = [] {
-            registerQmlTypes();
             auto *made = new QQmlEngine(qApp);
-            made->addImportPath(paths::qmlDir());
             return made;
         }();
         QQmlComponent component(engine, QUrl::fromLocalFile(home.widget(name, copy.toUtf8())));
@@ -411,10 +411,10 @@ private Q_SLOTS:
         const testkit::Home home;
         FakeWeb web;
         addons::Installer installer(web.web(), testkit::stoppedBar());
-        const QString source = paths::qmlDir() + u"/Yasb/Widgets/Clock"_s;
+        const QString source = paths::qmlModulesDir() + u"/Yasb/Widgets/Clock"_s;
         const QString folder = installer.copyBuiltin(u"Clock"_s, std::nullopt);
         QCOMPARE(testkit::read(folder + u"/Clock.qml"_s), testkit::read(source + u"/Clock.qml"_s));
-        QCOMPARE(files::in(folder).size(), files::in(source).size() + 1);
+        QCOMPARE(files::in(folder), (QStringList{u"Clock.qml"_s, u"manifest.json"_s}));
         const QString text = QString::fromUtf8(testkit::read(source + u"/Clock.qml"_s));
         installer.copyBuiltin(u"Clock"_s, addons::settingsCopy(u"Clock"_s, text));
         QCOMPARE(files::in(folder), (QStringList{u"Clock.qml"_s, u"manifest.json"_s}));
@@ -423,7 +423,7 @@ private Q_SLOTS:
         QVERIFY(widgets::manifestProblem(u"clock"_s).isEmpty());
         manifest[u"version"_s] = 0;
         QVERIFY(installer.newer(folder, manifest).version > 0);
-        QVERIFY(installer.update(folder, manifest).startsWith(u"updated to v"_s));
+        QVERIFY(installer.update(folder, manifest).version > 0);
         QVERIFY(web.takeAsked().isEmpty());
     }
 

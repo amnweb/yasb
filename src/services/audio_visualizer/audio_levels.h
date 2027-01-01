@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <memory>
 #include <optional>
@@ -16,6 +17,7 @@ class AudioCapture;
 class AudioLevels : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // "auto" for the default output device, or the full name of a device
     Q_PROPERTY(QString source MEMBER m_source NOTIFY settingsChanged)
     // The number of bands. In stereo, every channel gets half of them.

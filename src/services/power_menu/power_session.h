@@ -2,11 +2,13 @@
 
 #include <QObject>
 #include <QStringList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // Provides the uptime of Windows and the actions for the power menu
 class PowerSession : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // In seconds, updated by refresh()
     Q_PROPERTY(int uptime READ uptime NOTIFY uptimeChanged)
 

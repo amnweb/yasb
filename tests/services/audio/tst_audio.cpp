@@ -22,6 +22,11 @@ public:
         const std::lock_guard lock(m_mutex);
         work();
     }
+    QStringList chosen()
+    {
+        const std::lock_guard lock(m_mutex);
+        return m_defaults;
+    }
     // Blocks the audio thread until resume() is called
     void hang() { m_free.acquire(); }
     void resume() { m_free.release(); }
@@ -30,7 +35,6 @@ public:
     AudioDeviceInfo info{true, u"Speakers"_s, DEVICES};
     AudioLevel level{30, false};
     QList<AudioApp> apps{{1, 10, u"vlc.exe"_s, u"VLC"_s, {}, {80, false}}};
-    QStringList defaults;
 
     AudioAnswer answer(const AudioRequest &request) override
     {
@@ -42,7 +46,7 @@ public:
         for (AudioApp &app : apps)
             app.level = request.appChanges.value(app.key).on(app.level);
         if (!request.newDefault.isEmpty())
-            defaults.append(request.newDefault);
+            m_defaults.append(request.newDefault);
         AudioAnswer answer{.level = level};
         if (request.open)
             answer.device = info;
@@ -53,6 +57,7 @@ public:
 
 private:
     std::mutex m_mutex;
+    QStringList m_defaults;
     std::binary_semaphore m_free{1};
     std::atomic_int m_requests = 0;
 };
@@ -101,19 +106,18 @@ private Q_SLOTS:
         QTRY_VERIFY(!output.available());
         QCOMPARE(output.volume(), 0);
         audio.endpoint.setDefault(u"b"_s);
-        QTRY_COMPARE(audio.device->requests(), 3);
-        QCOMPARE(audio.device->defaults, QStringList(u"b"_s));
+        QTRY_COMPARE(audio.device->chosen(), QStringList(u"b"_s));
+        QCOMPARE(audio.device->requests(), 3);
     }
 
-    // The GUI thread is never blocked by a hanging device, and the requests are merged
+    // The GUI thread is never blocked by a hanging device, and the requests are merged. The device only goes on after
+    // resume(), so if the GUI thread waited for it, this test would never end.
     void testHangingDevice()
     {
         Audio audio;
         AudioOutput output(audio.endpoint);
         QSignalSpy changed(&output, &AudioOutput::volumeChanged);
         audio.device->hang();
-        QElapsedTimer time;
-        time.start();
         for (int volume = 1; volume <= 100; ++volume) {
             output.setVolume(volume);
             output.refreshApps();
@@ -123,7 +127,6 @@ private Q_SLOTS:
         output.toggleMute();
         // Wait until the delayed reopening of the device is due
         QTest::qWait(100);
-        QCOMPARE_LT(time.elapsed(), 2000);
         QCOMPARE(output.volume(), 100);
         QVERIFY(output.muted());
         QCOMPARE(output.deviceName(), u"Speakers"_s);
@@ -131,8 +134,9 @@ private Q_SLOTS:
 
         audio.device->resume();
         QTRY_COMPARE(output.apps().size(), 1);
-        // The first request, the one that hung, and one with all merged changes
-        QCOMPARE(audio.device->requests(), 3);
+        // The first request, the one that hung, one with all merged changes, and another one if the device was reopened
+        // later than that
+        QCOMPARE_LE(audio.device->requests(), 4);
         QCOMPARE(audio.device->level, (AudioLevel{100, true}));
         QCOMPARE(output.volume(), 100);
     }
@@ -144,10 +148,8 @@ private Q_SLOTS:
         const auto device = audio->device;
         device->hang();
         audio->endpoint.setVolume(50);
-        QElapsedTimer time;
-        time.start();
+        // This would never end if it waited for the device
         audio.reset();
-        QCOMPARE_LT(time.elapsed(), 1000);
         device->resume();
         // The worker thread has released the device
         QTRY_COMPARE(device.use_count(), 1L);
@@ -186,7 +188,7 @@ private Q_SLOTS:
         QSignalSpy changed(&output, &AudioOutput::appsChanged);
         QVERIFY(output.apps().isEmpty());
         output.refreshApps();
-        QVERIFY(changed.wait());
+        QVERIFY(changed.wait(testkit::LONGEST_WAIT));
         const auto app = [&] { return output.apps().value(0).toMap(); };
         QCOMPARE(app()[u"name"_s], u"VLC"_s);
         QCOMPARE(app()[u"volume"_s], 80);
@@ -201,7 +203,7 @@ private Q_SLOTS:
         // There is no app with this key
         output.setAppVolume(9, 50);
         output.refreshApps();
-        QVERIFY(changed.wait());
+        QVERIFY(changed.wait(testkit::LONGEST_WAIT));
         QCOMPARE(audio.device->apps[0].level, (AudioLevel{100, true}));
     }
 

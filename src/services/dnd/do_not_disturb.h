@@ -2,11 +2,13 @@
 
 #include <QObject>
 #include <QString>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // Do Not Disturb in Windows
 class DoNotDisturb : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // disabled, priority or alarms. unknown if Windows doesn't support it.
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(bool available READ available NOTIFY statusChanged)

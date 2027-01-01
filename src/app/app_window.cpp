@@ -14,18 +14,19 @@ namespace {
 QHash<QString, QWindow *> windows;
 } // namespace
 
-QWindow *appwindow::show(QQmlEngine *engine, const QString &file, const QVariantMap &properties)
+QWindow *appwindow::show(QQmlEngine *engine, const QString &module, const QString &type, const QVariantMap &properties)
 {
-    if (QWindow *open = windows.value(file)) {
+    if (QWindow *open = windows.value(type)) {
         open->raise();
         open->requestActivate();
         return open;
     }
-    QQmlComponent component(engine, QUrl::fromLocalFile(u"%1/Yasb/%2.qml"_s.arg(paths::qmlDir(), file)));
+    QQmlComponent component(engine);
+    component.loadFromModule(module, type);
     std::unique_ptr<QObject> created(component.createWithInitialProperties(properties));
     auto *window = qobject_cast<QWindow *>(created.get());
     if (window == nullptr) {
-        qCritical().noquote() << u"Could not show %1: %2"_s.arg(file, component.errorString());
+        qCritical().noquote() << u"Could not show %1: %2"_s.arg(type, component.errorString());
         return nullptr;
     }
     created.release();
@@ -34,9 +35,9 @@ QWindow *appwindow::show(QQmlEngine *engine, const QString &file, const QVariant
         if (object != nullptr && object->parent() == nullptr)
             object->setParent(window);
     }
-    windows.insert(file, window);
-    QObject::connect(window, &QWindow::visibleChanged, window, [file, window](bool visible) {
-        if (!visible && windows.remove(file))
+    windows.insert(type, window);
+    QObject::connect(window, &QWindow::visibleChanged, window, [type, window](bool visible) {
+        if (!visible && windows.remove(type))
             window->deleteLater();
     });
     window->setProperty("mica", win::enableMica(reinterpret_cast<HWND>(window->winId())));

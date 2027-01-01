@@ -5,18 +5,20 @@
 
 #include <QTimer>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The state of Bluetooth and the connected devices. While watching is set, it also provides the lists of devices.
 class BluetoothMonitor : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     Q_PROPERTY(bool radioOn READ radioOn NOTIFY statusChanged)
     // The names of all connected devices
     Q_PROPERTY(QVariantList connected READ connected NOTIFY statusChanged)
     // All paired and known devices
-    Q_PROPERTY(DeviceList *devices READ devices CONSTANT)
+    Q_PROPERTY(RowModel *devices READ devices CONSTANT)
     // All other devices found by the last scan
-    Q_PROPERTY(DeviceList *nearby READ nearby CONSTANT)
+    Q_PROPERTY(RowModel *nearby READ nearby CONSTANT)
     Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
     // The address of the device that is being connected or disconnected. Empty if there is none.
     Q_PROPERTY(QString pending READ pending NOTIFY stateChanged)

@@ -1,7 +1,7 @@
 #include "bar/widget_hotkeys.h"
 
 #include "bar/bar_window.h"
-#include "qml_types/hotkey.h"
+#include "bar/hotkey.h"
 #include "win/window/desktop.h"
 
 namespace {

@@ -8,12 +8,14 @@
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The tray icons for a bar: pinned icons on the bar and all others in the popup, in the order set by the user. The
 // order is saved for each screen in services/systray.
 class SystrayModel : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // The screen of the bar. The order is saved for this screen.
     Q_PROPERTY(QString screenName READ screenName WRITE setScreenName NOTIFY settingsChanged)
     // The icons of Windows
@@ -25,8 +27,8 @@ class SystrayModel : public QObject
     // Whether to use the hook in Explorer or a window that acts as the taskbar. The value of the first widget is used
     // for all.
     Q_PROPERTY(bool useHook READ useHook WRITE setUseHook NOTIFY settingsChanged)
-    Q_PROPERTY(IconList *pinnedIcons READ pinnedIcons CONSTANT)
-    Q_PROPERTY(IconList *unpinnedIcons READ unpinnedIcons CONSTANT)
+    Q_PROPERTY(RowModel *pinnedIcons READ pinnedIcons CONSTANT)
+    Q_PROPERTY(RowModel *unpinnedIcons READ unpinnedIcons CONSTANT)
     // Whether the menu of an icon from the popup is open. The popup has to stay open during that time.
     Q_PROPERTY(bool menuOpen READ menuOpen NOTIFY menuOpenChanged)
 

@@ -1,4 +1,4 @@
-#include "services/process/process.h"
+#include "services/process/process_runner.h"
 
 #include "services/process/program_run.h"
 #include "win/shell/shell.h"
@@ -81,6 +81,8 @@ void Process::run()
             if (!showLine(line.value, line.error))
                 return;
         }
+        if (m_run != nullptr)
+            m_run->readOn();
     });
     connect(m_run, &ProgramRun::ended, this, &Process::showEnd);
     m_lastRun = double(QDateTime::currentMSecsSinceEpoch());

@@ -96,7 +96,7 @@ ServerStatus check(const QString &url, const ServerCheckOptions &options = {})
     std::optional<ServerStatus> found;
     QObject::connect(&check, &ServerCheck::finished, [&](const ServerStatus &status) { found = status; });
     check.start();
-    [&] { QTRY_VERIFY_WITH_TIMEOUT(found, 8000); }();
+    [&] { QTRY_VERIFY(found); }();
     return found.value_or(ServerStatus{});
 }
 

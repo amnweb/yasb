@@ -381,7 +381,7 @@ PopupWindow {
 
     Backdrop {
         // Attach the backdrop after the window was shown with its topmost and no-activate flags
-        bar: previewWindow.visible ? previewWindow.barWindow : null
+        bar: previewWindow.visible ? previewWindow.host.Window.window : null
         item: surface
     }
 

@@ -31,7 +31,7 @@ TitleBarWindow {
     }
 
     function openAddon(id: string) {
-        if (addons.state === "loading") {
+        if (addons.state === Addons.Loading) {
             startAddon = id
             return
         }
@@ -342,7 +342,7 @@ TitleBarWindow {
                         : browsing.section === "settings" ? 4 : 0
                     // True from a failed request until the next successful one, so the page isn't shown while Try again
                     // is loading
-                    property bool offline: window.addons.state === "failed"
+                    property bool offline: window.addons.state === Addons.Failed
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -380,13 +380,13 @@ TitleBarWindow {
                         target: window.addons
 
                         function onStateChanged() {
-                            if (pages.offline && window.addons.state === "ready" && browsing.shown) {
+                            if (pages.offline && window.addons.state === Addons.Ready && browsing.shown) {
                                 window.addons.reopen(browsing.shown.id)
                                 return
                             }
-                            if (window.addons.state !== "loading")
-                                pages.offline = window.addons.state === "failed"
-                            if (window.addons.state === "ready" && pages.currentIndex < 3)
+                            if (window.addons.state !== Addons.Loading)
+                                pages.offline = window.addons.state === Addons.Failed
+                            if (window.addons.state === Addons.Ready && pages.currentIndex < 3)
                                 pages.enter()
                         }
                     }
@@ -574,15 +574,17 @@ TitleBarWindow {
     // A dialog with two steps: enter the link, then confirm the addon
     Dialog {
         id: linkDialog
+        objectName: "linkDialog"
 
-        property var manifest: ({})
+        // The addon behind the link, or an empty object until a link has been checked
+        property var addon: ({})
         property bool checking: false
         property string error
-        readonly property bool found: manifest.id !== undefined
-        readonly property int installedVersion: found ? browsing.installedRow(manifest.id)?.version ?? 0 : 0
+        readonly property bool found: addon.id !== undefined
+        readonly property int installedVersion: found ? browsing.installedRow(addon.id)?.version ?? 0 : 0
 
         function start() {
-            manifest = {}
+            addon = {}
             checking = false
             error = ""
             link.text = ""
@@ -599,7 +601,7 @@ TitleBarWindow {
         }
 
         function install() {
-            const checked = manifest
+            const checked = addon
             close()
             if (checked.type === "config")
                 configDialog.ask(checked.title, () => window.addons.installLink(checked))
@@ -608,14 +610,14 @@ TitleBarWindow {
         }
 
         function back() {
-            manifest = {}
+            addon = {}
             link.forceActiveFocus()
         }
 
         anchors.centerIn: Overlay.overlay
         width: Math.min(480, window.width - 48)
         modal: true
-        title: found ? qsTr("Install %1?").arg(manifest.title) : qsTr("Install from a GitHub link")
+        title: found ? qsTr("Install %1?").arg(addon.title) : qsTr("Install from a GitHub link")
 
         // Without roles, the buttons keep this order and don't close the dialog
         footer: DialogButtonBox {
@@ -625,7 +627,7 @@ TitleBarWindow {
                 id: primary
 
                 text: linkDialog.found ? qsTr("Install") : qsTr("Check")
-                enabled: linkDialog.found ? browsing.canStart(linkDialog.manifest.type)
+                enabled: linkDialog.found ? browsing.canStart(linkDialog.addon.type)
                     : !linkDialog.checking && link.text.trim() !== ""
                 onClicked: linkDialog.found ? linkDialog.install() : linkDialog.check()
 
@@ -726,9 +728,9 @@ TitleBarWindow {
 
                             Glyph {
                                 anchors.centerIn: parent
-                                text: linkDialog.manifest.type === "theme" ? "\uE790"
-                                    : linkDialog.manifest.type === "layout" ? "\uE75A"
-                                    : linkDialog.manifest.type === "config" ? "\uE7F4" : "\uECA5"
+                                text: linkDialog.addon.type === "theme" ? "\uE790"
+                                    : linkDialog.addon.type === "layout" ? "\uE75A"
+                                    : linkDialog.addon.type === "config" ? "\uE7F4" : "\uECA5"
                             }
                         }
 
@@ -738,15 +740,15 @@ TitleBarWindow {
 
                             Label {
                                 Layout.fillWidth: true
-                                text: linkDialog.manifest.title ?? ""
+                                text: linkDialog.addon.title ?? ""
                                 font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
 
                             Label {
                                 Layout.fillWidth: true
-                                text: linkDialog.found ? [browsing.typeName(linkDialog.manifest.type),
-                                    qsTr("Version %1").arg(linkDialog.manifest.version), linkDialog.manifest.id]
+                                text: linkDialog.found ? [browsing.typeName(linkDialog.addon.type),
+                                    qsTr("Version %1").arg(linkDialog.addon.version), linkDialog.addon.id]
                                     .join("  ·  ") : ""
                                 font.pixelSize: 12
                                 color: Colors.secondaryText
@@ -756,7 +758,7 @@ TitleBarWindow {
                             Label {
                                 Layout.fillWidth: true
                                 Layout.topMargin: 4
-                                text: linkDialog.manifest.description ?? ""
+                                text: linkDialog.addon.description ?? ""
                                 wrapMode: Text.Wrap
                             }
 
@@ -766,7 +768,7 @@ TitleBarWindow {
 
                                 Label {
                                     Layout.alignment: Qt.AlignVCenter
-                                    text: (linkDialog.manifest.link ?? "").replace("https://", "")
+                                    text: (linkDialog.addon.link ?? "").replace("https://", "")
                                     font.pixelSize: 12
                                     font.underline: repositoryHover.hovered
                                     color: system.accent
@@ -786,7 +788,7 @@ TitleBarWindow {
                                 }
 
                                 TapHandler {
-                                    onTapped: window.addons.open(linkDialog.manifest.link)
+                                    onTapped: window.addons.open(linkDialog.addon.link)
                                 }
                             }
                         }
@@ -795,7 +797,7 @@ TitleBarWindow {
 
                 Label {
                     Layout.fillWidth: true
-                    visible: linkDialog.manifest.exists === true
+                    visible: linkDialog.addon.exists === true
                     text: linkDialog.installedVersion > 0
                         ? qsTr("Version %1 is already installed and will be replaced.").arg(linkDialog.installedVersion)
                         : qsTr("This addon is already installed and will be replaced.")
@@ -879,13 +881,17 @@ TitleBarWindow {
             messageDialog.tell(title, message)
         }
 
-        function onLinkChecked(manifest: var) {
-            // The dialog was closed or opened again in the meantime
-            if (!linkDialog.checking)
-                return
+        // The dialog may have been closed or opened again in the meantime
+        function onLinkChecked(addon: var) {
+            if (linkDialog.checking)
+                linkDialog.addon = addon
             linkDialog.checking = false
-            linkDialog.error = manifest.error ?? ""
-            linkDialog.manifest = manifest.error === undefined ? manifest : {}
+        }
+
+        function onLinkFailed(error: string) {
+            if (linkDialog.checking)
+                linkDialog.error = error
+            linkDialog.checking = false
         }
     }
 }

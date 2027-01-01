@@ -5,6 +5,7 @@
 
 #include <QObject>
 #include <QVariantMap>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 struct TrafficReading
 {
@@ -60,6 +61,7 @@ private:
 class NetworkTrafficMonitor : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // {connected, available, internetAvailable, profileName, adapterName, ipAddress, isWifi, interfaces, uploadRate,
     // downloadRate, sessionUploaded, sessionDownloaded, sessionSeconds}
     Q_PROPERTY(QVariantMap data READ data NOTIFY dataChanged)

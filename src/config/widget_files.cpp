@@ -16,10 +16,9 @@ const QString MANIFEST = u"manifest.json"_s;
 
 QString builtinFile(const QString &name)
 {
-    // Built-in widgets never have a namespace
-    if (name.contains(u'.'))
-        return {};
-    return paths::qmlDir() + u"/Yasb/Widgets/%1/%1.qml"_s.arg(name);
+    // The config can have the name in upper or lower case, but inside the program it must match exactly
+    const QString id = widgets::builtinManifest(name)[u"id"_s].toString();
+    return id.isEmpty() ? QString() : paths::qmlDir() + u"/Yasb/Widgets/%1/%1.qml"_s.arg(id);
 }
 
 QStringList inBars(const YasbConfig &config)
@@ -52,7 +51,7 @@ QVariantMap widgets::builtinManifests()
 {
     static const QVariantMap manifests = [] {
         QVariantMap byId;
-        QFile file(paths::qmlDir() + u"/Yasb/Widgets/widgets.json"_s);
+        QFile file(u":/widgets/widgets.json"_s);
         if (!file.open(QIODevice::ReadOnly))
             return byId;
         for (const QJsonValue &widget : QJsonDocument::fromJson(file.readAll())[u"widgets"_s].toArray())
@@ -116,7 +115,7 @@ QString widgets::find(const QString &name)
     if (const QString file = userFile(name); QFileInfo(file).isFile() && manifestProblem(name).isEmpty())
         return paths::onDisk(file);
     const QString builtin = builtinFile(name);
-    return !builtin.isEmpty() && QFileInfo(builtin).isFile() ? paths::onDisk(builtin) : QString();
+    return QFileInfo(builtin).isFile() ? builtin : QString();
 }
 
 QMap<QString, QList<WidgetFile>> widgets::ofBar(const BarConfig &bar)

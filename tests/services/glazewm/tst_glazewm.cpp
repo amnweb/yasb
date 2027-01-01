@@ -140,9 +140,10 @@ private Q_SLOTS:
 private:
     void join(GlazewmConnection &connection)
     {
-        // On Windows it takes 2 seconds until a connection to ::1 is refused
         connection.setProperty("serverUri", u"ws://localhost:%1"_s.arg(m_server->port()));
-        QTRY_VERIFY_WITH_TIMEOUT(connection.connected(), 1500);
+        QTRY_VERIFY(connection.connected());
+        // With localhost it would take Windows 2 seconds to connect, because ::1 is tried first
+        QCOMPARE(m_server->clients.last()->requestUrl().host(), u"127.0.0.1"_s);
     }
 
     std::unique_ptr<testkit::FakeServer> m_server;

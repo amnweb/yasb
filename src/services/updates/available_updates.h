@@ -2,12 +2,15 @@
 
 #include "services/updates/update_source.h"
 
+#include <QtQmlIntegration/qqmlintegration.h>
+
 #include <memory>
 
 // The available updates of Windows, winget and Scoop for a widget
 class AvailableUpdates : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // Whether to check this source
     Q_PROPERTY(bool windowsUpdate MEMBER m_windowsUpdate WRITE setWindowsUpdate NOTIFY settingsChanged)
     Q_PROPERTY(bool winget MEMBER m_winget WRITE setWinget NOTIFY settingsChanged)

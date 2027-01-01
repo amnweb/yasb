@@ -2,12 +2,15 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The Windows power modes for battery and plugged in, shared by all widgets. They are only available with the balanced
 // power plan.
 class PowerModes : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     // [{id, name}] with efficiency, balanced and performance
     Q_PROPERTY(QVariantList modes READ modes CONSTANT)
     Q_PROPERTY(QString acModeId READ acModeId NOTIFY changed)

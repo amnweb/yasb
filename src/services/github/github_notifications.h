@@ -5,6 +5,7 @@
 
 #include <QStringList>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <memory>
 
@@ -12,6 +13,7 @@
 class GitHubNotifications : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // If it is empty, the account from the popup is used
     Q_PROPERTY(QString token MEMBER m_token WRITE setToken NOTIFY settingsChanged)
     // In milliseconds, from one minute to one hour

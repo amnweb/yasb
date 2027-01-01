@@ -106,7 +106,6 @@ private Q_SLOTS:
     {
         const testkit::Home home;
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         const auto outside = [&](const QString &folder, const QByteArray &color) {
             const QString path = home.path(folder + u"/top.qml"_s);
             write(path, "import Yasb.Bar\nBar { color: '" + color + "' }\n");

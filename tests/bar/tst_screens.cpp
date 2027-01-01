@@ -45,7 +45,6 @@ private Q_SLOTS:
     {
         QCOMPARE(QGuiApplication::screens().size(), 2);
         m_engine = std::make_unique<QQmlEngine>();
-        m_engine->addImportPath(paths::qmlDir());
         addImageProviders(m_engine.get());
         QCursor::setPos(ON_THE_RIGHT);
     }

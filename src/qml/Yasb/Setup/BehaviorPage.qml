@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb.AppWindow
-import Yasb.Cloud
 
 // How the bar reacts to other windows
 SetupPage {

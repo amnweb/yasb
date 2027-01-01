@@ -16,28 +16,9 @@ namespace {
 const QString NONE = u"--"_s;
 constexpr int UPCOMING_HOURS = 24;
 
-// Missing values are null and not undefined
-QVariantMap valuesOf(const QJsonObject &series, std::span<const Field> fields)
+WeatherNumber numberIn(const QJsonValue &value)
 {
-    QVariantMap values;
-    for (const Field &field : fields)
-        values.insert(QString(field.name), series.value(QString(field.source)).toVariant());
-    return values;
-}
-
-QVariantMap valuesOf(const QJsonObject &series, std::span<const Field> fields, qsizetype index)
-{
-    QVariantMap values;
-    for (const Field &field : fields)
-        values.insert(QString(field.name), series.value(QString(field.source)).toArray().at(index).toVariant());
-    return values;
-}
-
-std::optional<double> numberIn(const QVariantMap &values, const QString &name)
-{
-    bool ok = false;
-    const double number = values.value(name).toDouble(&ok);
-    return ok ? std::optional(number) : std::nullopt;
+    return value.isDouble() ? WeatherNumber{value.toDouble()} : WeatherNumber();
 }
 
 // Always uses one decimal place, so that the width of the text doesn't change
@@ -53,9 +34,9 @@ QString whole(double value)
     return QString::number(qint64(std::floor(value + 0.5)));
 }
 
-QString percent(std::optional<double> value)
+QString percent(const WeatherNumber &number)
 {
-    return value ? whole(*value) + u'%' : NONE;
+    return number.value ? whole(*number.value) + u'%' : NONE;
 }
 
 class Reader
@@ -73,101 +54,110 @@ public:
 
     QVariantMap units() const { return m_units; }
 
-    QVariantMap current() const
+    WeatherNow current() const
     {
         const QJsonObject source = m_forecast[u"current"_s].toObject();
-        QVariantMap now = valuesOf(source, openmeteo::currentFields());
-        now[u"time"_s] = source[u"time"_s].toString();
-        describe(now);
+        WeatherNow now;
+        for (const auto &field : openmeteo::currentFields()) {
+            if (field.number != nullptr)
+                now.*field.number = numberIn(source[QString(field.source)]);
+        }
+        now.time = source[u"time"_s].toString();
+        describe(now, source[u"is_day"_s]);
         return now;
     }
 
-    QVariantList hours() const
+    QList<WeatherHour> hours() const
     {
         const QJsonObject source = m_forecast[u"hourly"_s].toObject();
-        const QJsonArray times = source[u"time"_s].toArray();
-        QVariantList hours;
-        for (qsizetype index = 0; index < times.size(); ++index) {
-            QVariantMap hour = valuesOf(source, openmeteo::hourlyFields(), index);
-            const QString time = times[index].toString();
-            hour[u"time"_s] = time;
-            hour[u"timeText"_s] = clock(time);
-            hour[u"now"_s] = time == m_now;
-            describe(hour);
-            // The chance of precipitation counts as rain or snow depending on the weather in that hour
-            const QVariant chance = numberIn(hour, u"precipitationChance"_s).value_or(0);
-            const int code = codeIn(hour).value_or(-1);
-            hour[u"rainChance"_s] = isRainCode(code) ? chance : 0;
-            hour[u"snowChance"_s] = isSnowCode(code) ? chance : 0;
-            hours.append(hour);
+        const QJsonArray times = source[u"time"_s].toArray(), isDay = source[u"is_day"_s].toArray();
+        QList<WeatherHour> hours(times.size());
+        readNumbers(hours, source, openmeteo::hourlyFields());
+        for (qsizetype index = 0; index < hours.size(); ++index) {
+            WeatherHour &hour = hours[index];
+            hour.time = times[index].toString();
+            hour.timeText = clock(hour.time);
+            hour.isNow = hour.time == m_now;
+            describe(hour, isDay.at(index));
+            const int chance = int(hour.precipitationChance.value.value_or(0));
+            const int code = codeOf(hour.weatherCode).value_or(-1);
+            hour.rainChance = isRainCode(code) ? chance : 0;
+            hour.snowChance = isSnowCode(code) ? chance : 0;
         }
         return hours;
     }
 
-    QVariantList days() const
+    QList<WeatherDay> days() const
     {
         const QJsonObject source = m_forecast[u"daily"_s].toObject();
-        const qsizetype count = std::min<qsizetype>(openmeteo::daysIn(m_forecast), m_style.days);
-        QVariantList days;
-        for (qsizetype index = 0; index < count; ++index) {
-            QVariantMap day = valuesOf(source, openmeteo::dailyFields(), index);
-            const QString date = source[u"time"_s][index].toString();
-            const WeatherCondition condition = weatherCondition(codeIn(day), true);
-            day[u"date"_s] = date;
-            // 0 is Sunday, as in Qt.locale().dayName()
-            day[u"weekday"_s] = QDate::fromString(date, Qt::ISODate).dayOfWeek() % 7;
-            day[u"condition"_s] = condition.picture;
-            day[u"text"_s] = condition.text;
-            day[u"highText"_s] = temperature(day, u"high"_s);
-            day[u"lowText"_s] = temperature(day, u"low"_s);
-            day[u"feelsLikeHighText"_s] = temperature(day, u"feelsLikeHigh"_s);
-            day[u"feelsLikeLowText"_s] = temperature(day, u"feelsLikeLow"_s);
-            day[u"sunriseText"_s] = clock(day[u"sunrise"_s].toString());
-            day[u"sunsetText"_s] = clock(day[u"sunset"_s].toString());
-            days.append(day);
+        QList<WeatherDay> days(std::min(openmeteo::daysIn(m_forecast), m_style.days));
+        readNumbers(days, source, openmeteo::dailyFields());
+        for (qsizetype index = 0; index < days.size(); ++index) {
+            WeatherDay &day = days[index];
+            const WeatherCondition condition = weatherCondition(codeOf(day.weatherCode), true);
+            day.date = source[u"time"_s][index].toString();
+            day.weekday = QDate::fromString(day.date, Qt::ISODate).dayOfWeek() % 7;
+            day.condition = condition.picture;
+            day.text = condition.text;
+            day.highText = temperature(day.high);
+            day.lowText = temperature(day.low);
+            day.feelsLikeHighText = temperature(day.feelsLikeHigh);
+            day.feelsLikeLowText = temperature(day.feelsLikeLow);
+            day.sunrise = source[u"sunrise"_s][index].toString();
+            day.sunset = source[u"sunset"_s][index].toString();
+            day.sunriseText = clock(day.sunrise);
+            day.sunsetText = clock(day.sunset);
         }
         return days;
     }
 
-    // Returns the next hours, starting with the current one
-    QVariantList upcoming(const QVariantList &hours) const
+    QList<WeatherHour> upcoming(const QList<WeatherHour> &hours) const
     {
-        const auto start = std::ranges::find_if(
-            hours, [&](const QVariant &hour) { return hour.toMap().value(u"time"_s).toString() >= m_now; });
+        const auto start = std::ranges::find_if(hours, [&](const WeatherHour &hour) { return hour.time >= m_now; });
         return hours.mid(start - hours.begin(), UPCOMING_HOURS);
     }
 
-    // For example 5.4 km/h
-    QString amount(const QVariantMap &values, const QString &name) const
+    // For example 5.4 km/h. name is the one in units().
+    QString amount(const WeatherNumber &number, const QString &name) const
     {
-        const std::optional<double> value = numberIn(values, name);
         const QString unit = m_units.value(name).toString();
-        return value ? (decimal(*value) + u' ' + unit).trimmed() : NONE;
+        return number.value ? (decimal(*number.value) + u' ' + unit).trimmed() : NONE;
     }
 
 private:
-    static std::optional<int> codeIn(const QVariantMap &values)
+    static std::optional<int> codeOf(const WeatherNumber &number)
     {
-        const std::optional<double> code = numberIn(values, u"weatherCode"_s);
-        return code ? std::optional(int(*code)) : std::nullopt;
+        return number.value ? std::optional(int(*number.value)) : std::nullopt;
     }
 
-    // Adds the values that exist for the current weather and for every hour
-    void describe(QVariantMap &values) const
+    // The API has an array with the values of all rows for each field
+    template<typename T>
+    static void readNumbers(QList<T> &rows, const QJsonObject &source, std::span<const Field<T>> fields)
     {
-        const bool isDay = numberIn(values, u"isDay"_s) != 0;
-        const WeatherCondition condition = weatherCondition(codeIn(values), isDay);
-        values[u"isDay"_s] = isDay;
-        values[u"condition"_s] = condition.picture;
-        values[u"text"_s] = condition.text;
-        values[u"temperatureText"_s] = temperature(values, u"temperature"_s);
-        values[u"feelsLikeText"_s] = temperature(values, u"feelsLike"_s);
+        for (const Field<T> &field : fields) {
+            if (field.number == nullptr)
+                continue;
+            const QJsonArray numbers = source[QString(field.source)].toArray();
+            for (qsizetype index = 0; index < rows.size(); ++index)
+                rows[index].*field.number = numberIn(numbers.at(index));
+        }
     }
 
-    void readUnits(const QString &part, std::span<const Field> fields)
+    void describe(WeatherNow &weather, const QJsonValue &isDay) const
+    {
+        weather.isDay = isDay.toInt(1) != 0;
+        const WeatherCondition condition = weatherCondition(codeOf(weather.weatherCode), weather.isDay);
+        weather.condition = condition.picture;
+        weather.text = condition.text;
+        weather.temperatureText = temperature(weather.temperature);
+        weather.feelsLikeText = temperature(weather.feelsLike);
+    }
+
+    template<typename T>
+    void readUnits(const QString &part, std::span<const Field<T>> fields)
     {
         const QJsonObject given = m_forecast[part].toObject();
-        for (const Field &field : fields) {
+        for (const Field<T> &field : fields) {
             if (!given.contains(QString(field.source)))
                 continue;
             const QString unit = given[QString(field.source)].toString();
@@ -175,12 +165,11 @@ private:
         }
     }
 
-    QString temperature(const QVariantMap &values, const QString &name) const
+    QString temperature(const WeatherNumber &number) const
     {
-        const std::optional<double> value = numberIn(values, name);
-        if (!value)
+        if (!number.value)
             return NONE;
-        return (m_style.hideDecimal ? whole(*value) : decimal(*value))
+        return (m_style.hideDecimal ? whole(*number.value) : decimal(*number.value))
                + (m_style.units == u"imperial" ? u"°F"_s : u"°C"_s);
     }
 
@@ -200,15 +189,14 @@ private:
 };
 
 // Returns the highest chance of precipitation of all hours with rain or snowfall, depending on kind
-double highestChance(const QVariantList &hours, const QString &kind)
+WeatherNumber highestChance(const QList<WeatherHour> &hours, WeatherNumber WeatherHour::*kind)
 {
     double highest = 0;
-    for (const QVariant &entry : hours) {
-        const QVariantMap hour = entry.toMap();
-        if (numberIn(hour, kind).value_or(0) > 0)
-            highest = std::max(highest, numberIn(hour, u"precipitationChance"_s).value_or(0));
+    for (const WeatherHour &hour : hours) {
+        if ((hour.*kind).value.value_or(0) > 0)
+            highest = std::max(highest, hour.precipitationChance.value.value_or(0));
     }
-    return highest;
+    return {highest};
 }
 
 } // namespace
@@ -220,9 +208,9 @@ int openmeteo::daysIn(const QJsonObject &forecast)
 
 bool openmeteo::isComplete(const QJsonObject &forecast)
 {
-    const auto hasAll = [&](const QString &part, std::span<const Field> fields) {
+    const auto hasAll = [&](const QString &part, auto fields) {
         const QJsonObject series = forecast[part].toObject();
-        return std::ranges::all_of(fields, [&](const Field &field) { return series.contains(QString(field.source)); });
+        return std::ranges::all_of(fields, [&](const auto &field) { return series.contains(QString(field.source)); });
     };
     return hasAll(u"current"_s, currentFields()) && hasAll(u"hourly"_s, hourlyFields())
            && hasAll(u"daily"_s, dailyFields());
@@ -245,49 +233,44 @@ std::optional<WeatherModel> WeatherModel::from(const QJsonObject &forecast, cons
                                                const WeatherPlace &place)
 {
     const Reader reader(forecast, style);
-    const QVariantList hours = reader.hours();
+    const QList<WeatherHour> hours = reader.hours();
     WeatherModel model;
     model.days = reader.days();
     if (hours.isEmpty() || model.days.isEmpty() || !forecast[u"current"_s][u"time"_s].isString())
         return std::nullopt;
     model.current = reader.current();
-    model.condition = model.current[u"condition"_s].toString();
     model.upcoming = reader.upcoming(hours);
     model.unitLabels = reader.units();
-    for (const QVariant &day : std::as_const(model.days)) {
-        const QString date = day.toMap().value(u"date"_s).toString();
-        QVariantList ofDay;
-        std::ranges::copy_if(hours, std::back_inserter(ofDay), [&](const QVariant &hour) {
-            return hour.toMap().value(u"time"_s).toString().startsWith(date);
-        });
-        model.hours.append(QVariant(ofDay));
+    for (const WeatherDay &day : std::as_const(model.days)) {
+        QList<WeatherHour> ofDay;
+        std::ranges::copy_if(hours, std::back_inserter(ofDay),
+                             [&](const WeatherHour &hour) { return hour.time.startsWith(day.date); });
+        model.hours.append(ofDay);
     }
 
-    const QVariantMap &now = model.current;
-    const QVariantMap today = model.days.first().toMap();
-    const QVariantList todaysHours = model.hours.first().toList();
-    const std::optional<double> direction = numberIn(now, u"windDirection"_s);
-    const std::optional<double> uv = numberIn(today, u"uvIndex"_s);
+    const WeatherNow &now = model.current;
+    const WeatherDay &today = model.days.first();
+    const QList<WeatherHour> &todaysHours = model.hours.first();
     model.values = {
-        {u"temp"_s, now[u"temperatureText"_s]},
-        {u"feelslike"_s, now[u"feelsLikeText"_s]},
-        {u"min_temp"_s, today[u"lowText"_s]},
-        {u"max_temp"_s, today[u"highText"_s]},
-        {u"humidity"_s, percent(numberIn(now, u"humidity"_s))},
-        {u"pressure"_s, reader.amount(now, u"pressure"_s)},
-        {u"precipitation"_s, reader.amount(now, u"precipitation"_s)},
-        {u"precipitation_probability"_s, percent(numberIn(today, u"precipitationChance"_s))},
-        {u"rain_chance"_s, percent(highestChance(todaysHours, u"rain"_s))},
-        {u"snow_chance"_s, percent(highestChance(todaysHours, u"snowfall"_s))},
-        {u"wind"_s, reader.amount(now, u"windSpeed"_s)},
-        {u"wind_dir"_s, direction ? whole(*direction) + u'°' : NONE},
-        {u"cloud"_s, percent(numberIn(now, u"cloudCover"_s))},
-        {u"uv"_s, uv ? decimal(*uv) : NONE},
+        {u"temp"_s, now.temperatureText},
+        {u"feelslike"_s, now.feelsLikeText},
+        {u"min_temp"_s, today.lowText},
+        {u"max_temp"_s, today.highText},
+        {u"humidity"_s, percent(now.humidity)},
+        {u"pressure"_s, reader.amount(now.pressure, u"pressure"_s)},
+        {u"precipitation"_s, reader.amount(now.precipitation, u"precipitation"_s)},
+        {u"precipitation_probability"_s, percent(today.precipitationChance)},
+        {u"rain_chance"_s, percent(highestChance(todaysHours, &WeatherHour::rain))},
+        {u"snow_chance"_s, percent(highestChance(todaysHours, &WeatherHour::snowfall))},
+        {u"wind"_s, reader.amount(now.windSpeed, u"windSpeed"_s)},
+        {u"wind_dir"_s, now.windDirection.value ? whole(*now.windDirection.value) + u'°' : NONE},
+        {u"cloud"_s, percent(now.cloudCover)},
+        {u"uv"_s, today.uvIndex.value ? decimal(*today.uvIndex.value) : NONE},
         {u"location"_s, place.name},
-        {u"condition_text"_s, now[u"text"_s]},
-        {u"is_day"_s, now[u"isDay"_s].toBool() ? u"Day"_s : u"Night"_s},
-        {u"sunrise"_s, today[u"sunriseText"_s]},
-        {u"sunset"_s, today[u"sunsetText"_s]},
+        {u"condition_text"_s, now.text},
+        {u"is_day"_s, now.isDay ? u"Day"_s : u"Night"_s},
+        {u"sunrise"_s, today.sunriseText},
+        {u"sunset"_s, today.sunsetText},
     };
     return model;
 }

@@ -142,7 +142,7 @@ private Q_SLOTS:
         QTRY_VERIFY(!first.connected());
         QCOMPARE(first.scene(), QString());
         startServer(port);
-        QTRY_VERIFY_WITH_TIMEOUT(first.connected() && second.connected(), 7000);
+        QTRY_VERIFY(first.connected() && second.connected());
     }
 
 private:

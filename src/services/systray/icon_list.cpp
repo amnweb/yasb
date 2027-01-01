@@ -7,6 +7,5 @@ IconList::IconList(QObject *parent)
 
 void IconList::update(const QList<Icon> &icons)
 {
-    if (replaceRows(icons))
-        emit countChanged();
+    replaceRows(icons);
 }

@@ -100,18 +100,18 @@ private Q_SLOTS:
         const auto capture = sharedFor<AudioCapture>(u"auto"_s);
         QCOMPARE(capture->demand(),
                  (LoopbackCapture::Demand{60, AudioChannel::Left | AudioChannel::Right | AudioChannel::Average}));
-        // Only the left channel has sound
-        play(*capture, {{AudioChannel::Left, m_tone}, {AudioChannel::Average, m_tone}});
+        // Each visualizer skips other frames, so their levels only become the same after some time
+        const auto areMirrored = [&] {
+            // Only the left channel has sound
+            play(*capture, {{AudioChannel::Left, m_tone}, {AudioChannel::Average, m_tone}});
+            return areAlike(reversed.levels().first(13), mirrored(normal.levels().first(13)))
+                   && areAlike(mono.levels(), mirrored(high.levels()));
+        };
+        QTRY_VERIFY(areMirrored());
         const QVariantList levels = normal.levels();
         QCOMPARE(levels.size(), 25);
         // 13 levels for the left channel and 12 for the right one
         QCOMPARE(levels.last(12), QVariantList(12, 0.0));
-        QVariantList left = levels.first(13);
-        std::ranges::reverse(left);
-        compare(reversed.levels().first(13), left);
-        QVariantList flipped = high.levels();
-        std::ranges::reverse(flipped);
-        compare(mono.levels(), flipped);
     }
 
     void offScreenItOnlyTellsWhetherItPlays()
@@ -140,22 +140,23 @@ private:
             levels = bands.next(m_tone, 1.0 / 60);
         return levels;
     }
-    static void compare(const QList<double> &actual, const QList<double> &expected, double tolerance = 1e-6)
+    static void compare(const QList<double> &actual, const QList<double> &expected)
     {
         QCOMPARE(actual.size(), expected.size());
         for (qsizetype i = 0; i < actual.size(); ++i)
-            QVERIFY2(std::abs(actual[i] - expected[i]) < tolerance,
+            QVERIFY2(std::abs(actual[i] - expected[i]) < 1e-6,
                      qPrintable(u"%1: %2, not %3"_s.arg(i).arg(actual[i]).arg(expected[i])));
     }
-    // Compares two visualizers. Their frames aren't captured at exactly the same time.
-    static void compare(const QVariantList &actual, const QVariantList &expected)
+    static QVariantList mirrored(QVariantList levels)
     {
-        QList<double> first, second;
-        for (const QVariant &value : actual)
-            first.append(value.toDouble());
-        for (const QVariant &value : expected)
-            second.append(value.toDouble());
-        compare(first, second, 0.05);
+        std::ranges::reverse(levels);
+        return levels;
+    }
+    static bool areAlike(const QVariantList &first, const QVariantList &second)
+    {
+        return std::ranges::equal(first, second, [](const QVariant &one, const QVariant &other) {
+            return std::abs(one.toDouble() - other.toDouble()) < 0.05;
+        });
     }
     static double highest(const AudioLevels &levels)
     {

@@ -2,11 +2,13 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The time in other cities, and the list of cities added by the user
 class TimeZones : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // [{name, zone}]
     Q_PROPERTY(QVariantList cities READ cities NOTIFY changed)
     // Empty for local time

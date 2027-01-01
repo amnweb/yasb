@@ -3,11 +3,13 @@
 #include "services/glazewm/glazewm_connection.h"
 
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The GlazeWM workspaces for a bar. It can also switch between them.
 class GlazewmWorkspaceList : public GlazewmConnection
 {
     Q_OBJECT
+    QML_ELEMENT
     // The screen of the bar. If it is empty, the primary screen is used.
     Q_PROPERTY(QString screenName MEMBER m_screenName NOTIFY settingsChanged)
     // Only show the workspaces of this screen

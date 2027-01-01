@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb
 import Yasb.AppWindow
 
 Item {
@@ -44,7 +45,7 @@ Item {
             Layout.topMargin: 8
             text: qsTr("Try again")
             highlighted: true
-            enabled: page.host.addons.state !== "loading"
+            enabled: page.host.addons.state !== Addons.Loading
             onClicked: page.host.addons.refresh()
         }
     }

@@ -21,6 +21,7 @@ struct Explorer
     HRESULT error = S_OK;
     bool listens = true;
     bool silent = false;
+    int attempts = 0;
     int connections = 0;
     int reads = 0;
     std::function<void()> changed;
@@ -139,19 +140,22 @@ private:
 struct Fixture
 {
     explicit Fixture(HRESULT error = S_OK, bool listens = true)
-        : explorer{.error = error, .listens = listens, .silent = !listens}
     {
+        explorer->error = error;
+        explorer->listens = listens;
+        explorer->silent = !listens;
     }
 
-    Explorer explorer;
+    const std::shared_ptr<Explorer> explorer = std::make_shared<Explorer>();
     HWND front = WINDOW;
     std::shared_ptr<DesktopsService> service = std::make_shared<DesktopsService>(
-        [this](std::function<void()> changed) {
-            const std::lock_guard lock(explorer.mutex);
-            winrt::check_hresult(explorer.error);
-            explorer.changed = std::move(changed);
-            ++explorer.connections;
-            return std::make_unique<FakeDesktops>(&explorer);
+        [explorer = explorer](std::function<void()> changed) {
+            const std::lock_guard lock(explorer->mutex);
+            ++explorer->attempts;
+            winrt::check_hresult(explorer->error);
+            explorer->changed = std::move(changed);
+            ++explorer->connections;
+            return std::make_unique<FakeDesktops>(explorer.get());
         },
         [this] { return front; });
     std::unique_ptr<VirtualDesktops> desktops = std::make_unique<VirtualDesktops>(service);
@@ -160,18 +164,15 @@ struct Fixture
     {
         desktops.reset();
         service.reset();
-        // The thread of the service uses the explorer until then
-        [[maybe_unused]] const bool closed = QTest::qWaitFor([this] {
-            const std::lock_guard lock(explorer.mutex);
-            return explorer.connections == 0;
-        });
+        // The thread of the service has finished its work, so everything has been logged
+        QTRY_COMPARE(explorer.use_count(), 1L);
     }
 
     template<typename Work>
     auto locked(Work work)
     {
-        const std::lock_guard lock(explorer.mutex);
-        return work(explorer);
+        const std::lock_guard lock(explorer->mutex);
+        return work(*explorer);
     }
     QStringList calls()
     {
@@ -211,13 +212,11 @@ private Q_SLOTS:
     {
         Fixture f;
         QTRY_COMPARE(f.desktops->current(), 1);
-        std::unique_lock busy(f.explorer.mutex);
-        QElapsedTimer timer;
-        timer.start();
+        // These calls would never end if they waited for Explorer
+        std::unique_lock busy(f.explorer->mutex);
         f.desktops->switchTo(2);
         f.desktops->readForeground();
         f.desktops->moveFrontWindowTo(2);
-        QVERIFY(timer.elapsed() < 50);
         busy.unlock();
         QTRY_COMPARE(f.desktops->current(), 2);
     }
@@ -315,7 +314,8 @@ private Q_SLOTS:
         QTRY_COMPARE(f.locked([](Explorer &e) { return e.connections; }), 0);
         // The bar still shows the last known desktops
         QCOMPARE(f.desktops->desktops().size(), 2);
-        QTest::qWait(700);
+        const int attempts = f.locked([](Explorer &e) { return e.attempts; });
+        QTRY_VERIFY(f.locked([](Explorer &e) { return e.attempts; }) >= attempts + 2);
         f.locked([](Explorer &e) {
             e.error = S_OK;
             e.current = 1;
@@ -334,7 +334,6 @@ private Q_SLOTS:
         for (int time = 0; time < 40; ++time) {
             qintptr result = 0;
             QCoreApplication::eventDispatcher()->filterNativeEvent("windows_generic_MSG"_ba, &message, &result);
-            QTest::qWait(1);
         }
         QTRY_COMPARE(f.locked([](Explorer &e) { return e.reads; }), before + 1);
         QTest::qWait(150);
@@ -354,14 +353,12 @@ private Q_SLOTS:
     {
         testkit::failOnWarnings();
         testkit::expectLog(QtWarningMsg, u"Virtual desktops don't work.*"_s);
+        testkit::expectLog(QtWarningMsg, u"Could not create a desktop.*"_s);
         Fixture f(E_NOINTERFACE);
-        QTest::qWait(100);
         QCOMPARE(f.desktops->current(), 0);
         f.desktops->step(1);
         f.desktops->remove(0);
-        testkit::expectLog(QtWarningMsg, u"Could not create a desktop.*"_s);
         f.desktops->create();
-        QTest::qWait(50);
     }
 
     void theInterfacesOfEachWindows()

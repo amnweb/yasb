@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Shapes
+import Yasb
 import Yasb.AppWindow
 
 // The page of an author with their addons and install statistics
@@ -12,9 +13,9 @@ Item {
 
     required property AddonsState host
     readonly property string author: host.author
-    // The result of authorStatistics() with a status: loading, ready or missing
     property var statistics: null
-    readonly property bool ready: statistics?.status === "ready"
+    property int progress: Addons.Loading
+    readonly property bool ready: statistics !== null && progress === Addons.Ready
     property string avatar
     property var order: ({ key: "installs", lowestFirst: false })
     readonly property var addons: [...statistics?.addons ?? []].sort((one, other) =>
@@ -47,9 +48,11 @@ Item {
     Connections {
         target: page.host.addons
 
-        function onStatisticsLoaded(author: string, statistics: var) {
-            if (author === page.author)
-                page.statistics = statistics
+        function onStatisticsLoaded(author: string, state: int, statistics: var) {
+            if (author !== page.author)
+                return
+            page.progress = state
+            page.statistics = statistics
         }
 
         function onAvatarLoaded(author: string, avatar: string) {
@@ -129,7 +132,7 @@ Item {
                             elide: Text.ElideRight
                         }
 
-                        LinkButton {
+                        IconLink {
                             Layout.leftMargin: -8
                             topPadding: 2
                             bottomPadding: 2
@@ -150,7 +153,7 @@ Item {
 
                         InstallsChart {
                             host: page.host
-                            status: page.statistics.status
+                            progress: page.progress
                             periods: page.statistics.weeks
                             figures: [
                                 { name: qsTr("Total installs"), value: page.statistics.installs,
@@ -162,7 +165,7 @@ Item {
 
                         InstallsChart {
                             host: page.host
-                            status: page.statistics.status
+                            progress: page.progress
                             periods: page.statistics.days
                             daily: true
                             figures: [

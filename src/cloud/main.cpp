@@ -4,7 +4,6 @@
 #include "cloud/auto_backup.h"
 #include "cloud/cloud.h"
 #include "core/paths.h"
-#include "qml_types/register_types.h"
 #include "services/common/http.h"
 #include "win/shell/shell.h"
 
@@ -25,7 +24,6 @@ int runWindow(int argc, char *argv[])
     QGuiApplication::setApplicationName(u"YASB Cloud"_s);
     QGuiApplication::setWindowIcon(QIcon(paths::appIcon()));
     http::useWindowsTls();
-    registerQmlTypes();
 
     Cloud cloud;
     ToolWindow window(NAME, {{u"cloud"_s, QVariant::fromValue(&cloud)}});

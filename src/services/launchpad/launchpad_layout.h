@@ -4,6 +4,7 @@
 #include <QList>
 #include <QSet>
 #include <QStringList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The apps and groups of the Launchpad in the order of the user. It is saved and shared by all bars. Every row is
 // {group, appId, name, apps}. For an app, appId is set. For a group, name and the IDs of its apps are set. At first,
@@ -12,6 +13,8 @@
 class LaunchpadLayout : public QAbstractListModel
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("LaunchpadLayout is created by YASB")
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     // The installed apps that the user has hidden, in the order they were hidden
     Q_PROPERTY(QStringList hidden READ hidden NOTIFY hiddenChanged)

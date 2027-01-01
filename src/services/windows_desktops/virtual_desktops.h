@@ -5,11 +5,13 @@
 #include <QObject>
 #include <QUrl>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The virtual desktops for QML, and the functions to change them
 class VirtualDesktops : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // [{number, name, populated}] in the order of Task View, starting with number 1. name is empty if the desktop was
     // never renamed.
     Q_PROPERTY(QVariantList desktops READ desktops NOTIFY desktopsChanged)

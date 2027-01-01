@@ -1,26 +1,27 @@
 #pragma once
 
 #include "addons/addon_settings.h"
+#include "addons/author_statistics.h"
 #include "addons/installer.h"
 
 #include <QObject>
-#include <QVariantList>
 #include <QVariantMap>
 
 // What the Addons window shows and does. Everything that waits for the server or the disk runs in the background.
 class Addons : public QObject
 {
     Q_OBJECT
-    // loading, ready or failed
-    Q_PROPERTY(QString state READ state NOTIFY stateChanged)
+    QML_ELEMENT
+    QML_UNCREATABLE("Addons is created by YASB")
+    Q_PROPERTY(State state READ state NOTIFY stateChanged)
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
     // Sorted from newest to oldest
-    Q_PROPERTY(QVariantList addons READ addons NOTIFY listsChanged)
-    Q_PROPERTY(QVariantList installed READ installed NOTIFY listsChanged)
-    // Installs per addon in the last 7 and 30 days, as {id: {week, month}}
+    Q_PROPERTY(QList<addons::Addon> addons READ addons NOTIFY listsChanged)
+    Q_PROPERTY(QList<addons::InstalledAddon> installed READ installed NOTIFY listsChanged)
+    // The Popularity of each addon by its ID
     Q_PROPERTY(QVariantMap popular READ popular NOTIFY popularChanged)
-    // The ids of the addons being installed or updated
-    Q_PROPERTY(QVariantList busy READ busy NOTIFY busyChanged)
+    // The IDs of the addons being installed or updated
+    Q_PROPERTY(QStringList busy READ busy NOTIFY busyChanged)
     // Installing a config replaces the whole config folder, so it can't run at the same time as other installs
     Q_PROPERTY(bool configBusy READ configBusy NOTIFY busyChanged)
     Q_PROPERTY(QString repository READ repository CONSTANT)
@@ -33,6 +34,9 @@ class Addons : public QObject
     Q_PROPERTY(bool showNotice READ showNotice NOTIFY settingsChanged)
 
 public:
+    enum State { Loading, Ready, Failed };
+    Q_ENUM(State)
+
     explicit Addons(QObject *parent = nullptr);
     explicit Addons(std::shared_ptr<addons::Installer> installer, QObject *parent = nullptr);
 
@@ -41,12 +45,12 @@ public:
     // Set when the window closes to be opened again. Contains the addon to show then.
     std::optional<QString> reopening() const { return m_reopening; }
 
-    QString state() const { return m_state; }
+    State state() const { return m_state; }
     QString error() const { return m_error; }
-    QVariantList addons() const { return m_addons; }
-    QVariantList installed() const { return m_installed; }
+    const QList<addons::Addon> &addons() const { return m_addons; }
+    const QList<addons::InstalledAddon> &installed() const { return m_installed; }
     QVariantMap popular() const { return m_popular; }
-    QVariantList busy() const { return m_busy; }
+    QStringList busy() const { return m_busy; }
     bool configBusy() const { return m_configBusy; }
     QString repository() const;
     QString configFile() const;
@@ -64,10 +68,10 @@ public:
     Q_INVOKABLE void refresh();
     // Installs the newest version
     Q_INVOKABLE void install(const QString &id);
-    // Reads the manifest of a GitHub link and emits linkChecked. If this is called again before that, only the last
-    // link is reported.
+    // Reads the manifest of a GitHub link and emits linkChecked or linkFailed. If this is called again before that, only
+    // the last link is reported.
     Q_INVOKABLE void checkLink(const QString &link);
-    Q_INVOKABLE void installLink(const QVariantMap &checked);
+    Q_INVOKABLE void installLink(const addons::LinkedAddon &addon);
     Q_INVOKABLE void update(const QString &id);
     // Whether the user changed files of the addon. An update would overwrite them.
     Q_INVOKABLE bool changed(const QString &id);
@@ -88,29 +92,29 @@ Q_SIGNALS:
     void messageRequested(const QString &title, const QString &message);
     // The README and the changelog of the version. Both are empty if they can't be read.
     void readmeLoaded(const QString &id, const QString &readme, const QString &changes);
-    // The result of authorStatistics() with a status: loading, ready or missing
-    void statisticsLoaded(const QString &author, const QVariantMap &statistics);
+    // While the counts are loading or can't be read, the statistics contain only zeros
+    void statisticsLoaded(const QString &author, Addons::State state, const addons::AuthorStatistics &statistics);
     // The avatar is empty if the author has none
     void avatarLoaded(const QString &author, const QString &url);
-    // The manifest with its link and whether the addon is already installed, or just an error
-    void linkChecked(const QVariantMap &checked);
+    void linkChecked(const addons::LinkedAddon &addon);
+    void linkFailed(const QString &error);
 
 private:
     void saveSettings(const addons::Settings &settings);
-    void setState(const QString &state, const QString &error = {});
-    void setInstalled(const QVariantList &installed);
-    void showStatistics(const QString &author, const QString &status);
+    void setState(State state, const QString &error = {});
+    void setInstalled(const QList<addons::InstalledAddon> &installed);
+    void showNoStatistics(const QString &author, State state);
     // Runs work in the background unless another install blocks it. work returns a message for the user.
-    void workOn(const QString &id, const QString &type, const QString &failure, std::function<QString()> work);
+    void workOn(const QString &id, bool isConfig, const QString &failure, std::function<QString()> work);
 
     std::shared_ptr<addons::Installer> m_installer;
     background::Tasks m_writes;
-    QString m_state = u"loading"_s;
+    State m_state = Loading;
     QString m_error;
-    QVariantList m_addons;
-    QVariantList m_installed;
+    QList<addons::Addon> m_addons;
+    QList<addons::InstalledAddon> m_installed;
     QVariantMap m_popular;
-    QVariantList m_busy;
+    QStringList m_busy;
     bool m_configBusy = false;
     addons::Settings m_settings = addons::Settings::load();
     int m_linkChecks = 0;

@@ -17,10 +17,14 @@ Canvas {
             unloadImage(loaded)
         loaded = cover
         // Keep the last color until the new cover has been loaded
-        if (cover.toString() !== "")
-            loadImage(cover)
-        else
+        if (cover.toString() === "") {
             tone = "transparent"
+            return
+        }
+        loadImage(cover)
+        // onImageLoaded isn't called for a cover that is already in memory
+        if (isImageLoaded(cover))
+            requestPaint()
     }
     onImageLoaded: requestPaint()
 

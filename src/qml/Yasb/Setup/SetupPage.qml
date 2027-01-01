@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Yasb.Cloud
+import Yasb.AppWindow
 
 // A page of the setup with title, description and scrollable content
 Item {

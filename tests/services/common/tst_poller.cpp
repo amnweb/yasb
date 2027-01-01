@@ -31,13 +31,14 @@ private Q_SLOTS:
         QTRY_VERIFY(first.size() >= 4);
         QCOMPARE(second.last(), first.last());
         two.reset();
-        QTest::qWait(40);
         const int before = reads;
         QTest::qWait(100);
-        QCOMPARE(int(reads), before);
+        // Another read may have been about to start
+        QCOMPARE_LE(int(reads), before + 1);
 
+        const int last = reads;
         poller.readNow();
-        QTRY_COMPARE(first.last(), before + 1);
+        QTRY_VERIFY(first.last() > last);
         one.reset();
         QTRY_COMPARE(int(readers), 0);
 

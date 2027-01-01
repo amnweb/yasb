@@ -1,4 +1,4 @@
-#include "qml_types/markdown.h"
+#include "core/markdown.h"
 
 #include "win/shell/shell.h"
 

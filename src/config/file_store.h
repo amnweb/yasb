@@ -1,12 +1,15 @@
 #pragma once
 
 #include <QObject>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // Reads and writes text files from QML. Paths can be file URLs and can contain ~ or environment variables. Relative
 // paths start at the config folder.
 class FileStore : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
 
 public:
     using QObject::QObject;

@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
-import Yasb.Cloud
+import Yasb.AppWindow
 
 // The last page with startup options and the files that will be created
 SetupPage {

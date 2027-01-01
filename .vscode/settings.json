@@ -14,9 +14,11 @@
 	"search.exclude": {
 		"build": true
 	},
-	"qt-qml.qmlls.additionalImportPaths": [
-		"${workspaceFolder}/src/qml",
-		"${workspaceFolder}/src/qml_types/contract"
-	],
-	"qt-qml.qmlls.useNoCMakeCalls": true
+	"qt-qml.qmlls.customArgs": [
+		"--build-dir",
+		"${workspaceFolder}/build/release",
+		"-I",
+		"${workspaceFolder}/build/release/bin/qml",
+		"--no-cmake-calls"
+	]
 }

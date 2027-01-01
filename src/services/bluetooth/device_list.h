@@ -7,15 +7,9 @@
 // Connected devices come first, then the devices are sorted by name.
 class DeviceList : public RowList<BluetoothDevice>
 {
-    Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
-
 public:
     explicit DeviceList(QObject *parent = nullptr);
 
     void update(QList<BluetoothDevice> devices);
     bool contains(const QString &address) const;
-
-Q_SIGNALS:
-    void countChanged();
 };

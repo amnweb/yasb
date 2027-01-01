@@ -59,7 +59,6 @@ private Q_SLOTS:
     {
         m_home = std::make_unique<testkit::Home>();
         m_engine = std::make_unique<QQmlEngine>();
-        m_engine->addImportPath(paths::qmlDir());
     }
 
     void cleanup()

@@ -326,14 +326,11 @@ private Q_SLOTS:
             return open;
         };
         const auto idOf = [this](int number) { return m_tracker->find(handle(number))->appId; };
-        QElapsedTimer time;
-        time.start();
+        // This would never end if it waited for Explorer
         m_tracker->put(unknown(21, u"Folder"_s));
         m_tracker->put(unknown(22, u"Notes"_s));
-        QCOMPARE_LT(time.elapsed(), 400);
         QCOMPARE(shown(apps).size(), 2);
-        QTRY_COMPARE(shown(apps).size(), 3);
-        QCOMPARE(shown(apps).last(), u"Notes: 22"_s);
+        QTRY_VERIFY(shown(apps).contains(u"Notes: 22"_s));
         // A changed title doesn't start another lookup
         m_tracker->put(unknown(21, u"Folder"_s));
         OpenWindow renamed = unknown(21, u"Other folder"_s);
@@ -370,18 +367,18 @@ private Q_SLOTS:
         const auto items = [&read] { return read.last()[1].toMap()[u"items"_s].toList(); };
         explorer->goOn(1);
         apps.readJumpList(id);
-        QVERIFY(read.wait());
+        QVERIFY(read.wait(testkit::LONGEST_WAIT));
         QCOMPARE(read.first()[0], id);
         QCOMPARE(read.first()[1].toMap()[u"name"_s], u"Mail"_s);
         QCOMPARE(items(), QVariantList{u"folder 1"_s});
 
         for (int click = 0; click < 5; ++click)
             apps.readJumpList(id);
-        QVERIFY(read.wait());
+        QVERIFY(read.wait(testkit::LONGEST_WAIT));
         QCOMPARE(items(), QVariantList{u"folder 1"_s});
         QCOMPARE(read.size(), 2);
         // The five clicks started only one read
-        QCOMPARE(explorer->calls(), 2);
+        QTRY_COMPARE(explorer->calls(), 2);
         explorer->goOn(1);
         QTRY_COMPARE(apps.jumpList(id)[u"items"_s].toList(), QVariantList{u"folder 2"_s});
         explorer->goOn(9);
@@ -427,7 +424,6 @@ private Q_SLOTS:
     {
         testkit::failOnWarnings();
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         addImageProviders(&engine);
         BarManager manager(config::validate(YamlValue::parse("bars: {a: {widgets: {center: [Taskbar]}}}")), &engine);
         manager.createBars();

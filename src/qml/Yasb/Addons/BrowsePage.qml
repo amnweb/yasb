@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Yasb
 import Yasb.AppWindow
 
 // The addons of a type or the results of a search
@@ -86,12 +87,12 @@ Item {
             BusyIndicator {
                 anchors.centerIn: parent
                 visible: running
-                running: page.host.addons.state === "loading"
+                running: page.host.addons.state === Addons.Loading
             }
 
             Label {
                 anchors.centerIn: parent
-                visible: page.host.addons.state === "ready" && page.shown.length === 0
+                visible: page.host.addons.state === Addons.Ready && page.shown.length === 0
                 text: page.host.searching ? qsTr("Nothing found.") : qsTr("Nothing here yet.")
                 color: Colors.secondaryText
             }
@@ -105,7 +106,7 @@ Item {
             Layout.fillHeight: true
             Layout.leftMargin: -page.host.columnGap
             Layout.topMargin: -2
-            visible: page.host.addons.state === "ready" && page.shown.length > 0
+            visible: page.host.addons.state === Addons.Ready && page.shown.length > 0
             clip: true
 
             GridView {
@@ -138,7 +139,7 @@ Item {
 
             Layout.fillWidth: true
             Layout.fillHeight: true
-            active: page.home && page.host.addons.state === "ready"
+            active: page.home && page.host.addons.state === Addons.Ready
             visible: active
             sourceComponent: HomeView {
                 host: page.host

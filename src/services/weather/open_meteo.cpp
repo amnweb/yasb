@@ -18,70 +18,71 @@ constexpr int MIN_LETTERS = 2;
 constexpr int SEARCH_COUNT = 100;
 constexpr int MAX_RESULTS = 20;
 
-constexpr Field CURRENT[] = {
-    {u"temperature", u"temperature_2m"},
-    {u"feelsLike", u"apparent_temperature"},
-    {u"humidity", u"relative_humidity_2m"},
+constexpr Field<WeatherNow> CURRENT[] = {
+    {u"temperature", u"temperature_2m", &WeatherNow::temperature},
+    {u"feelsLike", u"apparent_temperature", &WeatherNow::feelsLike},
+    {u"humidity", u"relative_humidity_2m", &WeatherNow::humidity},
     {u"isDay", u"is_day"},
-    {u"precipitation", u"precipitation"},
-    {u"rain", u"rain"},
-    {u"showers", u"showers"},
-    {u"snowfall", u"snowfall"},
-    {u"weatherCode", u"weather_code"},
-    {u"cloudCover", u"cloud_cover"},
-    {u"pressure", u"pressure_msl"},
-    {u"windSpeed", u"wind_speed_10m"},
-    {u"windDirection", u"wind_direction_10m"},
-    {u"windGusts", u"wind_gusts_10m"},
+    {u"precipitation", u"precipitation", &WeatherNow::precipitation},
+    {u"rain", u"rain", &WeatherNow::rain},
+    {u"showers", u"showers", &WeatherNow::showers},
+    {u"snowfall", u"snowfall", &WeatherNow::snowfall},
+    {u"weatherCode", u"weather_code", &WeatherNow::weatherCode},
+    {u"cloudCover", u"cloud_cover", &WeatherNow::cloudCover},
+    {u"pressure", u"pressure_msl", &WeatherNow::pressure},
+    {u"windSpeed", u"wind_speed_10m", &WeatherNow::windSpeed},
+    {u"windDirection", u"wind_direction_10m", &WeatherNow::windDirection},
+    {u"windGusts", u"wind_gusts_10m", &WeatherNow::windGusts},
 };
-constexpr Field HOURLY[] = {
-    {u"temperature", u"temperature_2m"},
-    {u"feelsLike", u"apparent_temperature"},
-    {u"humidity", u"relative_humidity_2m"},
-    {u"dewPoint", u"dew_point_2m"},
-    {u"precipitationChance", u"precipitation_probability"},
-    {u"precipitation", u"precipitation"},
-    {u"rain", u"rain"},
-    {u"showers", u"showers"},
-    {u"snowfall", u"snowfall"},
-    {u"weatherCode", u"weather_code"},
-    {u"cloudCover", u"cloud_cover"},
-    {u"pressure", u"pressure_msl"},
-    {u"visibility", u"visibility"},
-    {u"windSpeed", u"wind_speed_10m"},
-    {u"windDirection", u"wind_direction_10m"},
-    {u"windGusts", u"wind_gusts_10m"},
-    {u"uvIndex", u"uv_index"},
+constexpr Field<WeatherHour> HOURLY[] = {
+    {u"temperature", u"temperature_2m", &WeatherHour::temperature},
+    {u"feelsLike", u"apparent_temperature", &WeatherHour::feelsLike},
+    {u"humidity", u"relative_humidity_2m", &WeatherHour::humidity},
+    {u"dewPoint", u"dew_point_2m", &WeatherHour::dewPoint},
+    {u"precipitationChance", u"precipitation_probability", &WeatherHour::precipitationChance},
+    {u"precipitation", u"precipitation", &WeatherHour::precipitation},
+    {u"rain", u"rain", &WeatherHour::rain},
+    {u"showers", u"showers", &WeatherHour::showers},
+    {u"snowfall", u"snowfall", &WeatherHour::snowfall},
+    {u"weatherCode", u"weather_code", &WeatherHour::weatherCode},
+    {u"cloudCover", u"cloud_cover", &WeatherHour::cloudCover},
+    {u"pressure", u"pressure_msl", &WeatherHour::pressure},
+    {u"visibility", u"visibility", &WeatherHour::visibility},
+    {u"windSpeed", u"wind_speed_10m", &WeatherHour::windSpeed},
+    {u"windDirection", u"wind_direction_10m", &WeatherHour::windDirection},
+    {u"windGusts", u"wind_gusts_10m", &WeatherHour::windGusts},
+    {u"uvIndex", u"uv_index", &WeatherHour::uvIndex},
     {u"isDay", u"is_day"},
 };
-constexpr Field DAILY[] = {
-    {u"weatherCode", u"weather_code"},
-    {u"high", u"temperature_2m_max"},
-    {u"low", u"temperature_2m_min"},
-    {u"feelsLikeHigh", u"apparent_temperature_max"},
-    {u"feelsLikeLow", u"apparent_temperature_min"},
+constexpr Field<WeatherDay> DAILY[] = {
+    {u"weatherCode", u"weather_code", &WeatherDay::weatherCode},
+    {u"high", u"temperature_2m_max", &WeatherDay::high},
+    {u"low", u"temperature_2m_min", &WeatherDay::low},
+    {u"feelsLikeHigh", u"apparent_temperature_max", &WeatherDay::feelsLikeHigh},
+    {u"feelsLikeLow", u"apparent_temperature_min", &WeatherDay::feelsLikeLow},
     {u"sunrise", u"sunrise"},
     {u"sunset", u"sunset"},
-    {u"daylight", u"daylight_duration"},
-    {u"uvIndex", u"uv_index_max"},
-    {u"precipitation", u"precipitation_sum"},
-    {u"rain", u"rain_sum"},
-    {u"showers", u"showers_sum"},
-    {u"snowfall", u"snowfall_sum"},
-    {u"precipitationHours", u"precipitation_hours"},
-    {u"precipitationChance", u"precipitation_probability_max"},
-    {u"windSpeed", u"wind_speed_10m_max"},
-    {u"windGusts", u"wind_gusts_10m_max"},
-    {u"windDirection", u"wind_direction_10m_dominant"},
+    {u"daylight", u"daylight_duration", &WeatherDay::daylight},
+    {u"uvIndex", u"uv_index_max", &WeatherDay::uvIndex},
+    {u"precipitation", u"precipitation_sum", &WeatherDay::precipitation},
+    {u"rain", u"rain_sum", &WeatherDay::rain},
+    {u"showers", u"showers_sum", &WeatherDay::showers},
+    {u"snowfall", u"snowfall_sum", &WeatherDay::snowfall},
+    {u"precipitationHours", u"precipitation_hours", &WeatherDay::precipitationHours},
+    {u"precipitationChance", u"precipitation_probability_max", &WeatherDay::precipitationChance},
+    {u"windSpeed", u"wind_speed_10m_max", &WeatherDay::windSpeed},
+    {u"windGusts", u"wind_gusts_10m_max", &WeatherDay::windGusts},
+    {u"windDirection", u"wind_direction_10m_dominant", &WeatherDay::windDirection},
 };
 
 QString forecastServer = u"https://api.open-meteo.com"_s;
 QString searchServer = u"https://geocoding-api.open-meteo.com"_s;
 
-QString sources(std::span<const Field> fields)
+template<typename T, size_t COUNT>
+QString sources(const Field<T> (&fields)[COUNT])
 {
     QStringList names;
-    for (const Field &field : fields)
+    for (const Field<T> &field : fields)
         names.append(QString(field.source));
     return names.join(u',');
 }
@@ -141,17 +142,17 @@ QString nameIn(const QString &text)
 
 } // namespace
 
-std::span<const Field> openmeteo::currentFields()
+std::span<const Field<WeatherNow>> openmeteo::currentFields()
 {
     return CURRENT;
 }
 
-std::span<const Field> openmeteo::hourlyFields()
+std::span<const Field<WeatherHour>> openmeteo::hourlyFields()
 {
     return HOURLY;
 }
 
-std::span<const Field> openmeteo::dailyFields()
+std::span<const Field<WeatherDay>> openmeteo::dailyFields()
 {
     return DAILY;
 }

@@ -2,6 +2,8 @@
 
 #include "services/server_monitor/server_feed.h"
 
+#include <QtQmlIntegration/qqmlintegration.h>
+
 #include <memory>
 
 // Checks the servers from the settings of a widget and those added in its popup. Widgets with the same settings share
@@ -9,6 +11,7 @@
 class ServerChecks : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // [{name, url, status (Online or Offline), response_time (ms), response_code, ssl (days), saved}]. Unknown values
     // are null.
     Q_PROPERTY(QVariantList results READ results NOTIFY changed)

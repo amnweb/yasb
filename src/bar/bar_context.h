@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QSet>
 #include <QVariantMap>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class BarWindow;
 
@@ -10,6 +11,8 @@ class BarWindow;
 class BarContext : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("BarContext is created by YASB")
     Q_PROPERTY(QString name READ name CONSTANT)
     Q_PROPERTY(QObject *theme READ theme NOTIFY themeChanged)
     Q_PROPERTY(QString screenName READ screenName CONSTANT)

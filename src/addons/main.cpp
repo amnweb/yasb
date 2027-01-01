@@ -5,7 +5,6 @@
 #include "app/tool_window.h"
 #include "core/log.h"
 #include "core/paths.h"
-#include "qml_types/register_types.h"
 #include "services/common/http.h"
 #include "win/shell/shell.h"
 
@@ -39,7 +38,6 @@ int run(int argc, char *argv[], const QStringList &arguments)
     QGuiApplication::setApplicationName(u"YASB Addons"_s);
     QGuiApplication::setWindowIcon(QIcon(paths::appIcon()));
     http::useWindowsTls();
-    registerQmlTypes();
 
     Addons addons;
     auto window = std::make_unique<ToolWindow>(

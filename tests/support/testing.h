@@ -3,7 +3,7 @@
 #include "app/alerts.h"
 #include "core/background.h"
 #include "core/paths.h"
-#include "qml_types/register_types.h"
+#include "icons/image_providers.h"
 #include "services/common/http.h"
 
 #include <QQmlContext>
@@ -12,7 +12,13 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include <atomic>
+
 namespace testkit {
+
+// How long a test waits for something that has to happen. It usually takes milliseconds, but seconds on a busy PC. This
+// only ends a test that would fail anyway.
+constexpr std::chrono::seconds LONGEST_WAIT{30};
 
 inline bool write(const QString &path, const QByteArray &text)
 {
@@ -124,6 +130,34 @@ inline void expectLog(QtMsgType type, const QString &pattern)
     QTest::ignoreMessage(type, QRegularExpression(pattern, QRegularExpression::DotMatchesEverythingOption));
 }
 
+// Waits for a log message that contains this text and can come from any thread
+class LogWatch
+{
+public:
+    explicit LogWatch(const QString &text)
+    {
+        s_text = text;
+        s_found = false;
+        s_next = qInstallMessageHandler([](QtMsgType type, const QMessageLogContext &context, const QString &message) {
+            s_next(type, context, message);
+            if (message.contains(s_text))
+                s_found = true;
+        });
+    }
+    ~LogWatch() { qInstallMessageHandler(s_next); }
+    Q_DISABLE_COPY_MOVE(LogWatch)
+
+    bool wait() const
+    {
+        return QTest::qWaitFor([] { return bool(s_found); });
+    }
+
+private:
+    static inline QString s_text;
+    static inline std::atomic_bool s_found;
+    static inline QtMessageHandler s_next = nullptr;
+};
+
 template<typename Test>
 int run(int argc, char *argv[], const QByteArray &platform = "offscreen")
 {
@@ -135,7 +169,7 @@ int run(int argc, char *argv[], const QByteArray &platform = "offscreen")
     QGuiApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);
     http::useWindowsTls();
-    registerQmlTypes();
+    QTest::defaultTryTimeout = LONGEST_WAIT;
     Test test;
     return QTest::qExec(&test, argc, argv);
 }

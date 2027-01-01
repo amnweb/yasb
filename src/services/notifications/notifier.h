@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // Lets widgets show notifications and play sounds. Notifier.toast("Pomodoro", "Time for a break") shows a notification.
 // Notifier.playSound() plays the default sound and Notifier.playSound(Qt.resolvedUrl("ding.wav")) a WAV file next to
@@ -8,6 +9,8 @@
 class Notifier : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
 
 public:
     using QObject::QObject;

@@ -24,10 +24,9 @@ ToolWindow::ToolWindow(const QString &name, QVariantMap properties)
     : m_name(name)
     , m_engine(std::make_unique<QQmlEngine>())
 {
-    m_engine->addImportPath(paths::qmlDir());
     properties[u"iconSource"_s] = QUrl::fromLocalFile(paths::appIcon());
-    QQmlComponent component(m_engine.get(),
-                            QUrl::fromLocalFile(u"%1/Yasb/%2/%2Window.qml"_s.arg(paths::qmlDir(), name)));
+    QQmlComponent component(m_engine.get());
+    component.loadFromModule(u"Yasb."_s + name, name + u"Window"_s);
     QObject *const created = component.createWithInitialProperties(properties);
     m_window.reset(qobject_cast<QWindow *>(created));
     if (!m_window) {

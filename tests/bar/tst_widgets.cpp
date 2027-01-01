@@ -5,6 +5,7 @@
 #include "services/audio_visualizer/audio_capture.h"
 #include "services/systray/tray_icons.h"
 #include "services/updates/update_tools.h"
+#include "services/windows/window_tracker.h"
 
 #include <QQuickItem>
 
@@ -85,11 +86,18 @@ private Q_SLOTS:
         testkit::failOnWarnings(MISSING);
         // Otherwise the tray would load its hook into Explorer
         TrayIcons tray;
+        // The window switcher only opens if there is a window, and looking up the real ones can take a while
+        WindowTracker tracker;
+        OpenWindow window;
+        window.handle = OpenWindow::handleOf(0x7FFFFFF0);
+        window.appId = u"path:C:\\a.exe"_s;
+        window.title = u"One"_s;
+        window.program = u"C:\\a.exe"_s;
+        tracker.put(window);
         AudioCapture::setListening(false);
         // Otherwise winget and Scoop would be started
         updates::setTools({});
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         addImageProviders(&engine);
         const QString yaml = u"bars: {a: {edge: %1, length: 100%, widgets: {center: [%2]}}}"_s.arg(edge, name);
         BarManager manager(config::validate(YamlValue::parse(yaml.toUtf8())), &engine);

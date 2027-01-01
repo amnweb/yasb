@@ -4,6 +4,7 @@
 #include "services/launchpad/launchpad_layout.h"
 
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <optional>
 
@@ -14,6 +15,7 @@ class QWindow;
 class LaunchpadApps : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // Sorted by name: {id, name, kind, target, arguments, icon}. kind is store or desktop. target and arguments are the
     // command of a desktop app. icon is a URL, and QML replaces its last part with iconRevision.
     Q_PROPERTY(QVariantList apps READ apps NOTIFY appsChanged)

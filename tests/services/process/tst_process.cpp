@@ -1,10 +1,13 @@
-#include "services/process/process.h"
+#include "services/process/process_runner.h"
 #include "services/process/program_run.h"
 #include "support/testing.h"
 #include "win/shell/shell.h"
 
+#include <QSemaphore>
+
 #include <tlhelp32.h>
 
+#include <atomic>
 #include <cstdio>
 #include <iostream>
 
@@ -40,18 +43,46 @@ int runChild(int argc, char *argv[])
             Sleep(50);
         }
     } else if (what == "sleep") {
-        Sleep(30'000);
+        // Longer than a test waits, so that it only ends in time if it is stopped
+        Sleep(120'000);
     } else if (what == "input") {
         std::printf("%d", std::cin.get() == EOF ? 0 : 1);
     } else if (what == "bytes") {
         std::fwrite("\x81 \x8e", 1, 3, stdout);
-    } else if (what == "flood") {
-        const std::string block(1024 * 1024, 'x');
-        while (std::fwrite(block.data(), 1, block.size(), stdout) == block.size()) {
+    } else if (what == "endless") {
+        while (std::puts("hello") >= 0) {
         }
     }
     return 0;
 }
+
+// Blocks the thread that starts all programs, like an antivirus program that scans a new one
+class SlowStart
+{
+public:
+    SlowStart()
+    {
+        auto *run = new ProgramRun({});
+        QMetaObject::invokeMethod(
+            run, [state = m_state] { state->gaveUp = !state->go.tryAcquire(1, testkit::LONGEST_WAIT); },
+            Qt::QueuedConnection);
+        run->abandon();
+    }
+    ~SlowStart() { goOn(); }
+    Q_DISABLE_COPY_MOVE(SlowStart)
+
+    void goOn() { m_state->go.release(); }
+    // Whether something has waited for the blocked thread
+    bool gaveUp() const { return m_state->gaveUp; }
+
+private:
+    struct State
+    {
+        QSemaphore go;
+        std::atomic_bool gaveUp = false;
+    };
+    std::shared_ptr<State> m_state = std::make_shared<State>();
+};
 
 } // namespace
 
@@ -99,7 +130,7 @@ private Q_SLOTS:
         QSignalSpy finished(&process, &Process::finished);
         process.run();
         QVERIFY(process.running());
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.output(), QVariant(u"Authorization: Bearer KEY"_s));
         QCOMPARE(process.exitCode(), 0);
         QCOMPARE(process.error(), QString());
@@ -113,7 +144,7 @@ private Q_SLOTS:
         process.setCommand(child({u"arguments"_s, uR"(a "b")"_s, u"c d"_s}));
         QSignalSpy finished(&process, &Process::finished);
         process.run();
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.output(), QVariant(u"a \"b\"\nc d"_s));
     }
 
@@ -128,7 +159,7 @@ private Q_SLOTS:
 
         testkit::write(file, R"({"ok": 1})");
         process.run();
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         const QVariantMap good{{u"ok"_s, 1}};
         QCOMPARE(process.data().toMap(), good);
         QCOMPARE(process.output(), QVariant(uR"({"ok": 1})"_s));
@@ -136,7 +167,7 @@ private Q_SLOTS:
         testkit::write(file, "not json");
         testkit::expectLog(QtWarningMsg, u"is not JSON"_s);
         process.run();
-        QVERIFY(failed.wait());
+        QVERIFY(failed.wait(testkit::LONGEST_WAIT));
         QVERIFY(process.error().startsWith(u"The output is not JSON"_s));
         QCOMPARE(process.data().toMap(), good);
         QCOMPARE(process.output(), QVariant(uR"({"ok": 1})"_s));
@@ -144,7 +175,7 @@ private Q_SLOTS:
         testkit::write(file, "fail");
         testkit::expectLog(QtWarningMsg, u"disk full"_s);
         process.run();
-        QVERIFY(failed.wait());
+        QVERIFY(failed.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.exitCode(), 3);
         QCOMPARE(process.error(), u"Exited with code 3: disk full"_s);
         QCOMPARE(process.errorOutput().trimmed(), u"disk full"_s);
@@ -169,7 +200,7 @@ private Q_SLOTS:
         process.setCommand(child({u"arguments"_s, json}));
         QSignalSpy finished(&process, &Process::finished);
         process.run();
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.data().toString(), value.toString());
         QCOMPARE(process.data().toList(), value.toList());
     }
@@ -186,7 +217,7 @@ private Q_SLOTS:
                 ranMeanwhile = process.running();
         });
         process.run();
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         QCOMPARE(received.size(), 2);
         QCOMPARE(received[1][0].value<QVariant>(), QVariant(u"two"_s));
         QCOMPARE(process.output(), QVariant(u"two"_s));
@@ -205,7 +236,7 @@ private Q_SLOTS:
                 errors.append(process.error());
         });
         process.run();
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         QCOMPARE(received.size(), 2);
         QCOMPARE(process.data().toMap(), QVariantMap({{u"n"_s, 2}}));
         QCOMPARE(errors.size(), 1);
@@ -220,7 +251,7 @@ private Q_SLOTS:
         QSignalSpy failed(&process, &Process::failed);
         testkit::expectLog(QtWarningMsg, u"Stopped after 200 ms"_s);
         process.run();
-        QVERIFY(failed.wait(3000));
+        QVERIFY(failed.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.error(), u"Stopped after 200 ms"_s);
         QVERIFY(!process.running());
     }
@@ -233,21 +264,40 @@ private Q_SLOTS:
         QSignalSpy failed(&process, &Process::failed);
         process.run();
         process.kill();
-        QVERIFY(failed.wait(3000));
+        QVERIFY(failed.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.error(), u"Stopped"_s);
         QCOMPARE(process.exitCode(), 1);
     }
 
-    void aRunawayProgramIsStopped()
+    // A script with a loop that never ends must not fill the memory of YASB
+    void anEndlessProgramIsStopped()
     {
         Process process;
-        process.setCommand(child({u"flood"_s}));
+        process.setCommand(child({u"endless"_s}));
         QSignalSpy failed(&process, &Process::failed);
         testkit::expectLog(QtWarningMsg, u"Printed more than 16 MB"_s);
         process.run();
-        QVERIFY(failed.wait(10'000));
+        QVERIFY(failed.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.error(), u"Printed more than 16 MB"_s);
         QCOMPARE(process.output(), QVariant(QString()));
+    }
+
+    // Its lines are wanted, so it isn't stopped, but it has to wait for YASB
+    void endlessLinesDoNotHoldUpAnything()
+    {
+        Process endless, other;
+        endless.setFormat(u"lines"_s);
+        endless.setCommand(child({u"endless"_s}));
+        QSignalSpy received(&endless, &Process::received), failed(&endless, &Process::failed);
+        endless.run();
+        QTRY_VERIFY(!received.isEmpty());
+        other.setCommand(child({u"arguments"_s, u"done"_s}));
+        other.run();
+        QTRY_COMPARE(other.output(), QVariant(u"done"_s));
+        QVERIFY(endless.running());
+        endless.kill();
+        QVERIFY(failed.wait(testkit::LONGEST_WAIT));
+        QCOMPARE(endless.error(), u"Stopped"_s);
     }
 
     void aProgramThatCantStartSaysSo_data()
@@ -269,7 +319,7 @@ private Q_SLOTS:
         QSignalSpy failed(&process, &Process::failed);
         testkit::expectLog(QtWarningMsg, u"Could not start"_s);
         process.run();
-        QVERIFY(failed.wait());
+        QVERIFY(failed.wait(testkit::LONGEST_WAIT));
         QVERIFY2(process.error().startsWith(error) && process.error().size() > error.size(),
                  qPrintable(process.error()));
         QCOMPARE(process.exitCode(), -1);
@@ -284,7 +334,7 @@ private Q_SLOTS:
         QSignalSpy failed(&process, &Process::failed);
         testkit::expectLog(QtWarningMsg, u"Unknown encoding"_s);
         process.run();
-        QVERIFY(failed.wait());
+        QVERIFY(failed.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.error(), u"Unknown encoding no-such-encoding"_s);
         QVERIFY(!process.running());
     }
@@ -296,12 +346,12 @@ private Q_SLOTS:
         process.setCommand(child({u"bytes"_s}));
         QSignalSpy finished(&process, &Process::finished);
         process.run();
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.output().toString().last(1), u"\u017d"_s);
         // This isn't valid UTF-8, so the code page of the console is used
         process.setEncoding({});
         process.run();
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.output().toString().size(), 3);
         QVERIFY(!process.output().toString().contains(QChar::ReplacementCharacter));
     }
@@ -333,57 +383,46 @@ private Q_SLOTS:
         process.setCommand(child({u"input"_s}));
         QSignalSpy finished(&process, &Process::finished);
         process.run();
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.output(), QVariant(u"0"_s));
     }
 
     // Starting a program can take seconds if an antivirus program scans it
     void aSlowStartDoesNotHoldUpTheBar()
     {
-        // Blocks the thread that starts all programs, like a slow antivirus program
-        static std::atomic_bool ended;
-        ended = false;
-        auto *slow = new ProgramRun({});
-        QMetaObject::invokeMethod(
-            slow,
-            [] {
-                Sleep(600);
-                ended = true;
-            },
-            Qt::QueuedConnection);
-        slow->abandon();
+        SlowStart slow;
         Process process;
         process.setCommand(child({u"arguments"_s, u"done"_s}));
         QSignalSpy finished(&process, &Process::finished);
-        QElapsedTimer timer;
-        timer.start();
         process.run();
         process.kill();
         process.run();
         QVERIFY(process.running());
-        QVERIFY(timer.elapsed() < 200);
-        QVERIFY(!ended);
+        QVERIFY(!slow.gaveUp());
+        slow.goOn();
         QTRY_VERIFY(!process.running());
         QCOMPARE(process.error(), u"Stopped"_s);
         process.run();
-        QVERIFY(finished.wait());
+        QVERIFY(finished.wait(testkit::LONGEST_WAIT));
         QCOMPARE(process.output(), QVariant(u"done"_s));
-        QVERIFY(ended);
     }
 
     void destroyingAWidgetStopsItsProgramAtOnce()
     {
-        QElapsedTimer timer;
+        testkit::failOnWarnings();
+        std::optional<SlowStart> slow;
         {
             Process process;
             process.setFormat(u"lines"_s);
             process.setCommand(child({u"sleep"_s}));
             process.run();
             QTRY_VERIFY(childProcess() != 0);
-            timer.start();
+            slow.emplace();
         }
-        QVERIFY(timer.elapsed() < 500);
-        QTRY_VERIFY_WITH_TIMEOUT(childProcess() == 0, 2000);
+        // The widget was destroyed without waiting for the thread of its program
+        QVERIFY(!slow->gaveUp());
+        slow->goOn();
+        QTRY_VERIFY(childProcess() == 0);
     }
 
     void aReceiverCanDeleteTheProcess()
@@ -419,7 +458,7 @@ private Q_SLOTS:
         });
         QTRY_VERIFY(process.running());
         process.run();
-        QTRY_VERIFY_WITH_TIMEOUT(finished.size() >= 3, 5000);
+        QTRY_VERIFY(finished.size() >= 3);
         QCOMPARE(most, 1);
         process.setActive(false);
         QTRY_VERIFY(!process.running());

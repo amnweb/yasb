@@ -6,12 +6,14 @@
 #include <QPointer>
 #include <QTime>
 #include <QWindow>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The brightness of the display that contains a window, and the brightness and contrast of all displays YASB can
 // control
 class DisplayBrightness : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // Usually the bar
     Q_PROPERTY(QObject *window READ window WRITE setWindow NOTIFY settingsChanged)
     // How often to read external monitors, in seconds. 0 turns this off. The value of the first widget is used.

@@ -164,7 +164,7 @@ void Tray::showAbout()
     connect(about.get(), &About::updateRequested, this,
             [this](const QVariant &release) { showUpdate(release.value<updater::Release>()); });
     const QVariant value = QVariant::fromValue(about.get());
-    appwindow::show(m_engine, u"Common/AboutWindow"_s, {{u"about"_s, value}});
+    appwindow::show(m_engine, u"Yasb.Common"_s, u"AboutWindow"_s, {{u"about"_s, value}});
     if (about->parent() != nullptr)
         about.release();
 }
@@ -184,7 +184,7 @@ void Tray::showUpdate(const updater::Release &release)
     auto update = std::make_unique<Updater>(release, m_updates->outside(),
                                             [] { lifecycle::exit(u"Exiting Application to start installer..."_s); });
     const QVariant value = QVariant::fromValue(update.get());
-    appwindow::show(m_engine, u"Common/UpdateWindow"_s, {{u"updater"_s, value}});
+    appwindow::show(m_engine, u"Yasb.Common"_s, u"UpdateWindow"_s, {{u"updater"_s, value}});
     if (update->parent() != nullptr)
         update.release();
 }

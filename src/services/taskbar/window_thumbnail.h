@@ -4,6 +4,7 @@
 
 #include <QPointer>
 #include <QQuickItem>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <dwmapi.h>
 
@@ -12,6 +13,7 @@
 class WindowThumbnail : public QQuickItem
 {
     Q_OBJECT
+    QML_ELEMENT
     // The window that is shown
     Q_PROPERTY(int hwnd READ hwnd WRITE setHwnd NOTIFY hwndChanged)
     // The size of the window in pixels, or 0 if it is unknown

@@ -20,8 +20,7 @@ void DeviceList::update(QList<BluetoothDevice> devices)
     std::ranges::stable_sort(devices, {}, [](const BluetoothDevice &device) {
         return std::tuple(!device.connected, device.name.toLower());
     });
-    if (replaceRows(devices))
-        emit countChanged();
+    replaceRows(devices);
 }
 
 bool DeviceList::contains(const QString &address) const

@@ -5,11 +5,14 @@
 #include <QObject>
 #include <QTimer>
 #include <QVariant>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The backend of the About window
 class About : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("About is created by YASB")
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QString releaseUrl READ releaseUrl CONSTANT)
     Q_PROPERTY(QString releaseLabel READ releaseLabel CONSTANT)

@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Yasb
-import Yasb.Cloud
+import Yasb.AppWindow
 
 // The setup window. Shown if config.yaml is missing or was made for YASB 2.
 Window {

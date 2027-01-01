@@ -4,11 +4,13 @@
 #include "services/notifications/notification_service.h"
 
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The notifications in the Windows notification center, and Do Not Disturb
 class NotificationCenter : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // The number reported by Windows. It can include notifications that aren't in the list.
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     // Sorted from newest to oldest: {id, appId, appName, title, body, attribution, time, icon, logo, logoCircle, hero,

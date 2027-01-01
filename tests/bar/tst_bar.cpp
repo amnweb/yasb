@@ -5,8 +5,8 @@
 #include "bar/bar_manager.h"
 #include "bar/bar_window.h"
 #include "bar/geometry.h"
+#include "bar/hotkey.h"
 #include "config/widget_files.h"
-#include "qml_types/hotkey.h"
 
 using testkit::expectLog;
 
@@ -48,7 +48,6 @@ private Q_SLOTS:
     {
         m_home = std::make_unique<testkit::Home>();
         m_engine = std::make_unique<QQmlEngine>();
-        m_engine->addImportPath(paths::qmlDir());
         addImageProviders(m_engine.get());
     }
 

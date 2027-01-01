@@ -376,10 +376,12 @@ private Q_SLOTS:
         QTest::qWait(50);
         QCOMPARE(opened.size(), 0);
         server.addStable(u"3.1.0"_s);
+        // The first check can still be running, and a click doesn't start another one until it has ended
+        QTRY_VERIFY((check.open(), !opened.isEmpty()));
+        // The version is known now, so the window opens without a check
+        const qsizetype before = opened.size();
         check.open();
-        QTRY_COMPARE(opened.size(), 1);
-        check.open();
-        QCOMPARE(opened.size(), 2);
+        QCOMPARE(opened.size(), before + 1);
         QCOMPARE(server.checks, 2);
         QCOMPARE(server.toasts, QStringList());
     }
@@ -438,16 +440,15 @@ private Q_SLOTS:
         server.addStable(u"3.1.0"_s, u"## Fixed\n* a thing"_s);
         const Release release = inBackground([&] { return updater::newestRelease(server.outside(), u"stable"_s); });
         QQmlEngine engine;
-        engine.addImportPath(paths::qmlDir());
         auto *update = new Updater(release, server.outside(), [] {});
-        const QWindow *window = appwindow::show(&engine, u"Common/UpdateWindow"_s,
+        const QWindow *window = appwindow::show(&engine, u"Yasb.Common"_s, u"UpdateWindow"_s,
                                                 {{u"updater"_s, QVariant::fromValue(update)}});
         QVERIFY(window != nullptr);
         QCOMPARE(update->parent(), window);
         QTRY_VERIFY(!update->changelog().isEmpty());
         auto *about = new About(server.outside());
         const QVariantMap properties{{u"about"_s, QVariant::fromValue(about)}};
-        QVERIFY(appwindow::show(&engine, u"Common/AboutWindow"_s, properties) != nullptr);
+        QVERIFY(appwindow::show(&engine, u"Yasb.Common"_s, u"AboutWindow"_s, properties) != nullptr);
         QTest::qWait(50);
         appwindow::closeAll();
     }
@@ -457,16 +458,17 @@ private Q_SLOTS:
         const auto start = [this](QProcess &process, const QString &folder) {
             const QString program = m_home.path(folder + u"/yasbc.exe"_s);
             QDir().mkpath(QFileInfo(program).path());
-            // Waits without a window
+            // Waits without a window for a signal. Only one program can wait for the same one.
             QFile::copy(qEnvironmentVariable("SystemRoot") + u"/System32/waitfor.exe"_s, program);
-            process.start(program, {u"/t"_s, u"30"_s, u"YasbTest%1"_s.arg(QCoreApplication::applicationPid())});
+            const QString signal = u"YasbTest%1%2"_s.arg(folder).arg(QCoreApplication::applicationPid());
+            process.start(program, {u"/t"_s, u"120"_s, signal});
             return process.waitForStarted();
         };
         QProcess own, other;
         QVERIFY(start(own, u"own"_s));
         QVERIFY(start(other, u"other"_s));
         updater::closeOtherPrograms(m_home.path(u"own"_s), std::chrono::milliseconds(200));
-        QVERIFY(own.waitForFinished(5000));
+        QVERIFY(own.waitForFinished(int(std::chrono::milliseconds(testkit::LONGEST_WAIT).count())));
         QCOMPARE(other.state(), QProcess::Running);
         other.kill();
         other.waitForFinished();
@@ -511,7 +513,7 @@ private Q_SLOTS:
         const QString installed = u"msiexec /i %1 /passive /norestart\n"_s.arg(
             QDir::toNativeSeparators(folder + u"/new.msi"_s));
         const QString started = isThere ? u"yasb\n"_s : u"yasbc start\n"_s;
-        QTRY_COMPARE_WITH_TIMEOUT(QString::fromUtf8(testkit::read(log)), installed + started, 20'000);
+        QTRY_COMPARE(QString::fromUtf8(testkit::read(log)), installed + started);
         QTRY_COMPARE(process.state(), QProcess::NotRunning);
         // Windows releases the file shortly after the process has ended
         QTRY_VERIFY(temporary.remove());

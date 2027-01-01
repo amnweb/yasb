@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Shapes
+import Yasb
 import Yasb.AppWindow
 
 // Shows totals and a chart per day or week
@@ -16,9 +17,9 @@ Rectangle {
     required property var periods
     // Shows bars for the installs instead of lines
     property bool daily: false
-    // loading, ready or missing
-    required property string status
-    readonly property bool ready: status === "ready"
+    // Addons.Loading, Ready or Failed
+    required property int progress
+    readonly property bool ready: progress === Addons.Ready
     readonly property real step: plot.width / periods.length
     readonly property int hovered: ready && mouse.hovered
         ? Math.min(periods.length - 1, Math.floor(mouse.point.position.x / step)) : -1
@@ -150,12 +151,12 @@ Rectangle {
         BusyIndicator {
             anchors.centerIn: parent
             visible: running
-            running: chart.visible && chart.status === "loading"
+            running: chart.visible && chart.progress === Addons.Loading
         }
 
         Label {
             anchors.centerIn: parent
-            visible: chart.status === "missing"
+            visible: chart.progress === Addons.Failed
             text: qsTr("Stats not available, try again later")
             color: Colors.secondaryText
         }

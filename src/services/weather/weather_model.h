@@ -1,8 +1,9 @@
 #pragma once
 
+#include "services/weather/weather_data.h"
 #include "services/weather/weather_places.h"
 
-#include <QVariantList>
+#include <QVariantMap>
 
 // The format options of a widget
 struct WeatherStyle
@@ -15,18 +16,19 @@ struct WeatherStyle
     QString timeFormat;
 };
 
-// The forecast for QML. The names are the ones from the fields in openmeteo.
+// The forecast as a widget shows it
 struct WeatherModel
 {
     // The texts for the placeholders of the label, for example {temp: "21.4°C"}. All values are "--" if there is no
     // forecast.
     QVariantMap values;
-    QString condition = u"default"_s;
-    QVariantMap current;
-    QVariantList days;
-    // A list of hours for each day
-    QVariantList hours;
-    QVariantList upcoming;
+    WeatherNow current;
+    QList<WeatherDay> days;
+    // The hours of each day
+    QList<QList<WeatherHour>> hours;
+    // The next hours, starting with the current one
+    QList<WeatherHour> upcoming;
+    // The unit of each value by its name, for example {windSpeed: "km/h"}
     QVariantMap unitLabels;
 
     bool operator==(const WeatherModel &) const = default;

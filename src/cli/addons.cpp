@@ -208,7 +208,7 @@ public:
                 continue;
             try {
                 const addons::Newer newer = m_installer.newer(addon.folder, *manifest);
-                const bool isDisabled = newer.why.contains(addons::disabledText());
+                const bool isDisabled = newer.reason == addons::Newer::Disabled;
                 if (newer.version != 0) {
                     updates.append({addon, *manifest, newer.version});
                 } else if (!name.isEmpty() || isDisabled) {
@@ -230,7 +230,7 @@ public:
             if (!updates.isEmpty())
                 tellOfStatistics();
             for (const Update &found : std::as_const(updates)) {
-                if (found.addon.type == "config"_L1 && !all) {
+                if (found.addon.type == addons::Type::Config && !all) {
                     const QString link = found.manifest[u"source"_s].toString();
                     return install(link.isEmpty() ? found.addon.id : link);
                 }
@@ -246,9 +246,9 @@ public:
         bool warns = false;
         for (const addons::Installed &addon : addons::installed()) {
             const auto manifest = addons::manifestIn(addon.folder);
-            const QString problem = addon.type == "widget"_L1 ? widgets::manifestProblem(addon.id) : QString();
+            const QString problem = addon.type == addons::Type::Widget ? widgets::manifestProblem(addon.id) : QString();
             warns = warns || !problem.isEmpty();
-            rows.append({addons::titleOf(addon.folder, manifest), addon.id, addon.type,
+            rows.append({addons::titleOf(addon.folder, manifest), addon.id, addons::nameOf(addon.type),
                          versionText(manifest.value_or(QJsonObject())), addons::sourceOf(manifest), problem});
         }
         if (rows.isEmpty()) {
@@ -337,11 +337,11 @@ private:
         const QString widget = builtin(name)[u"id"_s].toString();
         if (widget.isEmpty())
             return noWidget(name);
-        const QString folder = addons::folderFor(widget, u"widget"_s);
+        const QString folder = addons::folderFor(widget, addons::Type::Widget);
         try {
             std::optional<QString> settings;
             if (!full) {
-                const QByteArray text = files::read(u"%1/Yasb/Widgets/%2/%2.qml"_s.arg(paths::qmlDir(), widget));
+                const QByteArray text = files::read(u"%1/Yasb/Widgets/%2/%2.qml"_s.arg(paths::qmlModulesDir(), widget));
                 settings = addons::settingsCopy(widget, QString::fromUtf8(text));
                 if (!settings)
                     return fail(u"%1 has no settings. Use --full to install the whole widget."_s.arg(widget));
@@ -399,9 +399,12 @@ private:
     int installFiles(const QJsonObject &addon, const QString &title, bool force, const QString &warning,
                      const std::function<QString()> &work)
     {
-        const QString id = addon[u"id"_s].toString(), type = addon[u"type"_s].toString();
-        const bool isConfig = type == "config"_L1;
-        const QString folder = addons::folderFor(id, type);
+        const QString id = addon[u"id"_s].toString();
+        const std::optional<addons::Type> type = addons::typeIn(addon);
+        if (!type)
+            return fail(u"Could not install %1: this version of YASB doesn't know its type"_s.arg(id));
+        const bool isConfig = type == addons::Type::Config;
+        const QString folder = addons::folderFor(id, *type);
         if (!isConfig && !force && QFileInfo::exists(folder))
             return fail(u"%1 already exists. Use update, or --force to replace it."_s.arg(native(folder)));
         if (!warning.isEmpty())
@@ -423,8 +426,8 @@ private:
             return 0;
         }
         print(u"Installed %1 to %2"_s.arg(title, native(folder)));
-        const QString use = type == "widget"_L1 ? u"Add %1 to a bar's widgets"_s.arg(id)
-                                                : u"Set a bar's %1 to %2"_s.arg(type, id);
+        const QString use = type == addons::Type::Widget ? u"Add %1 to a bar's widgets"_s.arg(id)
+                                                         : u"Set a bar's %1 to %2"_s.arg(addons::nameOf(*type), id);
         print(u"%1 in %2 to use it."_s.arg(use, configFile()));
         return 0;
     }
@@ -433,9 +436,9 @@ private:
     {
         QList<QStringList> rows;
         for (const Update &update : updates) {
-            rows.append({addons::titleOf(update.addon.folder, update.manifest), update.addon.id, update.addon.type,
-                         versionText(update.manifest), QString::number(update.version),
-                         addons::sourceOf(update.manifest)});
+            rows.append({addons::titleOf(update.addon.folder, update.manifest), update.addon.id,
+                         addons::nameOf(update.addon.type), versionText(update.manifest),
+                         QString::number(update.version), addons::sourceOf(update.manifest)});
         }
         printTable({u"Name"_s, u"Id"_s, u"Type"_s, u"Version"_s, u"Available"_s, u"Source"_s}, rows);
         print(u"\n%1 update%2 available."_s.arg(rows.size()).arg(rows.size() > 1 ? u"s"_s : QString()));
@@ -446,7 +449,7 @@ private:
     bool updateOne(const Update &update)
     {
         const QString &id = update.addon.id;
-        if (update.addon.type == "config"_L1) {
+        if (update.addon.type == addons::Type::Config) {
             print(u"%1: v%2 replaces your whole config. Run 'yasbc addons update %1' for it."_s.arg(id).arg(
                 update.version));
             return true;
@@ -458,7 +461,7 @@ private:
         }
         try {
             const Uninterrupted uninterrupted;
-            print(u"%1: %2"_s.arg(id, m_installer.update(update.addon.folder, update.manifest)));
+            print(u"%1: %2"_s.arg(id, m_installer.update(update.addon.folder, update.manifest).text()));
         } catch (const Failure &failure) {
             print(u"%1: could not update: %2"_s.arg(id, failure.text));
             return false;

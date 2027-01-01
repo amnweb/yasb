@@ -2,6 +2,8 @@
 
 #include "services/obs/obs_connection.h"
 
+#include <QtQmlIntegration/qqmlintegration.h>
+
 #include <memory>
 
 // Provides the state of OBS Studio for a widget. Widgets with the same server share a connection. The maps have the
@@ -9,6 +11,7 @@
 class ObsStudio : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // The WebSocket server from the OBS settings. The password can be empty.
     Q_PROPERTY(QString host MEMBER m_host NOTIFY settingsChanged)
     Q_PROPERTY(int port MEMBER m_port NOTIFY settingsChanged)

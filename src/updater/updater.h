@@ -3,6 +3,7 @@
 #include "updater/outside.h"
 
 #include <QObject>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 #include <stop_token>
 
@@ -10,6 +11,8 @@
 class Updater : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Updater is created by YASB")
     Q_PROPERTY(QString heading READ heading CONSTANT)
     // In Markdown. Empty until loadChangelog() has finished.
     Q_PROPERTY(QString changelog READ changelog NOTIFY changelogChanged)

@@ -4,6 +4,9 @@
 #include <QClipboard>
 #include <QWindow>
 
+#include <future>
+
+using namespace std::chrono_literals;
 using testkit::FakeCloud;
 
 namespace {
@@ -20,9 +23,9 @@ struct Shown
     {
         if (cloud) {
             cloud->shutdown();
-            // Running work may wait for this thread
-            QCoreApplication::processEvents();
-            cloud->wait();
+            // Running work may need this thread, where the server runs as well
+            const auto ended = std::async(std::launch::async, [this] { cloud->wait(); });
+            QTRY_COMPARE(ended.wait_for(0s), std::future_status::ready);
         }
         window.reset();
     }
@@ -36,7 +39,8 @@ struct Shown
     // Returns null if it can't be loaded
     QObject *open(QQmlEngine *engine)
     {
-        QQmlComponent component(engine, QUrl::fromLocalFile(paths::qmlDir() + u"/Yasb/Cloud/CloudWindow.qml"_s));
+        QQmlComponent component(engine);
+        component.loadFromModule("Yasb.Cloud", "CloudWindow");
         window.reset(component.createWithInitialProperties({{u"cloud"_s, QVariant::fromValue(cloud.get())}}));
         if (!window)
             qWarning().noquote() << component.errorString();
@@ -74,11 +78,7 @@ class TestCloudWindow : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    void initTestCase()
-    {
-        m_engine = new QQmlEngine(this);
-        m_engine->addImportPath(paths::qmlDir());
-    }
+    void initTestCase() { m_engine = new QQmlEngine(this); }
 
     void whatIsWrongWithASubscription()
     {
@@ -336,7 +336,8 @@ private Q_SLOTS:
         timer.start();
         shown.cloud->shutdown();
         shown.cloud->wait();
-        QVERIFY(timer.elapsed() < 1000);
+        // It doesn't wait for the response
+        QVERIFY(timer.durationElapsed() < shown.server.patience);
         QVERIFY(!QFile::exists(cloud::dataPath(u"tmp"_s)));
         QVERIFY(!QFile::exists(cloud::dataPath(u"cloud.lock"_s)));
     }
@@ -400,7 +401,8 @@ private Q_SLOTS:
         QTest::qWait(50);
         shown.cloud->signOut();
         QCOMPARE(window->property("searchText"), QString());
-        QTest::qWait(300);
+        // Loads the page for signing in
+        QTest::qWait(50);
     }
 
 private:

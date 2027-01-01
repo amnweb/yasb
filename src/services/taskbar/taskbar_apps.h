@@ -6,12 +6,14 @@
 
 #include <QObject>
 #include <QVariantList>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 // The pinned apps and open windows for a taskbar widget. All widgets share the pinned apps, but every widget has its
 // own settings for the windows it shows.
 class TaskbarApps : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
     // Only show windows on this screen. If it is empty, all windows are shown.
     Q_PROPERTY(QString screenName READ screenName WRITE setScreenName NOTIFY settingsChanged)
     // Without cloaked windows, such as those on other virtual desktops

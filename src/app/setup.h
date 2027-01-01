@@ -4,6 +4,7 @@
 
 #include <QObject>
 #include <QVariantMap>
+#include <QtQmlIntegration/qqmlintegration.h>
 
 class QQmlEngine;
 
@@ -12,6 +13,8 @@ class QQmlEngine;
 class Setup : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Setup is created by YASB")
     Q_PROPERTY(bool upgrade READ upgrade CONSTANT)
     Q_PROPERTY(QString configFolder READ configFolder CONSTANT)
     Q_PROPERTY(bool iconFontMissing READ iconFontMissing CONSTANT)

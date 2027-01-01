@@ -25,7 +25,7 @@ public:
     }
     QStringList wait()
     {
-        [[maybe_unused]] const bool done = QTest::qWaitFor([this] { return !search.loading(); }, 10'000);
+        [[maybe_unused]] const bool done = QTest::qWaitFor([this] { return !search.loading(); });
         for (const QString &icon : column("icon")) {
             const QUrl url(icon);
             if (url.isLocalFile() && !QFileInfo::exists(url.toLocalFile()))
@@ -74,7 +74,7 @@ private:
     {
         search.setProviders(providers);
         QSignalSpy changed(&search, &QuickLaunchSearch::prefixesChanged);
-        changed.wait(1000);
+        changed.wait(LONGEST_WAIT);
     }
 };
 

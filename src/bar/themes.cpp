@@ -59,7 +59,7 @@ themes::Loaded themes::load(QQmlEngine *engine, const Revisions &revisions, cons
     }
     if (loaded.theme == nullptr) {
         QString error;
-        loaded.theme = create(engine, QUrl::fromLocalFile(paths::qmlDir() + u"/Yasb/Themes/Theme.qml"_s), error);
+        loaded.theme = create(engine, paths::url(paths::qmlDir() + u"/Yasb/Themes/Theme.qml"_s), error);
         if (loaded.theme == nullptr) {
             qCritical().noquote() << "YASB's own theme could not load:" << error;
             return loaded;

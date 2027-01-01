@@ -7,14 +7,8 @@
 // connected network comes first, then the networks are sorted by signal strength. Hidden networks are at the end.
 class WifiNetworkList : public RowList<win::WifiNetwork>
 {
-    Q_OBJECT
-    Q_PROPERTY(int count READ count NOTIFY countChanged)
-
 public:
     explicit WifiNetworkList(QObject *parent = nullptr);
 
     void update(QList<win::WifiNetwork> networks);
-
-Q_SIGNALS:
-    void countChanged();
 };
