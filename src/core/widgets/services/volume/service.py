@@ -384,6 +384,14 @@ class _SharedDeviceCallback(MMNotificationClient):
         self._last_device_id = default_device_id
         self.service.device_change_requested.emit()
 
+    def on_device_added(self, added_device_id: str) -> None:
+        self._last_state_changes.pop(added_device_id, None)
+        self.service.device_change_requested.emit()
+
+    def on_device_removed(self, removed_device_id: str) -> None:
+        self._last_state_changes.pop(removed_device_id, None)
+        self.service.device_change_requested.emit()
+
     def on_device_state_changed(self, device_id: str, new_state: str, new_state_id: int) -> None:
         if new_state_id not in (DEVICE_STATE.DISABLED.value, DEVICE_STATE.ACTIVE.value, DEVICE_STATE.UNPLUGGED.value):
             return

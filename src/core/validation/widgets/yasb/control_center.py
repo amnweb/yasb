@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 
 from core.validation.widgets.base_model import CallbacksConfig, CustomBaseModel, KeybindingConfig
 
@@ -61,6 +61,37 @@ class SlidersSectionConfig(CustomBaseModel):
     microphone: ControlCenterSliderConfig = ControlCenterSliderConfig(icon="\ue720")
 
 
+class SoundOutputsSectionConfig(CustomBaseModel):
+    show: bool = False
+    columns: int = Field(default=3, ge=1, le=4)
+    button_size: int = Field(default=80, ge=48, le=200)
+    max_rows: int = Field(default=2, ge=1, le=10)
+    title: str = "Sound output"
+    label_mode: Literal["text", "icon", "both"] = "text"
+    default_icon: str = "🔈"
+    icons: dict[str, str] = {
+        "headset": "🎧🎙️",
+        "headphones": "🎧",
+        "earbuds": "🎧",
+        "earphones": "🎧",
+        "airpods": "🎧",
+        "soundbar": "🔉",
+        "subwoofer": "🔊",
+        "speaker": "🔊",
+        "home theater": "🎬",
+        "receiver": "🎛️",
+        "television": "📺",
+        "tv": "📺",
+        "monitor": "🖥️",
+        "display": "🖥️",
+        "hdmi": "🖥️",
+        "bluetooth": "📡",
+        "digital": "🎛️",
+        "usb": "🔌",
+        "dock": "🔌",
+    }
+
+
 class PowerSectionConfig(CustomBaseModel):
     show: bool = True
     power_plan_title: str = "Power Plan"
@@ -94,6 +125,7 @@ class ControlCenterSectionsConfig(CustomBaseModel):
     system_controls: SystemControlsConfig = SystemControlsConfig()
     quick_actions: QuickActionsSectionConfig = QuickActionsSectionConfig()
     sliders: SlidersSectionConfig = SlidersSectionConfig()
+    sound_outputs: SoundOutputsSectionConfig = SoundOutputsSectionConfig()
     power: PowerSectionConfig = PowerSectionConfig()
     media: MediaSectionConfig = MediaSectionConfig()
 
@@ -109,9 +141,10 @@ class ControlCenterConfig(CustomBaseModel):
     tooltip: bool = False
     popup: ControlCenterPopupConfig = ControlCenterPopupConfig()
     sections: ControlCenterSectionsConfig = ControlCenterSectionsConfig()
-    sections_order: list[Literal["system_controls", "quick_actions", "sliders", "power", "media"]] = [
+    sections_order: list[Literal["system_controls", "quick_actions", "sound_outputs", "sliders", "power", "media"]] = [
         "system_controls",
         "quick_actions",
+        "sound_outputs",
         "sliders",
         "power",
         "media",
