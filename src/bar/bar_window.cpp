@@ -96,6 +96,9 @@ BarWindow::~BarWindow()
     removeAppBar();
     delete m_backdrop;
     m_backdrop = nullptr;
+    // Prevents QML warnings from widgets while the bar is deleted
+    if (m_item != nullptr)
+        m_item->setParentItem(nullptr);
     // Windows also destroys the popup windows owned by this window, so Qt has to delete them first
     delete m_item;
 }

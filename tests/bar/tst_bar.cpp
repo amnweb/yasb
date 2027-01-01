@@ -160,6 +160,26 @@ private Q_SLOTS:
                  (QStringList{u"Some widgets aren't shown"_s, u"Undefined widget(s) in config.yaml"_s}));
     }
 
+    void closingDoesNotCallIntoADeletedLayout()
+    {
+        m_home->widget(u"note"_s, "import QtQuick\n"
+                                  "Item {\n"
+                                  "    property Item bar: null\n"
+                                  "    Component.onCompleted: visibleChanged.connect(bar.count)\n"
+                                  "}");
+        const BarWindow *bar = show(layout(u"counter"_s, "Bar {\n"
+                                                         "    property int changes: 0\n"
+                                                         "    function count() { changes = changes + 1 }\n"
+                                                         "}")
+                                    + ", widgets: {left: [note, note]}}");
+        QTRY_VERIFY(testkit::findWidget(bar->item(), u"note"_s));
+        const int before = bar->item()->property("changes").toInt();
+        testkit::findWidget(bar->item(), u"note"_s)->setVisible(false);
+        QCOMPARE(bar->item()->property("changes").toInt(), before + 1);
+        testkit::failOnWarnings();
+        m_manager.reset();
+    }
+
     void aWidgetThatNoLongerFitsIsLeftOut()
     {
         m_home->widget(u"Clock"_s, "import QtQuick\nText {}");
