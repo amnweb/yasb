@@ -70,7 +70,7 @@ class SoundOutputsSectionConfig(CustomBaseModel):
     label_mode: Literal["text", "icon", "both"] = "text"
     default_icon: str = "🔈"
     icons: dict[str, str] = {
-        "headset": "🎧",
+        "headset": "🎧🎙️",
         "headphones": "🎧",
         "earbuds": "🎧",
         "earphones": "🎧",

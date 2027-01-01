@@ -20,7 +20,7 @@ widgets:
           label_mode: icon # text, icon, or both
           default_icon: "🔈"
           icons: # first case-insensitive substring match wins
-            headset: "🎧"
+            headset: "🎧🎙️"
             headphones: "🎧"
             speaker: "🔊"
             monitor: "🖥"
