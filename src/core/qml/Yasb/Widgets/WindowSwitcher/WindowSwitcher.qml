@@ -110,6 +110,7 @@ Item {
     }
 
     function open(): bool {
+        windowList.refresh()
         const windows = windowList.windows
         if (!windows.length)
             return false
@@ -202,6 +203,7 @@ Item {
 
     WindowList {
         id: windowList
+        active: popup.visible
 
         // A window that closed while the switcher shows leaves the row
         onWindowsChanged: {

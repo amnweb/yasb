@@ -7,8 +7,13 @@ from typing import Any, ClassVar
 
 from PyQt6.QtCore import QCoreApplication, QMetaObject, QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
-from core.services.network.adapters import Adapter, read_adapter, read_counters
-from core.services.network.connections import ConnectionWatcher, read_connection
+from core.services.network.adapters import Adapter, read_counters
+from core.services.network.adapters import read_adapter as _default_read_adapter
+from core.services.network.connections import ConnectionWatcher, read_connection_and_adapter
+from core.services.network.connections import read_connection as _default_read_connection
+
+read_adapter = _default_read_adapter
+read_connection = _default_read_connection
 from core.services.network_traffic.usage import ProfileKey, Session, read_history
 from core.utils.qml import qml_property
 from core.utils.worker import run_in_worker
@@ -194,8 +199,11 @@ class TrafficSampler(QObject):
     def _sample(self, reset: bool) -> tuple[ProfileKey | None, dict[str, Any]]:
         if self._network_changed.is_set():
             self._network_changed.clear()
-            self._connection = read_connection(self.interface)
-            self._adapter = read_adapter(self._connection["adapterId"]) if self._connection is not None else None
+            if read_connection is _default_read_connection and read_adapter is _default_read_adapter:
+                self._connection, self._adapter = read_connection_and_adapter(self.interface)
+            else:
+                self._connection = read_connection(self.interface)
+                self._adapter = read_adapter(self._connection["adapterId"]) if self._connection is not None else None
         connection = self._connection
         if connection is None:
             self._session.previous = None

@@ -18,7 +18,7 @@ from winrt.windows.networking.connectivity import (
 )
 from winrt.windows.security.authorization.appcapabilityaccess import AppCapability, AppCapabilityAccessStatus
 
-from core.services.network.adapters import adapter_key, read_adapter
+from core.services.network.adapters import Adapter, adapter_key, read_adapter
 from core.services.network.wlan import WlanClient
 from core.utils.qml import qml_property
 from core.utils.win32.constants import E_INVALIDARG, WLAN_NOTIFICATION_SOURCE_MSM, WlanNotificationMsm
@@ -104,7 +104,9 @@ def _mobile_type(profile: ConnectionProfile) -> str:
     return next((text for data_classes, text in MOBILE_TYPES if data_class & data_classes), "")
 
 
-def _connection(profile: ConnectionProfile, network_adapter: NetworkAdapter) -> dict[str, Any]:
+def _connection_with_adapter(
+    profile: ConnectionProfile, network_adapter: NetworkAdapter
+) -> tuple[dict[str, Any], Adapter | None]:
     adapter_id = str(network_adapter.network_adapter_id)
     adapter = read_adapter(adapter_id)
     cost = profile.get_connection_cost()
@@ -120,7 +122,7 @@ def _connection(profile: ConnectionProfile, network_adapter: NetworkAdapter) -> 
     # Windows shows Wi-Fi in up to 4 bars, which need no location access, and mobile in up to 5.
     full_bars = 5 if mobile else 4
     bars = profile.get_signal_bars()
-    return {
+    data = {
         "kind": kind,
         # A mobile profile is named with an id; Windows shows the operator's network name instead.
         "name": next(iter(profile.get_network_names()), "") if mobile else profile.profile_name,
@@ -133,10 +135,15 @@ def _connection(profile: ConnectionProfile, network_adapter: NetworkAdapter) -> 
         "metered": cost.network_cost_type in (NetworkCostType.FIXED, NetworkCostType.VARIABLE),
         "signal": min(bars, full_bars) * 100 // full_bars if bars is not None else -1,
     }
+    return data, adapter
 
 
-def read_connection(interface: str = "auto") -> dict[str, Any] | None:
-    """The connection Windows uses for internet, or with an adapter name such as Ethernet the one on that adapter."""
+def _connection(profile: ConnectionProfile, network_adapter: NetworkAdapter) -> dict[str, Any]:
+    return _connection_with_adapter(profile, network_adapter)[0]
+
+
+def read_connection_and_adapter(interface: str = "auto") -> tuple[dict[str, Any] | None, Adapter | None]:
+    """Read the active connection and its resolved Adapter in one adapter-enumeration pass."""
     if interface == "auto":
         profile = _internet_profile()
     else:
@@ -144,8 +151,13 @@ def read_connection(interface: str = "auto") -> dict[str, Any] | None:
         profile = connection_profile(key) if key is not None else None
     network_adapter = _network_adapter(profile)
     if profile is None or network_adapter is None:
-        return None
-    return _connection(profile, network_adapter)
+        return None, None
+    return _connection_with_adapter(profile, network_adapter)
+
+
+def read_connection(interface: str = "auto") -> dict[str, Any] | None:
+    """The connection Windows uses for internet, or with an adapter name such as Ethernet the one on that adapter."""
+    return read_connection_and_adapter(interface)[0]
 
 
 class ConnectionWatcher(QObject):

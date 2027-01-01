@@ -96,6 +96,24 @@ def temperature(value: float | None, units: str, hide_decimal: bool) -> str:
 
 def clock(moment: str | None, time_format: str) -> str:
     """An ISO time such as 2026-11-03T06:41, as 06:41 or 6:41 AM."""
+    if moment and len(moment) == 16 and moment[10] == "T" and moment[13] == ":":
+        try:
+            hour = int(moment[11:13])
+            minute = int(moment[14:16])
+            if (
+                0 <= hour <= 23
+                and 0 <= minute <= 59
+                and moment[:4].isdigit()
+                and moment[5:7].isdigit()
+                and moment[8:10].isdigit()
+            ):
+                if time_format == "12h":
+                    suffix = "AM" if hour < 12 else "PM"
+                    hour12 = hour % 12 or 12
+                    return f"{hour12}:{minute:02d} {suffix}"
+                return f"{hour:02d}:{minute:02d}"
+        except ValueError:
+            pass
     try:
         parsed = datetime.fromisoformat(moment or "")
     except ValueError:
@@ -150,23 +168,27 @@ def empty_model(place: dict[str, Any] | None) -> dict[str, Any]:
 def forecast_model(data: dict[str, Any], settings: dict[str, Any], place: dict[str, Any]) -> dict[str, Any]:
     """Everything Open-Meteo sent, by the forecast's names, with the text the settings shape and the label values."""
     units, time_format = settings["units"], settings["timeFormat"]
-    dates: list[str] = data["daily"]["time"][: settings["forecastDays"]]
-    times: list[str] = data["hourly"]["time"]
-    now = f"{data['current']['time'][:13]}:00"
+    daily_data = data["daily"]
+    hourly_data = data["hourly"]
+    current_data = data["current"]
+    dates: list[str] = daily_data["time"][: settings["forecastDays"]]
+    times: list[str] = hourly_data["time"]
+    now = f"{current_data['time'][:13]}:00"
     unit_of = forecast_units(data)
 
     def temp(value: float | None) -> str:
         return temperature(value, units, settings["hideDecimal"])
 
-    current: dict[str, Any] = {"time": data["current"]["time"], **fields(data["current"], CURRENT_FIELDS)}
+    current: dict[str, Any] = {"time": current_data["time"], **fields(current_data, CURRENT_FIELDS)}
     current["isDay"] = current["isDay"] != 0
     current["condition"], current["text"] = condition(current["weatherCode"], current["isDay"])
     current["temperatureText"] = temp(current["temperature"])
     current["feelsLikeText"] = temp(current["feelsLike"])
 
+    hours_by_day: dict[str, list[dict[str, Any]]] = {day: [] for day in dates}
     hours: list[dict[str, Any]] = []
     for index, moment in enumerate(times):
-        hour: dict[str, Any] = {"time": moment, **fields(data["hourly"], HOURLY_FIELDS, index)}
+        hour: dict[str, Any] = {"time": moment, **fields(hourly_data, HOURLY_FIELDS, index)}
         hour["isDay"] = hour["isDay"] != 0
         hour["condition"], hour["text"] = condition(hour["weatherCode"], hour["isDay"])
         # A chance of precipitation is a chance of rain or of snow by the weather that hour
@@ -180,10 +202,12 @@ def forecast_model(data: dict[str, Any], settings: dict[str, Any], place: dict[s
             snowChance=chance if hour["weatherCode"] in SNOW_CODES else 0,
         )
         hours.append(hour)
+        if (bucket := hours_by_day.get(moment[:10])) is not None:
+            bucket.append(hour)
 
     days: list[dict[str, Any]] = []
     for index, day in enumerate(dates):
-        entry: dict[str, Any] = {"date": day, **fields(data["daily"], DAILY_FIELDS, index)}
+        entry: dict[str, Any] = {"date": day, **fields(daily_data, DAILY_FIELDS, index)}
         entry["condition"], entry["text"] = condition(entry["weatherCode"], True)
         entry.update(
             # 0 for Sunday, as Qt.locale().dayName() counts
@@ -197,7 +221,7 @@ def forecast_model(data: dict[str, Any], settings: dict[str, Any], place: dict[s
         )
         days.append(entry)
 
-    by_day = [[hour for hour in hours if hour["time"].startswith(day)] for day in dates]
+    by_day = [hours_by_day[day] for day in dates]
     start = next((index for index, hour in enumerate(hours) if hour["time"] >= now), len(hours))
     # Today's chance of rain or snow, from the hours it rains or snows
     rain_chance = max((hour["precipitationChance"] or 0 for hour in by_day[0] if (hour["rain"] or 0) > 0), default=0)

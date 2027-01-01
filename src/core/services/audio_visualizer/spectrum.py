@@ -124,6 +124,8 @@ class SpectrumSource:
         self._stages = _twiddle_stages(self.bins)
         self._untangle = [cmath.exp(complex(0.0, -2.0 * math.pi * k / fft_size)) for k in range(self.bins)]
         self._inv_size = 1.0 / fft_size
+        self._packed: list[complex] = [0j] * self.bins
+        self._out: list[complex] = [0j] * self.bins
 
     def magnitudes(self, samples: list[float]) -> list[float]:
         """One-sided magnitude spectrum of the newest ``fft_size`` samples."""
@@ -138,8 +140,11 @@ class SpectrumSource:
         window = self._window
         m = self.bins
         # Window and pack pairs of real samples into one complex sequence in a
-        # single pass.
-        packed = [complex(samples[2 * i] * window[2 * i], samples[2 * i + 1] * window[2 * i + 1]) for i in range(m)]
+        # single pass, reusing scratch buffers.
+        packed = self._packed
+        for i in range(m):
+            j = 2 * i
+            packed[i] = complex(samples[j] * window[j], samples[j + 1] * window[j + 1])
         spectrum = self._transform(packed)
 
         untangle = self._untangle
@@ -157,9 +162,15 @@ class SpectrumSource:
         """Iterative radix-2 FFT over a precomputed twiddle table."""
         m = self.bins
         reversal = self._reversal
-        out = [values[reversal[i]] for i in range(m)]
-        length = 2
-        stage = 0
+        out = self._out
+        # Fuse bit-reversal and stage 1 (length=2, twiddle=1) when m >= 2.
+        for i in range(0, m, 2):
+            a = values[reversal[i]]
+            b = values[reversal[i + 1]]
+            out[i] = a + b
+            out[i + 1] = a - b
+        length = 4
+        stage = 1
         while length <= m:
             table = self._stages[stage]
             half = length >> 1
@@ -281,9 +292,12 @@ class SpectrumAnalyzer:
         smooth = self._smooth
         peak = 0.0
         for band, (start, end) in enumerate(self._band_bins):
-            # Empty bands are stored as (0, 0): the slice is [] and eq is 0, so
+            # Empty bands are stored as (0, 0): total is 0 and eq is 0, so
             # value is 0 and the band simply decays to rest.
-            value = sum(magnitudes[start:end]) * self._band_eq[band] * gain
+            total = 0.0
+            for idx in range(start, end):
+                total += magnitudes[idx]
+            value = total * self._band_eq[band] * gain
             previous = smooth[band]
             alpha = attack if value > previous else decay
             # Keep the envelope unclamped so the autosens loop reacts to a

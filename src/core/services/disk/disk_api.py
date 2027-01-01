@@ -329,6 +329,7 @@ class DiskReader:
         self._speeds = DriveSpeeds()
         # (disk number, model): (when it was read, sensors)
         self._sensors: dict[tuple[int, str], tuple[float, Sensors]] = {}
+        self._disk_types: dict[tuple[int, str, int], str] = {}
 
     def read(self) -> list[Drive]:
         reads, writes = self._speeds.read()
@@ -376,7 +377,11 @@ class DiskReader:
             if monotonic() - read_at >= SENSORS_INTERVAL_S and is_spinning(handle):
                 sensors = read_sensors(handle, bus)
                 self._sensors[key] = monotonic(), sensors
-            return Disk(model, disk_type(handle, bus), sensors)
+            kind = self._disk_types.get((number, model, bus))
+            if kind is None:
+                kind = disk_type(handle, bus)
+                self._disk_types[(number, model, bus)] = kind
+            return Disk(model, kind, sensors)
         finally:
             CloseHandle(handle)
 

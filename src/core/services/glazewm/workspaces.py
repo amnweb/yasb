@@ -21,8 +21,11 @@ WORKSPACE_MESSAGES = [
 ]
 
 
+_NATURAL_SPLIT_RE = re.compile(r"(\d+)")
+
+
 def natural_sort_key(name: str) -> list[int | str]:
-    return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
+    return [int(part) if part.isdigit() else part.lower() for part in _NATURAL_SPLIT_RE.split(name)]
 
 
 def _setting(kind: type | str, name: str, notify: pyqtSignal) -> pyqtProperty[Any]:
@@ -90,7 +93,9 @@ class GlazewmWorkspaceList(GlazewmConnection):
     # A slot, so the connection to IconService goes away with the model
     @pyqtSlot()
     def _on_icons_changed(self) -> None:
-        self._publish()
+        options = self.setting("appIcons")
+        if options.get("enabledPopulated") or options.get("enabledFocused") or options.get("enabledActive"):
+            self._publish()
 
     def _publish(self) -> None:
         exclusive = self.setting("monitorExclusive")

@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+from functools import lru_cache
 from typing import Any
 
 from PyQt6.QtCore import QElapsedTimer, QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
@@ -30,20 +31,29 @@ from core.utils.win32.utils import (
 from settings import APP_BAR_TITLE
 
 CURRENT_PROCESS_ID = os.getpid()
-IGNORED_TITLES = ["", " ", "FolderView", "Program Manager", "python3", "pythonw3", APP_BAR_TITLE, "Search", "Start"]
-IGNORED_CLASSES = [
-    "WorkerW",
-    "TopLevelWindowForOverflowXamlIsland",
-    "Shell_TrayWnd",
-    "Shell_SecondaryTrayWnd",
-    "Windows.UI.Core.CoreWindow",
-]
-IGNORED_PROCESSES = ["SearchHost.exe", "komorebi.exe", "yasb.exe", "Flow.Launcher.exe"]
+IGNORED_TITLES = frozenset(
+    ["", " ", "FolderView", "Program Manager", "python3", "pythonw3", APP_BAR_TITLE, "Search", "Start"]
+)
+IGNORED_CLASSES = frozenset(
+    [
+        "WorkerW",
+        "TopLevelWindowForOverflowXamlIsland",
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "Windows.UI.Core.CoreWindow",
+    ]
+)
+IGNORED_PROCESSES = frozenset(["SearchHost.exe", "komorebi.exe", "yasb.exe", "Flow.Launcher.exe"])
 # Windows whose title changes many times a second, like the Explorer copy dialog
-THROTTLED_CLASSES = ["OperationStatusWindow"]
+THROTTLED_CLASSES = frozenset(["OperationStatusWindow"])
 THROTTLE_MS = 250
 CASES = {"lower": str.lower, "upper": str.upper, "title": str.title, "capitalize": str.capitalize}
 DISPLAY_SETTINGS = {"label", "alternateLabel", "noWindowLabel", "showAlternate"}
+
+
+@lru_cache(maxsize=64)
+def _compile_rewrite_pattern(pattern: str) -> re.Pattern[str]:
+    return re.compile(pattern)
 
 
 def rewrite_text(text: str, rules: list[dict[str, Any]]) -> str:
@@ -53,7 +63,8 @@ def rewrite_text(text: str, rules: list[dict[str, Any]]) -> str:
         if not pattern or not replacement:
             continue
         try:
-            result, count = re.subn(pattern, replacement, result)
+            compiled = _compile_rewrite_pattern(pattern)
+            result, count = compiled.subn(replacement, result)
         except re.error as e:
             logging.warning("Invalid regex pattern '%s': %s", pattern, e)
             continue
@@ -244,10 +255,14 @@ class ActiveWindowTracker(QObject):
             app_name = self._app_name(hwnd, win_info)
             win_info["app_name"] = app_name
             title, class_name, process = win_info["title"], win_info["class_name"], win_info["process"]
+            title_stripped = title.strip()
             if (
-                title.strip() in self.setting("ignoreTitles") + IGNORED_TITLES
-                or class_name in self.setting("ignoreClasses") + IGNORED_CLASSES
-                or process["name"] in self.setting("ignoreProcesses") + IGNORED_PROCESSES
+                title_stripped in IGNORED_TITLES
+                or title_stripped in self.setting("ignoreTitles")
+                or class_name in IGNORED_CLASSES
+                or class_name in self.setting("ignoreClasses")
+                or process["name"] in IGNORED_PROCESSES
+                or process["name"] in self.setting("ignoreProcesses")
             ):
                 return
 

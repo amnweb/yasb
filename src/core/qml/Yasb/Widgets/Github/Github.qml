@@ -605,7 +605,7 @@ Item {
                 visible: !popup.needsSignIn && monitor.notifications.length === 0
                 BusyIndicator {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    running: monitor.loading && visible
+                    running: popup.visible && monitor.loading && visible
                     visible: monitor.loading
                     width: 28; height: 28
                 }

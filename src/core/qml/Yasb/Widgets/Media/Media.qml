@@ -168,6 +168,7 @@ Item {
     NowPlaying {
         id: player
         positionInterval: popup.visible ? 250 : 1000
+        trackPosition: popup.visible || media.settings.showProgress
     }
 
     AudioOutput { id: audio }
@@ -361,7 +362,7 @@ Item {
                 anchors.margins: 1
                 visible: media.settings.artworkBackground && media.settings.artworkDim < 1 && player.thumbnail !== ""
                 opacity: 1 - media.settings.artworkDim
-                layer.enabled: visible
+                layer.enabled: visible && popup.visible
                 layer.effect: MultiEffect {
                     maskEnabled: true
                     maskSource: artworkMask
@@ -375,7 +376,7 @@ Item {
                     source: player.thumbnail
                     sourceSize: Qt.size(96, 96)
                     fillMode: Image.PreserveAspectCrop
-                    layer.enabled: true
+                    layer.enabled: artwork.visible && popup.visible
                     layer.effect: MultiEffect {
                         blurEnabled: true
                         blur: 1
@@ -388,7 +389,7 @@ Item {
                     anchors.fill: parent
                     radius: surface.radius - 1
                     visible: false
-                    layer.enabled: true
+                    layer.enabled: artwork.visible && popup.visible
                 }
             }
 

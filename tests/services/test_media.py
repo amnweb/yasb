@@ -220,6 +220,15 @@ def test_now_playing_shows_the_current_player_and_ticks_only_while_playing(servi
     now_playing.setProperty("positionInterval", 10)
     assert now_playing.property("positionInterval") == 50
 
+    service._players["spotify"] = replace(service._players["spotify"], playing=True)
+    service._publish()
+    wait(10)
+    assert now_playing._ticker.isActive()
+    now_playing.setProperty("trackPosition", False)
+    assert not now_playing._ticker.isActive()
+    now_playing.setProperty("trackPosition", True)
+    assert now_playing._ticker.isActive()
+
 
 def test_the_art_provider_serves_the_kept_art_scaled():
     provider = MediaArtProvider()

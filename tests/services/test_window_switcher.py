@@ -166,3 +166,37 @@ def test_the_switcher_starts_behind_the_window_in_front_and_works_with_the_keys(
     assert not warnings
     sip.delete(widget)
     sip.delete(host)
+
+
+def test_window_list_skips_enumeration_when_inactive(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch):
+    from core.services.window_switcher.windows import WindowList
+
+    enum_calls = 0
+
+    class FakeOpen(QObject):
+        changed = pyqtSignal()
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.windows: dict[int, dict[str, Any]] = {}
+
+    open_windows = FakeOpen()
+    monkeypatch.setattr(windows_module.OpenWindows, "instance", staticmethod(lambda: open_windows))
+
+    def fake_enum() -> list[int]:
+        nonlocal enum_calls
+        enum_calls += 1
+        return list(open_windows.windows)
+
+    monkeypatch.setattr(windows_module, "enum_windows", fake_enum)
+    wl = WindowList()
+    assert enum_calls == 1
+    wl.setProperty("active", False)
+    open_windows.windows[101] = {"hwnd": 101, "title": "Editor", "monitor": 1}
+    open_windows.changed.emit()
+    assert enum_calls == 1 and wl.windows == []
+    wl.refresh()
+    assert enum_calls == 2 and len(wl.windows) == 1 and wl.windows[0]["hwnd"] == 101
+    open_windows.windows[102] = {"hwnd": 102, "title": "Docs", "monitor": 1}
+    wl.setProperty("active", True)
+    assert enum_calls == 3 and len(wl.windows) == 2

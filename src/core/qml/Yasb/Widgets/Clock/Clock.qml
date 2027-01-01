@@ -643,8 +643,8 @@ Label {
     property int minute: 0
 
     // {id, time, text, on}
-    readonly property var alarmCards: date && alarms.alarms.map(alarm => ({ id: alarm.id,
-        time: timeText(new Date(2000, 0, 1, alarm.hour, alarm.minute)), text: alarmText(alarm), on: alarm.on }))
+    readonly property var alarmCards: calendar.visible && date ? alarms.alarms.map(alarm => ({ id: alarm.id,
+        time: timeText(new Date(2000, 0, 1, alarm.hour, alarm.minute)), text: alarmText(alarm), on: alarm.on })) : []
 
     // {name, zone, saved}, saved for those added in the popup
     readonly property var cities: {
@@ -654,8 +654,8 @@ Label {
             .map(city => ({ name: city.name, zone: city.zone, saved: true })))
     }
     // {name, time, text, saved, shown}
-    readonly property var cityCards: minute && cities.map(city => ({ name: city.name, time: zoneTime(city.zone),
-        text: cityText(city), saved: city.saved, shown: city.name === shownCity.name }))
+    readonly property var cityCards: calendar.visible && minute ? cities.map(city => ({ name: city.name, time: zoneTime(city.zone),
+        text: cityText(city), saved: city.saved, shown: city.name === shownCity.name })) : []
 
     // "alarm", "timer", "city" or empty; editId 0 is a new alarm
     property string editor: ""

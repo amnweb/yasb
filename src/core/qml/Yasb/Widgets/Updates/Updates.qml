@@ -569,7 +569,7 @@ Item {
                 // The header's bottom line, which the loading bar runs along
                 LoadingLine {
                     Layout.fillWidth: true
-                    running: available.checking || available.sources.some(source => source.installing)
+                    running: popup.visible && (available.checking || available.sources.some(source => source.installing))
                     trackColor: updatesWidget.settings.popupDividerColor
                 }
 

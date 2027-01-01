@@ -10,6 +10,8 @@ from pycaw.pycaw import AudioUtilities, EDataFlow, ERole
 from pycaw.utils import AudioDevice
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from core.services.volume.service import _audio_device, _device_name
+
 
 class AudioInputListener(Protocol):
     def on_input_volume_changed(self) -> None: ...
@@ -57,6 +59,14 @@ class AudioInputService(QObject):
         self.device_change_requested.connect(self._on_device_change)
         self.volume_change_requested.connect(self._on_volume_change)
 
+    def _capture_devices(self) -> list[tuple[str, str | None]]:
+        enumerator = self._enumerator or AudioUtilities.GetDeviceEnumerator()
+        collection = enumerator.EnumAudioEndpoints(EDataFlow.eCapture.value, DEVICE_STATE.ACTIVE.value)
+        return [
+            (device.GetId(), _device_name(device))
+            for device in (collection.Item(i) for i in range(collection.GetCount()))
+        ]
+
     def _initialize_audio(self):
         """Fetch microphone and devices in background thread."""
 
@@ -71,10 +81,7 @@ class AudioInputService(QObject):
                                 self._microphone_interface = mic.EndpointVolume
 
                     if self._cached_devices is None:
-                        devices = AudioUtilities.GetAllDevices(
-                            data_flow=EDataFlow.eCapture.value, device_state=DEVICE_STATE.ACTIVE.value
-                        )
-                        self._cached_devices = [(d.id, d.FriendlyName) for d in devices]
+                        self._cached_devices = self._capture_devices()
             except Exception:
                 pass
 
@@ -83,9 +90,10 @@ class AudioInputService(QObject):
     def _get_microphone_device(self) -> AudioDevice | None:
         """Get default microphone as AudioDevice. Returns None if no mic available."""
         try:
-            mic_pointer = AudioUtilities.GetMicrophone()
+            enumerator = self._enumerator or AudioUtilities.GetDeviceEnumerator()
+            mic_pointer = enumerator.GetDefaultAudioEndpoint(EDataFlow.eCapture.value, ERole.eConsole.value)
             if mic_pointer:
-                return AudioUtilities.CreateDevice(mic_pointer)
+                return _audio_device(mic_pointer)
         except Exception:
             pass
         return None
@@ -220,10 +228,7 @@ class AudioInputService(QObject):
                 return self._cached_devices
 
         try:
-            devices = AudioUtilities.GetAllDevices(
-                data_flow=EDataFlow.eCapture.value, device_state=DEVICE_STATE.ACTIVE.value
-            )
-            result = [(d.id, d.FriendlyName) for d in devices]
+            result = self._capture_devices()
             with self._cache_lock:
                 self._cached_devices = result
             return result
@@ -271,6 +276,7 @@ class _SharedDeviceCallback(MMNotificationClient):
         super().__init__()
         self.service = service
         self._last_device_id: str | None = None
+        self._last_state: tuple[str, int] | None = None
 
     def on_default_device_changed(
         self, flow: str, flow_id: int, role: str, role_id: int, default_device_id: str | None
@@ -290,4 +296,8 @@ class _SharedDeviceCallback(MMNotificationClient):
         # React to Active, Disabled, and Unplugged states
         if new_state_id not in (DEVICE_STATE.ACTIVE.value, DEVICE_STATE.DISABLED.value, DEVICE_STATE.UNPLUGGED.value):
             return
+        state = (device_id, new_state_id)
+        if state == self._last_state:
+            return
+        self._last_state = state
         self.service.device_change_requested.emit()

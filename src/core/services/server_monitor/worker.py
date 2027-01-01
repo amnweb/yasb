@@ -2,12 +2,15 @@ import http.client
 import re
 import socket
 import ssl
+import threading
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime
 from time import perf_counter
 from typing import TypedDict
 from urllib.parse import urlsplit
+
+_tls = threading.local()
 
 _DER_EXPLICIT_VERSION = 0xA0
 _DER_UTC_TIME = 0x17
@@ -31,11 +34,19 @@ def build_url(server: str, ssl_check: bool) -> str:
 
 
 def _ssl_context(verify: bool) -> ssl.SSLContext:
+    contexts: dict[bool, ssl.SSLContext] | None = getattr(_tls, "ssl_contexts", None)
+    if contexts is None:
+        contexts = {}
+        _tls.ssl_contexts = contexts
+    cached = contexts.get(verify)
+    if cached is not None:
+        return cached
     context = ssl.create_default_context()
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     if not verify:
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
+    contexts[verify] = context
     return context
 
 

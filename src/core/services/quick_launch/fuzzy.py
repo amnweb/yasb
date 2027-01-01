@@ -1,8 +1,10 @@
 import re
+from functools import lru_cache
 
 _CAMEL_RE = re.compile(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 
+@lru_cache(maxsize=2048)
 def _get_initials(target: str) -> str:
     """Extract initials (word-boundary characters) from *target*."""
     initials: list[str] = []
@@ -14,6 +16,12 @@ def _get_initials(target: str) -> str:
         elif target[i - 1] == " " and ch != " ":
             initials.append(ch.lower())
     return "".join(initials)
+
+
+@lru_cache(maxsize=2048)
+def _target_meta(target: str) -> tuple[str, str, tuple[str, ...]]:
+    lowered = target.lower()
+    return lowered, _get_initials(target), tuple(lowered.split())
 
 
 def split_camel(name: str) -> str:
@@ -44,10 +52,9 @@ def fuzzy_score(query: str, target: str) -> int | None:
         return 0 if not query else None
 
     q = query.lower()
-    t = target.lower()
+    t, initials, words = _target_meta(target)
 
     # Initials match (highest priority)
-    initials = _get_initials(target)
     if initials.startswith(q):
         return 6 if q == initials else 5
 
@@ -56,7 +63,7 @@ def fuzzy_score(query: str, target: str) -> int | None:
         return 4
 
     # Word prefix match
-    for word in t.split():
+    for word in words:
         if word.startswith(q):
             return 3
 
