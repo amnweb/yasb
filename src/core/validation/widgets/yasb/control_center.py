@@ -67,6 +67,17 @@ class SoundOutputsSectionConfig(CustomBaseModel):
     button_size: int = Field(default=80, ge=48, le=200)
     max_rows: int = Field(default=2, ge=1, le=10)
     title: str = "Sound output"
+    label_mode: Literal["text", "icon", "both"] = "text"
+    default_icon: str = "🔈"
+    icons: dict[str, str] = {
+        "headset": "🎧",
+        "headphones": "🎧",
+        "earbuds": "🎧",
+        "speaker": "🔊",
+        "monitor": "🖥",
+        "display": "🖥",
+        "hdmi": "🖥",
+    }
 
 
 class PowerSectionConfig(CustomBaseModel):

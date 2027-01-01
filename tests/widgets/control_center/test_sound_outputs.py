@@ -69,3 +69,22 @@ def test_device_notifications_invalidate_the_output_list() -> None:
     callback.on_device_added("a")
     callback.on_device_removed("a")
     assert service.device_change_requested.emit.call_count == 2
+
+
+def test_output_icon_modes_and_overrides(qapp: QApplication) -> None:
+    from PyQt6.QtWidgets import QLabel
+
+    service = FakeOutputService()
+    parent = QWidget()
+    config = SoundOutputsSectionConfig(label_mode="icon", icons={"headphones": "H"}, default_icon="?")
+    section = SoundOutputsSectionWidget(parent, config, cast(AudioOutputService, service))
+    first = cast(QPushButton, section._grid.itemAtPosition(0, 0).widget())
+    second = cast(QPushButton, section._grid.itemAtPosition(0, 1).widget())
+    assert first.findChild(QLabel).text() == "?"
+    assert second.findChild(QLabel).text() == "H"
+    assert second.accessibleName() == "Headphones"
+    both = SoundOutputsSectionWidget(
+        parent, SoundOutputsSectionConfig(label_mode="both"), cast(AudioOutputService, service)
+    )
+    button = cast(QPushButton, both._grid.itemAtPosition(0, 1).widget())
+    assert [label.text() for label in button.findChildren(QLabel)] == ["🎧", "Headphones"]

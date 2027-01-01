@@ -17,9 +17,16 @@ widgets:
           button_size: 80 # square size in pixels, 48-200
           max_rows: 2    # 1-10 visible rows; extra devices scroll
           title: "Sound output" # empty string hides the title
+          label_mode: icon # text, icon, or both
+          default_icon: "🔈"
+          icons: # first case-insensitive substring match wins
+            headset: "🎧"
+            headphones: "🎧"
+            speaker: "🔊"
+            monitor: "🖥"
 ```
 
-The section is disabled by default. Names can wrap inside each button; hover to see the full device name. `button_size` is fixed in pixels, so choose a size and number of columns that fit your popup. Device selection uses the same Windows audio service and default-device role as the existing volume source selector.
+The section is disabled by default. The default mode is `text`; `icon` and `both` use the first case-insensitive device-name match from `icons`, falling back to `default_icon`. The mapping is configurable, so it can include model names and any glyph supported by the chosen font. Names can wrap inside each button; hover to see the full device name. `button_size` is fixed in pixels, so choose a size and number of columns that fit your popup. Device selection uses the same Windows audio service and default-device role as the existing volume source selector.
 
 Example styling in `styles.css`:
 
@@ -31,6 +38,7 @@ Example styling in `styles.css`:
 .control-center-menu .sound-outputs .output-button { background: #383a3d; border: none; border-radius: 12px; }
 .control-center-menu .sound-outputs .output-button:hover { background: #505459; }
 .control-center-menu .sound-outputs .output-button.active { background: #587d9a; }
+.control-center-menu .sound-outputs .output-icon { font-family: "Segoe UI Emoji"; font-size: 26px; }
 .control-center-menu .sound-outputs .output-name { color: #fff; font-size: 11px; }
 .control-center-menu .sound-outputs .output-empty { color: #aaa; }
 ```

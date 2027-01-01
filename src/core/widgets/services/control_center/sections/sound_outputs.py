@@ -63,14 +63,25 @@ class SoundOutputsSectionWidget(QFrame):
             button.setAccessibleName(name)
             button.setToolTip(name)
             button.setFixedSize(self.config.button_size, self.config.button_size)
-            label = QLabel(name, button)
-            label.setProperty("class", "output-name")
-            label.setWordWrap(True)
-            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             button_layout = QVBoxLayout(button)
             button_layout.setContentsMargins(4, 4, 4, 4)
-            button_layout.addWidget(label)
+            if self.config.label_mode in ("icon", "both"):
+                icon = next(
+                    (value for key, value in self.config.icons.items() if key and key.casefold() in name.casefold()),
+                    self.config.default_icon,
+                )
+                icon_label = QLabel(icon, button)
+                icon_label.setProperty("class", "output-icon")
+                icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                icon_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                button_layout.addWidget(icon_label)
+            if self.config.label_mode in ("text", "both"):
+                label = QLabel(name, button)
+                label.setProperty("class", "output-name")
+                label.setWordWrap(True)
+                label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                button_layout.addWidget(label)
             button.clicked.connect(partial(self._select_device, device_id))
             self._grid.addWidget(button, index // self.config.columns, index % self.config.columns)
         if not devices:
