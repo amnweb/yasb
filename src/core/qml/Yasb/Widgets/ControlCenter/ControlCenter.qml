@@ -24,6 +24,7 @@ Item {
         property bool showVolume: true
         property bool showMicrophone: true
         property bool showBrightness: true
+        property bool showScreenshot: true
         property bool showPowerMenu: true
         property list<string> powerMenuItems: ["sleep", "hibernate", "restart", "shutdown"]
         property bool tooltip: true
@@ -412,6 +413,29 @@ Item {
                         onClicked: {
                             Qt.openUrlExternally("ms-settings:")
                             popup.close()
+                        }
+                    }
+
+                    ToolButton {
+                        id: screenshotButton
+                        objectName: "screenshotButton"
+                        visible: controlCenter.settings.showScreenshot
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Screenshot")
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 400
+                        ToolTip.text: qsTr("Screenshot")
+                        onClicked: {
+                            popup.close()
+                            Qt.openUrlExternally("ms-screenclip:")
+                        }
+                        contentItem: Text {
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: "\ue722"
+                            color: controlCenter.settings.popupTextColor
+                            font.family: controlCenter.settings.popupIconFont.family
+                            font.pixelSize: 15
                         }
                     }
 

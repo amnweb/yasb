@@ -45,3 +45,17 @@ def qapp() -> QGuiApplication:
     app = QGuiApplication.instance()
     _qapp = app if isinstance(app, QGuiApplication) else QGuiApplication([])
     return _qapp
+
+
+@pytest.fixture(scope="session")
+def qml_engine(qapp: QGuiApplication):
+    from PyQt6.QtQml import QQmlEngine
+
+    from core.qml_types import register_qml_types
+    from settings import QML_IMPORT_PATH
+
+    _ = qapp
+    register_qml_types()
+    engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
+    return engine

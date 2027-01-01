@@ -12,19 +12,19 @@ Item {
     id: activeLayoutWidget
 
     component LayoutIcons: QtObject {
-        property string bsp: "\uecb3"
-        property string columns: "\uf57c"
-        property string rows: "\uf57e"
-        property string grid: "\uf0e2"
-        property string scrolling: "\ue76c"
-        property string verticalStack: "\ue8a1"
-        property string horizontalStack: "\ue8a9"
-        property string ultrawideVerticalStack: "\ue90c"
-        property string rightMainVerticalStack: "\ue90d"
-        property string monocle: "\ue740"
-        property string maximized: "\ue922"
-        property string floating: "\ue718"
-        property string paused: "\ue769"
+        property string bsp
+        property string columns
+        property string rows
+        property string grid
+        property string scrolling
+        property string verticalStack
+        property string horizontalStack
+        property string ultrawideVerticalStack
+        property string rightMainVerticalStack
+        property string monocle
+        property string maximized
+        property string floating
+        property string paused
     }
 
     component Settings: QtObject {
@@ -75,7 +75,21 @@ Item {
         popupIconFont.weight: theme.popup.iconFont.weight
         popupIconFont.variableAxes: theme.popup.iconFont.variableAxes
         property int popupIconSize: 14
-        property LayoutIcons layoutIcons: LayoutIcons {}
+        readonly property LayoutIcons layoutIcons: LayoutIcons {
+            bsp: "\uecb3"
+            columns: "\uf57c"
+            rows: "\uf57e"
+            grid: "\uf0e2"
+            scrolling: "\ue76c"
+            verticalStack: "\ue8a1"
+            horizontalStack: "\ue8a9"
+            ultrawideVerticalStack: "\ue90c"
+            rightMainVerticalStack: "\ue90d"
+            monocle: "\ue740"
+            maximized: "\ue922"
+            floating: "\ue718"
+            paused: "\ue769"
+        }
     }
 
     required property BarBase bar

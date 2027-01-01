@@ -134,7 +134,7 @@ def komorebi_listeners(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_grouper_collapses_and_persists_state(
-    qapp: QGuiApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    qml_engine: QQmlEngine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     config_dir = tmp_path / "config"
     widgets_dir = config_dir / "widgets"
@@ -149,8 +149,7 @@ def test_grouper_collapses_and_persists_state(
     monkeypatch.setattr(file_store_module, "ADDON_FOLDERS", (widgets_dir,))
     monkeypatch.setattr(file_store_module, "app_data_path", lambda: data_root)
 
-    engine = QQmlEngine()
-    widget, warnings = _load_widget_from_path(target, engine)
+    widget, warnings = _load_widget_from_path(target, qml_engine)
     assert widget.property("isCollapsed") is False
     assert widget.property("stateFile").endswith("state.json")
 
@@ -171,7 +170,7 @@ def test_grouper_collapses_and_persists_state(
     sip.delete(widget)
 
     # Reload a fresh Grouper instance and confirm collapsed state was restored
-    reloaded, reload_warnings = _load_widget_from_path(target, engine)
+    reloaded, reload_warnings = _load_widget_from_path(target, qml_engine)
     assert reloaded.property("isCollapsed") is True
     assert not warnings
     assert not reload_warnings
@@ -179,7 +178,7 @@ def test_grouper_collapses_and_persists_state(
 
 
 def test_komorebi_active_layout_displays_state_and_dispatches_actions(
-    komorebi_listeners: list[FakeListener], monkeypatch: pytest.MonkeyPatch
+    qml_engine: QQmlEngine, komorebi_listeners: list[FakeListener], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     actions: list[tuple[Any, ...]] = []
     pending: list[tuple[Callable[[], object], Callable[[object, str], None]]] = []
@@ -190,8 +189,7 @@ def test_komorebi_active_layout_displays_state_and_dispatches_actions(
     monkeypatch.setattr(KomorebiClient, "flip_layout", lambda _s, direction: actions.append(("flip_layout", direction)))
     monkeypatch.setattr(workspaces_module, "run_in_worker", lambda work, done, _f: pending.append((work, done)))
 
-    engine = QQmlEngine()
-    widget, warnings = _load_widget("KomorebiActiveLayout", engine)
+    widget, warnings = _load_widget("KomorebiActiveLayout", qml_engine)
     widget.property("settings").setProperty("hideIfOffline", False)
     assert widget.property("online") is False
     assert widget.property("barText") == "Komorebi Offline"
@@ -224,7 +222,7 @@ def test_komorebi_active_layout_displays_state_and_dispatches_actions(
 
 
 def test_komorebi_stack_renders_windows_and_focuses(
-    komorebi_listeners: list[FakeListener], monkeypatch: pytest.MonkeyPatch
+    qml_engine: QQmlEngine, komorebi_listeners: list[FakeListener], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     actions: list[tuple[Any, ...]] = []
     pending: list[tuple[Callable[[], object], Callable[[object, str], None]]] = []
@@ -233,8 +231,7 @@ def test_komorebi_stack_renders_windows_and_focuses(
     monkeypatch.setattr(KomorebiClient, "cycle_stack", lambda _s, direction: actions.append(("cycle", direction)))
     monkeypatch.setattr(workspaces_module, "run_in_worker", lambda work, done, _f: pending.append((work, done)))
 
-    engine = QQmlEngine()
-    widget, warnings = _load_widget("KomorebiStack", engine)
+    widget, warnings = _load_widget("KomorebiStack", qml_engine)
     komorebi_listeners[0].state_changed.emit(_komorebi_state("BSP", focused_stack=1))
     wait(20)
 
@@ -256,9 +253,10 @@ def test_komorebi_stack_renders_windows_and_focuses(
     sip.delete(widget)
 
 
-def test_komorebi_control_builds_shell_free_commands(komorebi_listeners: list[FakeListener]) -> None:
-    engine = QQmlEngine()
-    widget, warnings = _load_widget("KomorebiControl", engine)
+def test_komorebi_control_builds_shell_free_commands(
+    qml_engine: QQmlEngine, komorebi_listeners: list[FakeListener]
+) -> None:
+    widget, warnings = _load_widget("KomorebiControl", qml_engine)
     settings = widget.property("settings")
     settings.setProperty("runWhkd", True)
     settings.setProperty("configPath", "C:/Users/test/komorebi.json")

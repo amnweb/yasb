@@ -16,6 +16,17 @@ _SERVICES: dict[str, tuple[str, str]] = {
     "VSCodeRecents": ("core.services.vscode.recents", "VSCodeRecents"),
     "WhkdService": ("core.services.whkd.service", "WhkdService"),
     "WindowControls": ("core.services.active_window.controls", "WindowControls"),
+    "LockKeysService": ("core.services.community.system_utils", "LockKeysService"),
+    "CaffeineService": ("core.services.community.system_utils", "CaffeineService"),
+    "PrivacyService": ("core.services.community.system_utils", "PrivacyService"),
+    "ClipboardService": ("core.services.community.system_utils", "ClipboardService"),
+    "ColorPickerService": ("core.services.community.system_utils", "ColorPickerService"),
+    "UsbEjectService": ("core.services.community.system_utils", "UsbEjectService"),
+    "MobileDataService": ("core.services.community.system_utils", "MobileDataService"),
+    "RssFeedService": ("core.services.community.net_feeds", "RssFeedService"),
+    "MarketTickerService": ("core.services.community.net_feeds", "MarketTickerService"),
+    "AppMenuService": ("core.services.community.desktop_extras", "AppMenuService"),
+    "LeopardWmService": ("core.services.community.desktop_extras", "LeopardWmService"),
 }
 
 # Keep Python QObject subclass wrappers alive until C++/QML destroys the underlying object;

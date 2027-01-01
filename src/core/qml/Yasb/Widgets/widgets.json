@@ -398,6 +398,146 @@
       "description": "Minimize, maximize and close the foreground window",
       "version": 1,
       "released": "2027-01-01"
+    },
+    {
+      "id": "AppMenu",
+      "title": "App menu",
+      "description": "Display classic Win32 menu bar items for the active window",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Caffeine",
+      "title": "Caffeine",
+      "description": "Keep Windows awake with optional duration presets",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ClipboardHistory",
+      "title": "Clipboard history",
+      "description": "Searchable recent clipboard items with pinning and secret masking",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ColorPicker",
+      "title": "Color picker",
+      "description": "Sample pixel colors and store recent swatches",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ContainerStatus",
+      "title": "Container status",
+      "description": "Inspect Docker containers and WSL distros on demand",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "DiskHealth",
+      "title": "Disk health",
+      "description": "Monitor drive temperature and health from DiskMonitor",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Dropshelf",
+      "title": "Dropshelf",
+      "description": "Stage dropped files in a persistent popup shelf",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "LeopardWm",
+      "title": "LeopardWM",
+      "description": "Workspaces and active layout controls for LeopardWM",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "LockKeys",
+      "title": "Lock keys",
+      "description": "Show and toggle Caps Lock, Num Lock, and Scroll Lock",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "MarketTicker",
+      "title": "Market ticker",
+      "description": "Cycle stock and crypto quotes over HTTPS",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "MobileData",
+      "title": "Mobile data",
+      "description": "Show cellular LTE/5G connection status and signal strength",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "PrayerTimes",
+      "title": "Prayer times",
+      "description": "Offline daily prayer schedule and countdown",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "PrivacyIndicator",
+      "title": "Privacy indicator",
+      "description": "Show when apps actively access the camera or microphone",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "QuickCalculator",
+      "title": "Quick calculator",
+      "description": "Evaluate math expressions safely in a popup with history",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "RssTicker",
+      "title": "RSS ticker",
+      "description": "Read RSS and Atom headlines with local read tracking",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Scratchpad",
+      "title": "Scratchpad",
+      "description": "Tabbed quick snippet drawer persisted locally",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "TimeTracker",
+      "title": "Time tracker",
+      "description": "Track project sessions with periodic check-in reminders",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "UsbEject",
+      "title": "USB eject",
+      "description": "List removable drives and safely eject them",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "WallpaperEngine",
+      "title": "Wallpaper Engine",
+      "description": "Control Wallpaper Engine playback, mute, and wallpaper cycling",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "WorldClocks",
+      "title": "World clocks",
+      "description": "Compare multiple time zones with a meeting-hour slider",
+      "version": 1,
+      "released": "2027-01-01"
     }
   ]
 }
