@@ -11,9 +11,9 @@ def _strip_accents(text: str) -> str:
     return "".join(char for char in normalize("NFD", text) if not combining(char))
 
 
-_PLAIN_CITIES: dict[str, tuple[str, str]] = {
-    name: (_strip_accents(name.lower()), zone.lower()) for name, zone in CITIES.items()
-}
+@cache
+def _plain_cities() -> dict[str, tuple[str, str]]:
+    return {name: (_strip_accents(name.lower()), zone.lower()) for name, zone in CITIES.items()}
 
 
 @cache
@@ -70,11 +70,12 @@ class TimeZones(QObject):
     @pyqtSlot(str, result="QVariantList")
     def findCities(self, text: str) -> list[dict[str, str]]:
         text = _strip_accents(text.strip().lower())
+        plain_cities = _plain_cities()
         names = [
-            name for name, (plain_name, plain_zone) in _PLAIN_CITIES.items() if text in plain_name or text in plain_zone
+            name for name, (plain_name, plain_zone) in plain_cities.items() if text in plain_name or text in plain_zone
         ]
         # Names that start with the text come first
-        names.sort(key=lambda name: (not _PLAIN_CITIES[name][0].startswith(text), name))
+        names.sort(key=lambda name: (not plain_cities[name][0].startswith(text), name))
         return [{"name": name, "zone": CITIES[name]} for name in names]
 
     @pyqtSlot(str)
