@@ -11,6 +11,7 @@ from core.widgets.services.control_center.sections.media import MediaSectionWidg
 from core.widgets.services.control_center.sections.power import PowerSectionWidget
 from core.widgets.services.control_center.sections.quick_actions import QuickActionsSectionWidget
 from core.widgets.services.control_center.sections.sliders import SlidersSectionWidget
+from core.widgets.services.control_center.sections.sound_outputs import SoundOutputsSectionWidget
 from core.widgets.services.control_center.sections.system_controls import SystemControlsSectionWidget
 from core.widgets.services.microphone.service import AudioInputService
 from core.widgets.services.volume.service import AudioOutputService
@@ -19,6 +20,7 @@ type SectionWidget = (
     SystemControlsSectionWidget
     | QuickActionsSectionWidget
     | SlidersSectionWidget
+    | SoundOutputsSectionWidget
     | PowerSectionWidget
     | MediaSectionWidget
 )
@@ -37,6 +39,7 @@ class ControlCenterWidget(BaseWidget):
             "system_controls": (config.sections.system_controls, self._build_system_controls_section),
             "quick_actions": (config.sections.quick_actions, self._build_quick_actions_section),
             "sliders": (config.sections.sliders, self._build_sliders_section),
+            "sound_outputs": (config.sections.sound_outputs, self._build_sound_outputs_section),
             "power": (config.sections.power, self._build_power_section),
             "media": (config.sections.media, self._build_media_section),
         }
@@ -52,7 +55,11 @@ class ControlCenterWidget(BaseWidget):
             self._brightness_service.brightness_changed.connect(self._on_brightness_service_changed)
 
         self._output_service: AudioOutputService | None = None
-        if (sliders.show and sliders.volume.show_slider) or "toggle_mute" in action_ids:
+        if (
+            (sliders.show and sliders.volume.show_slider)
+            or config.sections.sound_outputs.show
+            or "toggle_mute" in action_ids
+        ):
             output_service = AudioOutputService()
             output_service.register_widget(self)
             self.destroyed.connect(lambda: output_service.unregister_widget(self))
@@ -156,6 +163,9 @@ class ControlCenterWidget(BaseWidget):
             self._input_service,
             self.config.tooltip,
         )
+
+    def _build_sound_outputs_section(self, parent: PopupWidget) -> SoundOutputsSectionWidget:
+        return SoundOutputsSectionWidget(parent, self.config.sections.sound_outputs, self._output_service)
 
     def _build_sliders_section(self, parent: PopupWidget) -> SlidersSectionWidget:
         return SlidersSectionWidget(
