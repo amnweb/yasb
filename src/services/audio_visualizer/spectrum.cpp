@@ -74,7 +74,8 @@ Spectrum::Magnitudes Spectrum::of(const Window &samples)
         for (int start = 0; start < BINS; start += length) {
             for (int k = 0; k < half; ++k) {
                 Complex &first = values[start + k], &second = values[start + k + half];
-                const Complex turned = second * tables.turns[k * (SAMPLES / length)];
+                const int turn = k * (SAMPLES / length);
+                const Complex turned = second * tables.turns[turn];
                 second = first - turned;
                 first += turned;
             }

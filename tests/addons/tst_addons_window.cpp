@@ -491,6 +491,20 @@ private Q_SLOTS:
         QTRY_VERIFY(shown.addons->busy().isEmpty());
     }
 
+    void closingTheWindowRightAfterOpening()
+    {
+        Shown shown;
+        shown.web.publish(u"john.weather"_s, u"widget"_s, {1});
+        shown.start();
+        shown.addons->refresh();
+        QTRY_COMPARE(shown.addons->state(), Addons::Ready);
+        QVERIFY(shown.open(m_engine) != nullptr);
+        QQuickItem *content = qobject_cast<QQuickWindow *>(shown.window.get())->contentItem();
+        QVERIFY(testkit::findWidget(content, u"AddonCell"_s) != nullptr);
+        shown.window.reset();
+        QTest::qWait(50);
+    }
+
     void offlineShowsItsOwnPage()
     {
         Shown shown;

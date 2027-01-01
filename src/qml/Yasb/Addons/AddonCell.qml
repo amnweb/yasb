@@ -22,7 +22,7 @@ Item {
     Component.onCompleted: {
         if (arriving)
             arrive()
-        Qt.callLater(() => cell.born = false)
+        Qt.callLater(cell.settle)
     }
     onArrivingChanged: if (arriving && born)
         arrive()
@@ -30,6 +30,10 @@ Item {
     // The position of a column in whole pixels. Remaining pixels are distributed over the columns.
     function edge(column: int): int {
         return Math.round(column * rowWidth / columns)
+    }
+
+    function settle() {
+        born = false
     }
 
     function arrive() {
