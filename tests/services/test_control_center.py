@@ -19,6 +19,7 @@ from core.services.dnd.dnd_api import DndService
 from core.services.microphone import input as mic_module
 from core.services.network import wifi as wifi_module
 from core.services.network.wlan import ScanStatus, WifiNetwork
+from core.services.power_menu import session as power_session_module
 from core.services.volume import output as volume_module
 from core.widget_files import BUILTIN_WIDGETS_DIR
 from settings import QML_IMPORT_PATH
@@ -205,6 +206,35 @@ class FakeDnd:
         cls.written.append(mode)
 
 
+class FakePowerOperations:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def lock(self) -> None:
+        self.calls.append("lock")
+
+    def signout(self) -> None:
+        self.calls.append("signout")
+
+    def sleep(self) -> None:
+        self.calls.append("sleep")
+
+    def hibernate(self) -> None:
+        self.calls.append("hibernate")
+
+    def restart(self) -> None:
+        self.calls.append("restart")
+
+    def shutdown(self) -> None:
+        self.calls.append("shutdown")
+
+    def force_restart(self) -> None:
+        self.calls.append("force_restart")
+
+    def force_shutdown(self) -> None:
+        self.calls.append("force_shutdown")
+
+
 @pytest.fixture
 def control_center_env(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     out_svc = FakeOutputService()
@@ -212,6 +242,7 @@ def control_center_env(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -
     bright_svc = FakeBrightness()
     bt_mgr = FakeBtManager()
     events = FakeEvents()
+    power_ops = FakePowerOperations()
     FakeDnd.status = "disabled"
     FakeDnd.written = []
 
@@ -224,6 +255,7 @@ def control_center_env(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(wifi_module, "wifi_radio", lambda: None)
     monkeypatch.setattr(dnd_status_module, "EventService", lambda: events)
     monkeypatch.setattr(dnd_status_module, "DndService", FakeDnd)
+    monkeypatch.setattr(power_session_module, "PowerOperations", lambda: power_ops)
 
     return {
         "output": out_svc,
@@ -231,6 +263,7 @@ def control_center_env(qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch) -
         "brightness": bright_svc,
         "bluetooth": bt_mgr,
         "dnd": FakeDnd,
+        "power": power_ops,
     }
 
 
@@ -288,6 +321,69 @@ def test_control_center_qml_loads_and_toggles_quick_settings(control_center_env:
     wait(10)
 
     widget.togglePopup()
+    assert not warnings
+    sip.delete(widget)
+    sip.delete(host)
+
+
+def test_control_center_power_menu_items_order_and_actions(control_center_env: dict[str, Any]):
+    register_qml_types()
+    engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
+    warnings: list[str] = []
+    engine.warnings.connect(lambda errs: warnings.extend(e.toString() for e in errs))
+
+    component = QQmlComponent(
+        engine, QUrl.fromLocalFile(str(BUILTIN_WIDGETS_DIR / "ControlCenter" / "ControlCenter.qml"))
+    )
+    widget = create_with_bar(component)
+    assert isinstance(widget, QQuickItem), [e.toString() for e in component.errors()]
+    host = QQuickWindow()
+    widget.setParentItem(host.contentItem())
+    host.show()
+    wait(20)
+
+    settings = widget.property("settings")
+    configured = widget.property("configuredPowerItems")
+    configured = configured.toVariant() if hasattr(configured, "toVariant") else configured
+    assert configured == ["sleep", "hibernate", "restart", "shutdown"]
+
+    # Custom order and invalid action filtered out
+    settings.setProperty("powerMenuItems", ["lock", "bogus", "shutdown", "restart"])
+    wait(10)
+    configured = widget.property("configuredPowerItems")
+    configured = configured.toVariant() if hasattr(configured, "toVariant") else configured
+    assert configured == ["lock", "shutdown", "restart"]
+
+    widget.togglePopup()
+    wait(20)
+    menu = widget.findChild(QObject, "menu")
+    assert menu is not None
+    panel = menu.property("backdropItem")
+    assert isinstance(panel, QQuickItem)
+    power_btn = find_item(panel, "powerMenuButton")
+    assert power_btn is not None and power_btn.property("visible") is True
+
+    power_menu = widget.findChild(QObject, "powerMenu")
+    assert power_menu is not None
+    assert power_menu.property("count") == 3
+    names = [power_menu.itemAt(i).objectName() for i in range(power_menu.property("count"))]
+    assert names == ["powerMenuItem-lock", "powerMenuItem-shutdown", "powerMenuItem-restart"]
+
+    widget.runPowerAction("lock")
+    assert control_center_env["power"].calls == ["lock"]
+    wait(300)
+    assert menu.property("visible") is False
+
+    # Unknown action is ignored safely
+    widget.runPowerAction("bogus")
+    assert control_center_env["power"].calls == ["lock"]
+
+    # Hiding power menu hides button
+    settings.setProperty("showPowerMenu", False)
+    wait(10)
+    assert power_btn.property("visible") is False
+
     assert not warnings
     sip.delete(widget)
     sip.delete(host)

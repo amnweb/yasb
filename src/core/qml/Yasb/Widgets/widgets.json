@@ -316,9 +316,37 @@
       "released": "2027-01-01"
     },
     {
+      "id": "Grouper",
+      "title": "Grouper",
+      "description": "Group widgets together with a collapsible toggle and saved state",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
       "id": "Home",
       "title": "Home",
       "description": "Quick menu for user folders and power actions",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "KomorebiActiveLayout",
+      "title": "Komorebi active layout",
+      "description": "Show and switch the active Komorebi layout",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "KomorebiControl",
+      "title": "Komorebi control",
+      "description": "Start, stop and reload Komorebi from the bar",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "KomorebiStack",
+      "title": "Komorebi stack",
+      "description": "Switch between windows in the focused Komorebi stack",
       "version": 1,
       "released": "2027-01-01"
     },

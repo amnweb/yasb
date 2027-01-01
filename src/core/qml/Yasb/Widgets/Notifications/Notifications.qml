@@ -18,12 +18,15 @@ Item {
         property string dismiss
         property string empty
         property string open
+        property string expand
+        property string collapse
     }
 
     component Settings: QtObject {
         required property Theme theme
 
         property bool hideEmpty: false
+        property bool showFullText: false
         property int popupWidth: 364
         // The popup grows with its notifications up to this height
         property int popupHeight: 544
@@ -63,6 +66,8 @@ Item {
             dismiss: "\ue711"
             empty: "\uea8f"
             open: "\ue76c"
+            expand: "\ue70d"
+            collapse: "\ue70e"
         }
         property font popupIconFont
         popupIconFont.family: theme.popup.iconFont.family
@@ -272,6 +277,7 @@ Item {
 
     BackdropPopup {
         id: popup
+        objectName: "popup"
         property real reveal: 0
         readonly property real listHeight: notifications.groups.length > 0
             ? Math.min(column.implicitHeight, notifications.settings.popupHeight - header.implicitHeight - footer.implicitHeight - 28) : 120
@@ -429,6 +435,7 @@ Item {
                                         delegate: Rectangle {
                                             id: card
                                             required property var modelData
+                                            property bool expanded: false
                                             width: group.width
                                             height: body.implicitHeight + 20
                                             radius: 8
@@ -544,6 +551,8 @@ Item {
                                                             }
                                                         }
                                                         Text {
+                                                            id: bodyText
+                                                            objectName: "notificationBody"
                                                             Layout.fillWidth: true
                                                             visible: text !== ""
                                                             text: card.modelData.body
@@ -551,8 +560,20 @@ Item {
                                                             color: notifications.settings.popupSecondaryTextColor
                                                             font: notifications.settings.popupSmallFont
                                                             wrapMode: Text.Wrap
-                                                            maximumLineCount: 4
-                                                            elide: Text.ElideRight
+                                                            maximumLineCount: (notifications.settings.showFullText || card.expanded) ? 2147483647 : 4
+                                                            elide: (notifications.settings.showFullText || card.expanded) ? Text.ElideNone : Text.ElideRight
+                                                        }
+                                                        IconButton {
+                                                            objectName: "expandBodyButton"
+                                                            Layout.alignment: Qt.AlignRight
+                                                            implicitWidth: 22
+                                                            implicitHeight: 18
+                                                            visible: !notifications.settings.showFullText && bodyText.text !== "" && (bodyText.truncated || card.expanded)
+                                                            glyph: card.expanded ? notifications.settings.popupIcons.collapse : notifications.settings.popupIcons.expand
+                                                            iconSize: 10
+                                                            tip: card.expanded ? "Show less" : "Show more"
+                                                            onClicked: card.expanded = !card.expanded
+                                                            Accessible.name: card.expanded ? "Collapse notification text" : "Expand notification text"
                                                         }
                                                         Text {
                                                             Layout.fillWidth: true

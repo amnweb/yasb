@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QCoreApplication, QEvent, QUrl, pyqtBoundSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, QObject, QUrl, pyqtBoundSignal
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
 from PyQt6.QtQuick import QQuickItem, QQuickWindow
@@ -20,7 +20,7 @@ from core.utils.icons.service import IconService
 from core.widget_files import BUILTIN_WIDGETS_DIR
 from settings import QML_IMPORT_PATH
 from tests.support.bar import create_with_bar
-from tests.support.qt import wait
+from tests.support.qt import find_item, wait
 
 SENT = datetime(2026, 10, 31, 9, 30, tzinfo=UTC)
 
@@ -210,5 +210,44 @@ def test_the_widget_shows_waiting_notifications_and_groups_by_app(events: Events
     assert not dot.property("visible")
     settings.setProperty("hideEmpty", True)
     assert not widget.property("shown") and widget.property("implicitWidth") == 0
+    sip.delete(widget)
+    sip.delete(window)
+
+
+def test_show_full_text_setting_defaults_false_and_expands_body(events: Events):
+    register_qml_types()
+    engine = QQmlEngine()
+    engine.addImportPath(QML_IMPORT_PATH)
+    path = BUILTIN_WIDGETS_DIR / "Notifications" / "Notifications.qml"
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(path)))
+    widget = create_with_bar(component)
+    assert isinstance(widget, QQuickItem), [error.toString() for error in component.errors()]
+    settings = widget.property("settings")
+    assert settings.property("showFullText") is False
+
+    window = QQuickWindow()
+    widget.setParentItem(window.contentItem())
+    long_body = "\n".join(f"Line {i} of a long notification body message" for i in range(1, 9))
+    events.emit_event("WindowsNotificationsChanged", [item(10, body=long_body)])
+    widget.togglePopup()
+    wait(20)
+
+    popup = widget.findChild(QObject, "popup")
+    assert popup is not None
+    surface = popup.property("backdropItem")
+    assert isinstance(surface, QQuickItem)
+    body_item = find_item(surface, "notificationBody")
+    assert body_item is not None
+    assert body_item.property("maximumLineCount") == 4
+
+    settings.setProperty("showFullText", True)
+    wait(10)
+    assert body_item.property("maximumLineCount") == 2147483647
+
+    settings.setProperty("showFullText", False)
+    wait(10)
+    assert body_item.property("maximumLineCount") == 4
+
+    widget.togglePopup()
     sip.delete(widget)
     sip.delete(window)

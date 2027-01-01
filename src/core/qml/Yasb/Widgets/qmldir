@@ -45,7 +45,11 @@ Custom 1.0 Custom/Custom.qml
 GlazewmBindingMode 1.0 GlazewmBindingMode/GlazewmBindingMode.qml
 GlazewmTilingDirection 1.0 GlazewmTilingDirection/GlazewmTilingDirection.qml
 GlucoseMonitor 1.0 GlucoseMonitor/GlucoseMonitor.qml
+Grouper 1.0 Grouper/Grouper.qml
 Home 1.0 Home/Home.qml
+KomorebiActiveLayout 1.0 KomorebiActiveLayout/KomorebiActiveLayout.qml
+KomorebiControl 1.0 KomorebiControl/KomorebiControl.qml
+KomorebiStack 1.0 KomorebiStack/KomorebiStack.qml
 LibreMonitor 1.0 LibreMonitor/LibreMonitor.qml
 Notes 1.0 Notes/Notes.qml
 Pomodoro 1.0 Pomodoro/Pomodoro.qml

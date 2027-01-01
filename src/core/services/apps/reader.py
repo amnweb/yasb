@@ -91,11 +91,23 @@ def _read_shortcuts() -> list[Shortcut]:
         folder = os.path.expandvars(menu)
         if not os.path.isdir(folder):
             continue
-        for root, _, files in os.walk(folder):
-            for filename in files:
-                stem, ext = os.path.splitext(filename)
-                if ext.lower() in (".lnk", ".url"):
-                    shortcuts.append(Shortcut(stem, os.path.join(root, filename)))
+        stack = [folder]
+        while stack:
+            current = stack.pop()
+            try:
+                with os.scandir(current) as entries:
+                    for entry in entries:
+                        try:
+                            if entry.is_dir(follow_symlinks=False):
+                                stack.append(entry.path)
+                            else:
+                                name = entry.name
+                                if name.lower().endswith((".lnk", ".url")):
+                                    shortcuts.append(Shortcut(name[:-4], entry.path))
+                        except OSError:
+                            continue
+            except OSError:
+                continue
     return shortcuts
 
 

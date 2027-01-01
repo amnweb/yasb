@@ -24,6 +24,8 @@ Item {
         property bool showVolume: true
         property bool showMicrophone: true
         property bool showBrightness: true
+        property bool showPowerMenu: true
+        property list<string> powerMenuItems: ["sleep", "hibernate", "restart", "shutdown"]
         property bool tooltip: true
         property int popupWidth: 360
         property string popupAlignment: "center"
@@ -73,6 +75,43 @@ Item {
 
     readonly property bool dark: theme.dark
     readonly property string edge: bar.edge
+    readonly property var powerActionMeta: ({
+        lock: { label: qsTr("Lock"), icon: "\ue72e" },
+        signout: { label: qsTr("Sign out"), icon: "\uf3b1" },
+        sleep: { label: qsTr("Sleep"), icon: "\ue708" },
+        hibernate: { label: qsTr("Hibernate"), icon: "\ue823" },
+        restart: { label: qsTr("Restart"), icon: "\ue777" },
+        shutdown: { label: qsTr("Shut down"), icon: "\ue7e8" },
+        force_restart: { label: qsTr("Force restart"), icon: "\ue777" },
+        force_shutdown: { label: qsTr("Force shut down"), icon: "\ue7e8" }
+    })
+    readonly property var configuredPowerItems: {
+        const raw = settings.powerMenuItems
+        if (!raw || raw.length === undefined)
+            return []
+        const result = []
+        for (let i = 0; i < raw.length; i++) {
+            const action = raw[i]
+            if (typeof action === "string" && powerActionMeta[action] !== undefined)
+                result.push(action)
+        }
+        return result
+    }
+
+    function powerActionLabel(action: string): string {
+        return powerActionMeta[action]?.label ?? action
+    }
+
+    function powerActionIcon(action: string): string {
+        return powerActionMeta[action]?.icon ?? ""
+    }
+
+    function runPowerAction(action: string) {
+        if (powerActionMeta[action] === undefined)
+            return
+        power.run(action)
+        popup.close()
+    }
 
     function placePopup() {
         popup.place(controlCenter, edge, settings.popupGap, settings.popupAlignment)
@@ -125,6 +164,7 @@ Item {
         watching: popup.visible && controlCenter.settings.showBluetooth
     }
     DoNotDisturb { id: dnd }
+    PowerSession { id: power }
 
     Connections {
         target: controlCenter.Window.window
@@ -331,7 +371,13 @@ Item {
         height: Math.min(contentCol.implicitHeight, controlCenter.Screen.desktopAvailableHeight - 40)
         enter: NumberAnimation { target: popup; property: "reveal"; to: 1; duration: controlCenter.settings.popupOpenDuration; easing.type: Easing.OutCubic }
         exit: NumberAnimation { target: popup; property: "reveal"; to: 0; duration: controlCenter.settings.popupCloseDuration; easing.type: Easing.InCubic }
-        onVisibleChanged: { if (!visible) reveal = 0 }
+        onVisibleChanged: {
+            if (!visible) {
+                reveal = 0
+                if (powerMenu.opened)
+                    powerMenu.close()
+            }
+        }
 
         Rectangle {
             id: panel
@@ -366,6 +412,84 @@ Item {
                         onClicked: {
                             Qt.openUrlExternally("ms-settings:")
                             popup.close()
+                        }
+                    }
+
+                    ToolButton {
+                        id: powerMenuButton
+                        objectName: "powerMenuButton"
+                        visible: controlCenter.settings.showPowerMenu && controlCenter.configuredPowerItems.length > 0
+                        Accessible.name: qsTr("Power options")
+                        leftPadding: 8
+                        rightPadding: 8
+                        topPadding: 6
+                        bottomPadding: 6
+                        onClicked: {
+                            if (powerMenu.opened)
+                                powerMenu.close()
+                            else
+                                powerMenu.open()
+                        }
+                        contentItem: Text {
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: "\ue7e8"
+                            color: controlCenter.settings.popupTextColor
+                            font.family: controlCenter.settings.popupIconFont.family
+                            font.weight: controlCenter.settings.popupIconFont.weight
+                            font.variableAxes: controlCenter.settings.popupIconFont.variableAxes
+                            font.pixelSize: 15
+                        }
+
+                        Menu {
+                            id: powerMenu
+                            objectName: "powerMenu"
+                            x: powerMenuButton.width - implicitWidth
+                            y: powerMenuButton.height + 4
+                            popupType: Popup.Window
+                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                            onAboutToShow: contentItem.Window.window?.raise()
+                            font: controlCenter.settings.popupFont
+                            palette.active.text: controlCenter.settings.popupTextColor
+                            palette.inactive.text: controlCenter.settings.popupTextColor
+
+                            background: Rectangle {
+                                implicitWidth: 180
+                                radius: controlCenter.theme.menu.radius
+                                color: controlCenter.theme.menu.background
+                                border.width: 1
+                                border.color: controlCenter.theme.menu.border
+                            }
+
+                            Instantiator {
+                                model: controlCenter.configuredPowerItems
+                                delegate: MenuItem {
+                                    id: powerMenuItem
+                                    required property string modelData
+                                    objectName: `powerMenuItem-${powerMenuItem.modelData}`
+                                    text: controlCenter.powerActionLabel(powerMenuItem.modelData)
+                                    onTriggered: controlCenter.runPowerAction(powerMenuItem.modelData)
+                                    contentItem: RowLayout {
+                                        spacing: 8
+                                        Text {
+                                            text: controlCenter.powerActionIcon(powerMenuItem.modelData)
+                                            color: controlCenter.settings.popupTextColor
+                                            font.family: controlCenter.settings.popupIconFont.family
+                                            font.weight: controlCenter.settings.popupIconFont.weight
+                                            font.variableAxes: controlCenter.settings.popupIconFont.variableAxes
+                                            font.pixelSize: 14
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: controlCenter.powerActionLabel(powerMenuItem.modelData)
+                                            font: controlCenter.settings.popupFont
+                                            color: controlCenter.settings.popupTextColor
+                                        }
+                                    }
+                                }
+                                onObjectAdded: (index, object) => powerMenu.insertItem(index, object)
+                                onObjectRemoved: (index, object) => powerMenu.removeItem(object)
+                            }
                         }
                     }
                 }

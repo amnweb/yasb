@@ -108,6 +108,9 @@ def _parse_jsonl_file(path: str, cached: dict[str, Any] | None = None) -> dict[s
     head = b""
     agg: dict[str, Any] = {"daily": {}, "hourly": {}, "sessions": {}}
 
+    local_tz = datetime.now().astimezone().tzinfo
+    iso_cache: dict[str, tuple[str, str, float]] = {}
+
     try:
         with open(path, "rb") as handle:
             if cached is not None and cached["offset"] > 0:
@@ -159,40 +162,80 @@ def _parse_jsonl_file(path: str, cached: dict[str, Any] | None = None) -> dict[s
                 if not isinstance(raw_usage, dict):
                     continue
                 usage = cast(dict[str, Any], raw_usage)
-                counts = [
-                    _safe_int(usage.get("input_tokens")),
-                    _safe_int(usage.get("output_tokens")),
-                    _safe_int(usage.get("cache_creation_input_tokens")),
-                    _safe_int(usage.get("cache_read_input_tokens")),
-                ]
-                if not any(counts):
+                c0 = _safe_int(usage.get("input_tokens"))
+                c1 = _safe_int(usage.get("output_tokens"))
+                c2 = _safe_int(usage.get("cache_creation_input_tokens"))
+                c3 = _safe_int(usage.get("cache_read_input_tokens"))
+                if not (c0 or c1 or c2 or c3):
                     continue
                 iso = obj_dict.get("timestamp")
                 if not isinstance(iso, str) or not iso:
                     continue
-                try:
-                    local = datetime.fromisoformat(iso).astimezone()
-                    tsec = local.timestamp()
-                except ValueError, OverflowError, OSError:
-                    continue
-                date_key = f"{local:%Y-%m-%d}"
-                hour_key = f"{local:%Y-%m-%dT%H}"
+                ts_info = iso_cache.get(iso)
+                if ts_info is None:
+                    try:
+                        local = datetime.fromisoformat(iso).astimezone(local_tz)
+                        tsec = local.timestamp()
+                    except ValueError, OverflowError, OSError:
+                        continue
+                    date_key = f"{local.year:04d}-{local.month:02d}-{local.day:02d}"
+                    hour_key = f"{date_key}T{local.hour:02d}"
+                    ts_info = (date_key, hour_key, tsec)
+                    iso_cache[iso] = ts_info
+                date_key, hour_key, tsec = ts_info
                 model = str(message.get("model") or "unknown")
                 if usage.get("speed") == "fast":
                     model = f"{model}[fast]"
                 sid = str(obj_dict.get("sessionId") or "unknown")
 
-                _add4(daily.setdefault(date_key, {}).setdefault(model, [0, 0, 0, 0]), counts)
-                _add4(hourly.setdefault(hour_key, [0, 0, 0, 0]), counts)
+                day_bucket = daily.get(date_key)
+                if day_bucket is None:
+                    daily[date_key] = {model: [c0, c1, c2, c3]}
+                else:
+                    m_bucket = day_bucket.get(model)
+                    if m_bucket is None:
+                        day_bucket[model] = [c0, c1, c2, c3]
+                    else:
+                        m_bucket[0] += c0
+                        m_bucket[1] += c1
+                        m_bucket[2] += c2
+                        m_bucket[3] += c3
+
+                h_bucket = hourly.get(hour_key)
+                if h_bucket is None:
+                    hourly[hour_key] = [c0, c1, c2, c3]
+                else:
+                    h_bucket[0] += c0
+                    h_bucket[1] += c1
+                    h_bucket[2] += c2
+                    h_bucket[3] += c3
 
                 sess = sessions.get(sid)
                 if sess is None:
-                    sessions[sid] = {"t": list(counts), "models": {model: list(counts)}, "first": tsec, "last": tsec}
+                    sessions[sid] = {
+                        "t": [c0, c1, c2, c3],
+                        "models": {model: [c0, c1, c2, c3]},
+                        "first": tsec,
+                        "last": tsec,
+                    }
                 else:
-                    _add4(sess["t"], counts)
-                    _add4(sess["models"].setdefault(model, [0, 0, 0, 0]), counts)
-                    sess["first"] = min(sess["first"], tsec)
-                    sess["last"] = max(sess["last"], tsec)
+                    st = sess["t"]
+                    st[0] += c0
+                    st[1] += c1
+                    st[2] += c2
+                    st[3] += c3
+                    sm = sess["models"].get(model)
+                    if sm is None:
+                        sess["models"][model] = [c0, c1, c2, c3]
+                    else:
+                        sm[0] += c0
+                        sm[1] += c1
+                        sm[2] += c2
+                        sm[3] += c3
+                    if tsec < sess["first"]:
+                        sess["first"] = tsec
+                    if tsec > sess["last"]:
+                        sess["last"] = tsec
 
             if new_offset > 0 and len(head) < min(_HEAD_CHECK_BYTES, new_offset):
                 handle.seek(0)
@@ -318,8 +361,8 @@ def _summarize(agg: dict[str, Any], count_cache_read: bool, week_starts_on: str,
     if sessions:
         session_id, info = max(sessions.items(), key=lambda kv: kv[1]["last"])
         session_total = count_sum(info["t"])
-        first = datetime.fromtimestamp(info["first"]).astimezone()
-        last = datetime.fromtimestamp(info["last"]).astimezone()
+        first = datetime.fromtimestamp(info["first"], tz=now.tzinfo)
+        last = datetime.fromtimestamp(info["last"], tz=now.tzinfo)
         s_start = max(first, now - timedelta(days=14))
         session_series = [sum_hourly(k) for k in hour_keys(s_start, last)]
         raw_models = {m: count_sum(c) for m, c in info.get("models", {}).items()}

@@ -7,7 +7,7 @@ import os
 import threading
 import time
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Any, cast
 
@@ -64,13 +64,19 @@ def _walk_jsonl(roots: tuple[Path, ...], cutoff_ns: int) -> list[tuple[str, int,
     return found
 
 
-def _event_date(timestamp: object) -> str | None:
+def _event_date(timestamp: object, local_tz: tzinfo | None, cache: dict[str, str]) -> str | None:
     if not isinstance(timestamp, str) or not timestamp:
         return None
+    cached = cache.get(timestamp)
+    if cached is not None:
+        return cached
     try:
-        return datetime.fromisoformat(timestamp).astimezone().date().isoformat()
+        local = datetime.fromisoformat(timestamp).astimezone(local_tz)
     except ValueError, OverflowError, OSError:
         return None
+    day_key = f"{local.year:04d}-{local.month:02d}-{local.day:02d}"
+    cache[timestamp] = day_key
+    return day_key
 
 
 def _parse_codex_file(path: str, cached: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -80,6 +86,8 @@ def _parse_codex_file(path: str, cached: dict[str, Any] | None = None) -> dict[s
     previous: dict[str, int] = {}
     daily: defaultdict[str, int] = defaultdict(int)
     model_daily: defaultdict[str, defaultdict[str, int]] = defaultdict(lambda: defaultdict(int))
+    local_tz = datetime.now().astimezone().tzinfo
+    date_cache: dict[str, str] = {}
 
     try:
         with open(path, "rb") as handle:
@@ -149,10 +157,10 @@ def _parse_codex_file(path: str, cached: dict[str, Any] | None = None) -> dict[s
                 if not isinstance(total_usage, dict):
                     continue
                 usage_dict = cast(dict[str, Any], total_usage)
-                event_day = _event_date(ev.get("timestamp"))
+                event_day = _event_date(ev.get("timestamp"), local_tz, date_cache)
                 if event_day is None:
                     continue
-                delta: dict[str, int] = {}
+                token_delta = 0
                 for field in _TOKEN_FIELDS:
                     raw_val = usage_dict.get(field)
                     if isinstance(raw_val, bool) or not isinstance(raw_val, (int, float)):
@@ -160,9 +168,10 @@ def _parse_codex_file(path: str, cached: dict[str, Any] | None = None) -> dict[s
                     if isinstance(raw_val, float) and not math.isfinite(raw_val):
                         continue
                     current = max(0, int(raw_val))
-                    delta[field] = current if field not in previous else max(0, current - previous[field])
+                    field_delta = current if field not in previous else max(0, current - previous[field])
                     previous[field] = current
-                token_delta = delta.get("total_tokens", 0)
+                    if field == "total_tokens":
+                        token_delta = field_delta
                 if token_delta <= 0:
                     continue
                 daily[event_day] += token_delta

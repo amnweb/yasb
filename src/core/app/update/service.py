@@ -19,9 +19,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-import certifi
-
-from core.app.windows.toast import ToastNotifier, get_app_identifier
 from core.utils.system import app_data_path, get_architecture
 from settings import APP_ICON_TRANSPARENT, APP_ID, BUILD_VERSION, IS_FROZEN, RELEASE_CHANNEL
 
@@ -220,6 +217,8 @@ class UpdateService:
 
     def _fetch_release_data(self, check_channel: str, timeout: int) -> dict[str, Any]:
         """Fetch release data from GitHub API with fallback to metadata endpoint."""
+        import certifi
+
         context = ssl.create_default_context(cafile=certifi.where())
         try:
             request = urllib.request.Request(RELEASE_URLS[check_channel], headers=USER_AGENT_HEADER)
@@ -376,6 +375,8 @@ class UpdateService:
             True if updates are supported, False otherwise
         """
 
+        from core.app.windows.toast import get_app_identifier
+
         is_installed = get_app_identifier() == APP_ID
         is_arch_supported = ARCHITECTURE is not None
         is_pr_build = RELEASE_CHANNEL.startswith("pr-")
@@ -429,6 +430,8 @@ def start_update_checker() -> None:
                     message = f"New version {release_info.version} is available!"
 
                 # A click opens the update dialog, which the tray gives for this action
+                from core.app.windows.toast import ToastNotifier
+
                 ToastNotifier().show(
                     icon_path=APP_ICON_TRANSPARENT,
                     title="Update Available",

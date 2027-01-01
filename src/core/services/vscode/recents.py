@@ -16,8 +16,17 @@ from core.utils.win32.constants import SW_HIDE
 
 
 def _uri_to_windows_path(uri: str) -> str:
+    if uri.startswith("file:///") and "?" not in uri and "#" not in uri:
+        path = uri[7:]
+        if "%" in path:
+            path = urllib.parse.unquote(path)
+        if path.startswith("/"):
+            path = path[1:]
+        if len(path) >= 2 and path[1] == ":" and path[0].isalpha():
+            path = f"{path[0].upper()}{path[1:]}"
+        return path
     parsed = urllib.parse.urlparse(uri)
-    path = urllib.parse.unquote(parsed.path)
+    path = urllib.parse.unquote(parsed.path) if "%" in parsed.path else parsed.path
     if parsed.netloc and parsed.netloc.lower() != "localhost":
         return f"//{parsed.netloc}{path}"
     if path.startswith("/"):
