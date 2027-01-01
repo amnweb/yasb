@@ -251,6 +251,125 @@
       "description": "Your Windows virtual desktops",
       "version": 1,
       "released": "2026-11-21"
+    },
+    {
+      "id": "Applications",
+      "title": "Applications",
+      "description": "Launch configured apps from the bar",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ClaudeUsage",
+      "title": "Claude usage",
+      "description": "Track your local Claude token and session usage",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "CodexUsage",
+      "title": "Codex usage",
+      "description": "Track your local Codex token and session usage",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ControlCenter",
+      "title": "Control center",
+      "description": "Quick settings for audio, brightness, Wi-Fi, Bluetooth and Do not disturb",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Copilot",
+      "title": "Copilot",
+      "description": "GitHub Copilot quota and usage",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Custom",
+      "title": "Custom",
+      "description": "Display output from a custom shell command",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "GlazewmBindingMode",
+      "title": "GlazeWM binding mode",
+      "description": "Show and toggle the active GlazeWM binding mode",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "GlazewmTilingDirection",
+      "title": "GlazeWM tiling direction",
+      "description": "Show and toggle the GlazeWM tiling direction",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "GlucoseMonitor",
+      "title": "Glucose monitor",
+      "description": "Blood glucose readings from Nightscout",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Home",
+      "title": "Home",
+      "description": "Quick menu for user folders and power actions",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "LibreMonitor",
+      "title": "LibreHardwareMonitor",
+      "description": "Hardware sensor readings from LibreHardwareMonitor",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Notes",
+      "title": "Notes",
+      "description": "Quick sticky notes persisted locally",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Pomodoro",
+      "title": "Pomodoro",
+      "description": "Focus and break timer with session tracking",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Todo",
+      "title": "Todo",
+      "description": "Task checklist persisted locally",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Vscode",
+      "title": "VS Code",
+      "description": "Open recent VS Code folders and workspaces",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Whkd",
+      "title": "WHKD",
+      "description": "Active WHKD hotkey mode and bindings",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "WindowControls",
+      "title": "Window controls",
+      "description": "Minimize, maximize and close the foreground window",
+      "version": 1,
+      "released": "2027-01-01"
     }
   ]
 }

@@ -396,3 +396,116 @@ def test_the_widget_shows_float_override_and_the_layer(listeners: list[FakeListe
     assert not float_override.isVisible() and layer.property("text") == "Floating"
     assert not warnings
     sip.delete(widget)
+
+
+def test_active_layout_and_stack_windows_are_exposed_and_actionable(
+    listeners: list[FakeListener], monkeypatch: pytest.MonkeyPatch
+):
+    actions: list[tuple[Any, ...]] = []
+    pending: list[tuple[Callable[[], object], Callable[[object, str], None]]] = []
+
+    monkeypatch.setattr(
+        KomorebiClient,
+        "change_layout",
+        lambda _self, m, ws, layout: actions.append(("change_layout", m, ws, layout)),
+    )
+    monkeypatch.setattr(
+        KomorebiClient,
+        "flip_layout",
+        lambda _self, direction: actions.append(("flip_layout", direction)),
+    )
+    monkeypatch.setattr(
+        KomorebiClient,
+        "focus_stack_window",
+        lambda _self, idx: actions.append(("focus_stack", idx)),
+    )
+    monkeypatch.setattr(
+        KomorebiClient,
+        "cycle_stack",
+        lambda _self, direction: actions.append(("cycle_stack", direction)),
+    )
+    monkeypatch.setattr(
+        workspaces_module,
+        "run_in_worker",
+        lambda work, done, _failure: pending.append((work, done)),
+    )
+
+    def flush() -> None:
+        while pending:
+            work, done = pending.pop(0)
+            done(work(), "")
+
+    ws_with_stack = workspace(
+        "Dev",
+        containers={
+            "elements": [
+                {
+                    "windows": {
+                        "elements": [window(10, "Editor"), window(11, "Docs"), window(12, "Logs")],
+                        "focused": 1,
+                    }
+                }
+            ],
+            "focused": 0,
+        },
+        layout={"Default": "VerticalStack"},
+    )
+
+    model = KomorebiWorkspacesModel()
+    assert model.property("activeLayout") == ""
+    assert model.property("stackWindows") == []
+    assert model.property("activeStackIndex") == -1
+
+    send(listeners[0], komorebi_state(monitor(PRIMARY, [ws_with_stack], focused=0)))
+    assert model.property("activeLayout") == "VerticalStack"
+    assert model.property("activeStackIndex") == 1
+    assert [(w["index"], w["hwnd"], w["title"], w["active"]) for w in model.property("stackWindows")] == [
+        (0, 10, "Editor", False),
+        (1, 11, "Docs", True),
+        (2, 12, "Logs", False),
+    ]
+
+    model.cycleLayout(1)
+    model.cycleLayout(-1)
+    model.changeLayout("RightMainVerticalStack")
+    model.flipLayout("horizontal")
+    model.focusStackWindow(2)
+    model.cycleStack(1)
+    model.cycleStack(-1)
+    flush()
+
+    assert actions == [
+        ("change_layout", 0, 0, "horizontal-stack"),
+        ("change_layout", 0, 0, "scrolling"),
+        ("change_layout", 0, 0, "right-main-vertical-stack"),
+        ("flip_layout", "horizontal"),
+        ("focus_stack", 2),
+        ("cycle_stack", "next"),
+        ("cycle_stack", "previous"),
+    ]
+    sip.delete(model)
+
+
+def test_komorebi_client_handles_negative_and_malformed_state():
+    client = KomorebiClient()
+    screen = monitor(PRIMARY, [workspace("Code"), workspace("Web")], focused=-1)
+    assert client.get_workspace_by_index(screen, -1) is None
+    assert client.get_workspace_by_index(screen, True) is None
+    assert client.get_focused_workspace(screen) is None
+    assert client.get_screens({}) == []
+    assert client.get_workspaces({}) == []
+    assert client.get_containers({"containers": None}) == []
+    assert client.get_windows({"windows": {"elements": [None, window(1)]}}) == [
+        {"hwnd": 1, "title": "", "exe": "app1.exe", "index": 1}
+    ]
+
+
+def test_komorebi_workspaces_ignores_bool_hwnd_and_invalid_max_icons(listeners: list[FakeListener]):
+    model = KomorebiWorkspacesModel()
+    model.setProperty("appIcons", {"enabledPopulated": True, "enabledActive": True, "maxIcons": None})
+    ws = workspace("Code", tiled=({"hwnd": True, "title": "Bad", "exe": "bad.exe"}, window(7, "Good")))
+    send(listeners[0], komorebi_state(monitor(PRIMARY, [ws])))
+    item = model.property("workspaces")[0]
+    assert item["windowCount"] == 1
+    assert [icon["hwnd"] for icon in item["icons"]] == [7]
+    sip.delete(model)

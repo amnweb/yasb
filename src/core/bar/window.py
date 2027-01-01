@@ -1,5 +1,6 @@
 import logging
 import math
+import os
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +34,7 @@ from core.bar.maximized import MaximizedWindows
 from core.bar.revisions import Revisions, path_key
 from core.events.service import EventService
 from core.theme_files import config_qml_file, load_theme
+from core.utils.environment import create_widget_service
 from core.utils.qml import qml_property
 from core.utils.win32 import app_bar
 from core.utils.win32.bindings.user32 import MonitorFromWindow
@@ -137,6 +139,16 @@ class BarContext(QObject):
     @pyqtSlot()
     def exit(self) -> None:
         exit_application("Exiting Application from the bar menu...")
+
+    @pyqtSlot(str, QObject, result=QObject)
+    def createService(self, name: str, parent: QObject | None = None) -> QObject | None:
+        """Lazily instantiate a named widget service QObject for QML without consuming registration slots."""
+        return create_widget_service(name, parent)
+
+    @pyqtSlot(str, result="QString")
+    def resolvePath(self, path: str) -> str:
+        """Expand user home (~) and environment variables (%VAR%) in a path."""
+        return os.path.expanduser(os.path.expandvars(path.strip()))
 
 
 class BarWindow(QQuickWindow):
