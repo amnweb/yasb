@@ -18,4 +18,3 @@ $missing = $files | ForEach-Object -Parallel {
     }
 }
 if ($missing) { throw "These DLLs are not shipped:`n$(($missing | Sort-Object) -join "`n")" }
-"All DLLs that $($files.Count) files need are there."
