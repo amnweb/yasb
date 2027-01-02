@@ -352,6 +352,7 @@ endforeach()
 target_include_directories(yasb_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/generated)
 # It takes 450 MB, so the programs and tests use this one too instead of making their own
 target_precompile_headers(yasb_core PRIVATE core/pch.h)
+set_target_properties(yasb_core PROPERTIES CXX_COMPILER_LAUNCHER "")
 target_compile_definitions(yasb_core
     PUBLIC
         UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN
