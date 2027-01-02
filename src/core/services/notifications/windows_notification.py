@@ -39,6 +39,13 @@ WPNIDM_KEY = r"Software\Microsoft\Windows\CurrentVersion\PushNotifications\wpnid
 
 
 @dataclass(frozen=True, slots=True)
+class NotificationAction:
+    id: str
+    label: str
+    activation_type: str = "foreground"
+
+
+@dataclass(frozen=True, slots=True)
 class NotificationItem:
     id: int
     aumid: str
@@ -54,6 +61,7 @@ class NotificationItem:
     logo_circle: bool = False
     hero: str = ""
     image: str = ""
+    actions: tuple[NotificationAction, ...] = ()
 
 
 class WindowsNotificationEventListener(QThread):
@@ -62,6 +70,7 @@ class WindowsNotificationEventListener(QThread):
     refresh_notifications = pyqtSignal(str)
     remove_notification = pyqtSignal(int)
     activate_notification = pyqtSignal(object)
+    invoke_action = pyqtSignal(object, str)
 
     def __init__(self):
         super().__init__()
@@ -86,6 +95,7 @@ class WindowsNotificationEventListener(QThread):
             ("WindowsNotificationRefresh", self.refresh_notifications, self._refresh_notifications),
             ("WindowsNotificationRemove", self.remove_notification, self._remove_notification),
             ("WindowsNotificationActivate", self.activate_notification, self._activate_notification),
+            ("WindowsNotificationInvokeAction", self.invoke_action, self._invoke_notification_action),
         )
         for event, signal, slot in self._events:
             signal.connect(slot)
@@ -237,6 +247,9 @@ class WindowsNotificationEventListener(QThread):
     def _activate_notification(self, item: NotificationItem):
         self._submit(self._activate, item)
 
+    def _invoke_notification_action(self, item: NotificationItem, action_id: str):
+        self._submit(self._invoke_action, item, action_id)
+
     def _submit(self, function: Callable[..., Coroutine[None, None, None]], *args: object) -> bool:
         """Run function(*args) on the listener's loop, from any thread."""
         loop = self._loop
@@ -283,6 +296,14 @@ class WindowsNotificationEventListener(QThread):
         if not handled or not item.launch:
             handled = show_app(item.aumid) or handled
         if handled:
+            await self._remove(item.id)
+
+    async def _invoke_action(self, item: NotificationItem, action_id: str):
+        action = next((a for a in item.actions if a.id == action_id), None)
+        if action is None:
+            return
+        handled = activate_toast(item.aumid, action.id, action.activation_type)
+        if handled and action.activation_type.lower() != "background":
             await self._remove(item.id)
 
     async def _remove(self, notification_id: int):
@@ -357,6 +378,7 @@ def _read_items(
                 logo_circle=logo is not None and logo.get("hint-crop") == "circle",
                 hero=_get_image_path(_find_image(toast, "hero"), aumid, family),
                 image=_get_image_path(_find_image(toast, None), aumid, family),
+                actions=_get_actions(toast),
             )
         )
     return items
@@ -426,6 +448,19 @@ def _get_attribution(toast: ET.Element) -> str:
         if element.get("placement") == "attribution":
             return (element.text or "").strip()
     return ""
+
+
+def _get_actions(toast: ET.Element) -> tuple[NotificationAction, ...]:
+    actions: list[NotificationAction] = []
+    for element in toast.findall("actions/action"):
+        if element.get("placement") == "contextMenu":
+            continue
+        label = (element.get("content") or "").strip()
+        action_id = element.get("arguments") or ""
+        if label and action_id:
+            activation_type = (element.get("activationType") or "foreground").lower()
+            actions.append(NotificationAction(id=action_id, label=label, activation_type=activation_type))
+    return tuple(actions)
 
 
 def _get_xml_texts(toast: ET.Element) -> list[str]:

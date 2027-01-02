@@ -1,9 +1,12 @@
+from __future__ import annotations
+
 import logging
 import math
+import os
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import (
     QCoreApplication,
@@ -33,14 +36,17 @@ from core.bar.maximized import MaximizedWindows
 from core.bar.revisions import Revisions, path_key
 from core.events.service import EventService
 from core.theme_files import config_qml_file, load_theme
+from core.utils.environment import create_widget_service
 from core.utils.qml import qml_property
 from core.utils.win32 import app_bar
 from core.utils.win32.bindings.user32 import MonitorFromWindow
 from core.utils.win32.composition import BackdropWindow, host_backdrop_supported
 from core.utils.win32.constants import MONITOR_DEFAULTTONEAREST
-from core.validation.bar import BarConfig
 from core.widget_files import bar_widget_files
 from settings import APP_BAR_TITLE, DEFAULT_CONFIG_DIRECTORY, SCRIPT_PATH
+
+if TYPE_CHECKING:
+    from core.validation.bar import BarConfig
 
 BAR_QML = Path(SCRIPT_PATH) / "core" / "qml" / "Yasb" / "Bar" / "Bar.qml"
 USER_LAYOUTS_DIR = Path(DEFAULT_CONFIG_DIRECTORY) / "layouts"
@@ -137,6 +143,16 @@ class BarContext(QObject):
     @pyqtSlot()
     def exit(self) -> None:
         exit_application("Exiting Application from the bar menu...")
+
+    @pyqtSlot(str, QObject, result=QObject)
+    def createService(self, name: str, parent: QObject | None = None) -> QObject | None:
+        """Lazily instantiate a named widget service QObject for QML without consuming registration slots."""
+        return create_widget_service(name, parent)
+
+    @pyqtSlot(str, result="QString")
+    def resolvePath(self, path: str) -> str:
+        """Expand user home (~) and environment variables (%VAR%) in a path."""
+        return os.path.expanduser(os.path.expandvars(path.strip()))
 
 
 class BarWindow(QQuickWindow):

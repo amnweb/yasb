@@ -329,6 +329,9 @@ kernel32.GetDevicePowerState.restype = BOOL
 kernel32.SetThreadErrorMode.argtypes = [DWORD, LPDWORD]
 kernel32.SetThreadErrorMode.restype = BOOL
 
+kernel32.SetThreadExecutionState.argtypes = [DWORD]
+kernel32.SetThreadExecutionState.restype = DWORD
+
 kernel32.FindFirstFileExW.argtypes = [LPCWSTR, c_int, POINTER(WIN32_FIND_DATAW), c_int, LPVOID, DWORD]
 kernel32.FindFirstFileExW.restype = HANDLE
 
@@ -851,3 +854,7 @@ def GlobalUnlock(hMem: int) -> bool:
 
 def GlobalFree(hMem: int) -> int | None:
     return kernel32.GlobalFree(hMem)
+
+
+def SetThreadExecutionState(esFlags: int) -> int:
+    return kernel32.SetThreadExecutionState(esFlags)

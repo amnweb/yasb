@@ -417,6 +417,21 @@ user32.SetClipboardData.restype = HANDLE
 user32.CloseClipboard.argtypes = []
 user32.CloseClipboard.restype = BOOL
 
+user32.GetMenu.argtypes = [HWND]
+user32.GetMenu.restype = HMENU
+
+user32.GetMenuItemCount.argtypes = [HMENU]
+user32.GetMenuItemCount.restype = INT
+
+user32.GetMenuStringW.argtypes = [HMENU, UINT, LPWSTR, c_int, UINT]
+user32.GetMenuStringW.restype = c_int
+
+user32.GetSubMenu.argtypes = [HMENU, c_int]
+user32.GetSubMenu.restype = HMENU
+
+user32.GetMenuItemID.argtypes = [HMENU, c_int]
+user32.GetMenuItemID.restype = UINT
+
 
 def MonitorFromWindow(hwnd: int, dwFlags: int = 0) -> int | None:
     return user32.MonitorFromWindow(hwnd, dwFlags)
@@ -901,3 +916,29 @@ def TrackPopupMenu(hMenu: int, uFlags: int, x: int, y: int, hWnd: int) -> int:
 
 def DestroyMenu(hMenu: int) -> bool:
     return bool(user32.DestroyMenu(hMenu))
+
+
+def GetKeyState(vKey: int) -> int:
+    return user32.GetKeyState(vKey)
+
+
+def GetMenu(hwnd: int) -> int:
+    return user32.GetMenu(hwnd) or 0
+
+
+def GetMenuItemCount(hMenu: int) -> int:
+    return user32.GetMenuItemCount(hMenu)
+
+
+def GetMenuString(hMenu: int, uIDItem: int, uFlag: int) -> str:
+    buf = create_unicode_buffer(128)
+    length = user32.GetMenuStringW(hMenu, uIDItem, buf, len(buf), uFlag)
+    return buf.value if length > 0 else ""
+
+
+def GetSubMenu(hMenu: int, nPos: int) -> int:
+    return user32.GetSubMenu(hMenu, nPos) or 0
+
+
+def GetMenuItemID(hMenu: int, nPos: int) -> int:
+    return user32.GetMenuItemID(hMenu, nPos)

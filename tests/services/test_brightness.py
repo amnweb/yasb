@@ -212,3 +212,39 @@ def test_auto_light_sets_each_level_once_when_day_and_night_change(
     assert not warnings
     sip.delete(widget)
     sip.delete(host)
+
+
+def test_vcp_write_reuses_cached_vcp_max_without_extra_ddc_reads(
+    qapp: QGuiApplication, monkeypatch: pytest.MonkeyPatch
+):
+    from core.services.brightness import service as brightness_service
+    from core.services.brightness.service import BrightnessService, _MonitorInfo
+
+    reads = 0
+    writes: list[int] = []
+
+    class FakeDxva2:
+        def GetVCPFeatureAndVCPFeatureReply(self, _h, _code, _type, current, maximum):
+            nonlocal reads
+            reads += 1
+            current._obj.value = 50
+            maximum._obj.value = 200
+            return 1
+
+        def SetVCPFeature(self, _h, _code, value):
+            writes.append(value.value)
+            return 1
+
+    svc = BrightnessService()
+    svc._monitors[1] = _MonitorInfo(1)
+    fake_monitors = [(brightness_service.PHYSICAL_MONITOR * 1)(brightness_service.PHYSICAL_MONITOR(111, "M")), 1]
+    monkeypatch.setattr(brightness_service, "dxva2", FakeDxva2())
+    monkeypatch.setattr(svc, "_open_physical", lambda _hm: tuple(fake_monitors))
+    monkeypatch.setattr(svc, "_destroy_physical_monitors", lambda _m, _c: None)
+
+    assert svc._vcp_read(1, brightness_service.VCP_BRIGHTNESS) == 25
+    assert reads == 1
+    assert svc._vcp_write(1, brightness_service.VCP_BRIGHTNESS, 50)
+    assert svc._vcp_write(1, brightness_service.VCP_BRIGHTNESS, 75)
+    assert reads == 1
+    assert writes == [100, 150]

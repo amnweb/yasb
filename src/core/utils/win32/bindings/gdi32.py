@@ -43,6 +43,15 @@ gdi32.ExtCreateRegion.restype = HRGN
 gdi32.AddFontResourceExW.argtypes = [LPCWSTR, DWORD, LPVOID]
 gdi32.AddFontResourceExW.restype = c_int
 
+gdi32.CreateDCW.argtypes = [LPCWSTR, LPCWSTR, LPCWSTR, LPVOID]
+gdi32.CreateDCW.restype = HDC
+
+gdi32.DeleteDC.argtypes = [HDC]
+gdi32.DeleteDC.restype = BOOL
+
+gdi32.GetPixel.argtypes = [HDC, c_int, c_int]
+gdi32.GetPixel.restype = DWORD
+
 
 def GetDIBits(
     hdc: int,
@@ -66,3 +75,15 @@ def GetObject(hgdiobj: int, cbBuffer: int, lpvObject: CArgObject) -> int:
 
 def AddFontResourceEx(name: str, fl: int = 0) -> int:
     return gdi32.AddFontResourceExW(name, fl, None)
+
+
+def CreateDisplayDC() -> int:
+    return gdi32.CreateDCW("DISPLAY", None, None, None) or 0
+
+
+def DeleteDC(hdc: int) -> bool:
+    return bool(gdi32.DeleteDC(hdc))
+
+
+def GetPixel(hdc: int, x: int, y: int) -> int:
+    return gdi32.GetPixel(hdc, x, y)

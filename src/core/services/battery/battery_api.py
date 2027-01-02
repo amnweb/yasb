@@ -123,6 +123,9 @@ class BatteryAPI:
 
         self._device_path: str | None = None
         self._last_error_logged: bool = False
+        self._info_cache_key: tuple[str, int] | None = None
+        self._info_cache: tuple[int | None, int | None, int | None, str | None] = (None, None, None, None)
+        self._info_polls: int = 0
 
     @classmethod
     def instance(cls) -> BatteryAPI:
@@ -230,30 +233,42 @@ class BatteryAPI:
 
             query_info = BATTERY_QUERY_INFORMATION()
             query_info.BatteryTag = battery_tag.value
-            query_info.InformationLevel = BATTERY_INFO_LEVEL_INFORMATION
             query_info.AtRate = 0
 
-            battery_info = BATTERY_INFORMATION()
-            if DeviceIoControl(
-                h_battery,
-                IOCTL_BATTERY_QUERY_INFORMATION,
-                byref(query_info),
-                sizeof(query_info),
-                byref(battery_info),
-                sizeof(battery_info),
-                byref(bytes_returned),
-                None,
-            ):
-                if battery_info.DesignedCapacity != BATTERY_UNKNOWN_CAPACITY:
-                    result.designed_capacity = battery_info.DesignedCapacity
-                if battery_info.FullChargedCapacity != BATTERY_UNKNOWN_CAPACITY:
-                    result.full_capacity = battery_info.FullChargedCapacity
-                if battery_info.CycleCount > 0:
-                    result.cycle_count = battery_info.CycleCount
+            # Static chemistry/designed capacity rarely changes; refresh full capacity & cycle count periodically.
+            cache_key = (device_path, int(battery_tag.value))
+            if cache_key != self._info_cache_key or self._info_polls >= 12:
+                query_info.InformationLevel = BATTERY_INFO_LEVEL_INFORMATION
+                battery_info = BATTERY_INFORMATION()
+                if DeviceIoControl(
+                    h_battery,
+                    IOCTL_BATTERY_QUERY_INFORMATION,
+                    byref(query_info),
+                    sizeof(query_info),
+                    byref(battery_info),
+                    sizeof(battery_info),
+                    byref(bytes_returned),
+                    None,
+                ):
+                    designed = (
+                        battery_info.DesignedCapacity
+                        if battery_info.DesignedCapacity != BATTERY_UNKNOWN_CAPACITY
+                        else None
+                    )
+                    full = (
+                        battery_info.FullChargedCapacity
+                        if battery_info.FullChargedCapacity != BATTERY_UNKNOWN_CAPACITY
+                        else None
+                    )
+                    cycles = battery_info.CycleCount if battery_info.CycleCount > 0 else None
+                    chemistry = battery_info.Chemistry.decode("ascii", errors="ignore").strip("\x00") or None
+                    self._info_cache_key = cache_key
+                    self._info_cache = (designed, full, cycles, chemistry)
+                    self._info_polls = 0
+            else:
+                self._info_polls += 1
 
-                chemistry = battery_info.Chemistry.decode("ascii", errors="ignore").strip("\x00")
-                if chemistry:
-                    result.chemistry = chemistry
+            result.designed_capacity, result.full_capacity, result.cycle_count, result.chemistry = self._info_cache
 
             # Query battery status (rate, voltage, current capacity)
             wait_status = BATTERY_WAIT_STATUS()

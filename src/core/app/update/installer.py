@@ -8,22 +8,25 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import certifi
 from PyQt6.QtCore import QObject, pyqtBoundSignal, pyqtSignal, pyqtSlot
 from PyQt6.QtQml import QQmlEngine
 
-from core.app.controller import exit_application
 from core.app.update.service import ROLLING_CHANNELS, ReleaseInfo, get_update_service
-from core.app.windows.qml_window import show_window
-from core.utils.markdown import convert_img_tags, strip_commit_links
 from core.utils.qml import qml_property
 from settings import APP_NAME, GITHUB_URL
 
+if TYPE_CHECKING:
+    from core.app.windows.qml_window import show_window as _show_window_type  # noqa: F401
+
 USER_AGENT_HEADER = {"User-Agent": f"{APP_NAME} Updater"}
+exit_application: Callable[[str], None] | None = None
 
 
 def _ssl_context() -> ssl.SSLContext:
+    import certifi
+
     return ssl.create_default_context(cafile=certifi.where())
 
 
@@ -34,7 +37,8 @@ def download_installer(
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         request = urllib.request.Request(url, headers=USER_AGENT_HEADER)
-        with urllib.request.urlopen(request, context=_ssl_context(), timeout=30) as response, open(path, "wb") as file:
+        context = _ssl_context() if url.lower().startswith("https://") else None
+        with urllib.request.urlopen(request, context=context, timeout=30) as response, open(path, "wb") as file:
             length = response.headers.get("Content-Length")
             total = expected_size or (int(length) if length and length.isdigit() else None)
             if total is None:
@@ -60,7 +64,10 @@ def download_installer(
 def launch_installer(path: Path) -> None:
     install = f'msiexec /i "{os.path.abspath(path)}" /passive /norestart'
     subprocess.Popen(f"{install} && yasbc start", shell=True, creationflags=subprocess.CREATE_NO_WINDOW)
-    exit_application("Exiting Application to start installer...")
+    exit_fn = exit_application
+    if exit_fn is None:
+        from core.app.controller import exit_application as exit_fn
+    exit_fn("Exiting Application to start installer...")
     # One command, because it closes the program that runs this
     programs = "/im yasb.exe /im yasbc.exe /im yasb_addons.exe /im yasb_cloud.exe"
     subprocess.run(f"taskkill /f {programs}", creationflags=subprocess.CREATE_NO_WINDOW)
@@ -112,6 +119,8 @@ class Updater(QObject):
         def prepare() -> None:
             text = changelog.strip() or "_No changelog provided._"
             try:
+                from core.utils.markdown import convert_img_tags, strip_commit_links
+
                 text = strip_commit_links(convert_img_tags(text), repo_url=GITHUB_URL)
             except Exception:
                 logging.exception("Could not prepare the changelog, so it shows as written")
@@ -203,4 +212,6 @@ class Updater(QObject):
 
 
 def show_update(engine: QQmlEngine, release: ReleaseInfo) -> None:
+    from core.app.windows.qml_window import show_window
+
     show_window(engine, "UpdateWindow", {"updater": Updater(release)})

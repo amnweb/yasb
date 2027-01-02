@@ -1,71 +1,52 @@
+import importlib
 import re
-from typing import Any
+from functools import cache
+from typing import Any, cast
 
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
 
 from core.services.apps.service import StartApps
 from core.services.quick_launch.base_provider import BaseProvider, ProviderResult
-from core.services.quick_launch.providers import (
-    AppsProvider,
-    BinanceProvider,
-    BookmarksProvider,
-    CalculatorProvider,
-    ClipboardHistoryProvider,
-    ColorProvider,
-    CurrencyProvider,
-    DevToolsProvider,
-    EmojiProvider,
-    FileSearchProvider,
-    GithubNotificationsProvider,
-    HackerNewsProvider,
-    IpInfoProvider,
-    KillProcessProvider,
-    PortViewerProvider,
-    SettingsProvider,
-    SnippetsProvider,
-    SshProvider,
-    SystemCommandsProvider,
-    UnitConverterProvider,
-    VSCodeProvider,
-    WebSearchProvider,
-    WindowsTerminalProvider,
-    WindowSwitcherProvider,
-    WorldClockProvider,
-    WslProvider,
-)
 from core.services.quick_launch.workers import QueryWorker
 from core.utils.icons.service import IconService
 from core.utils.win32.app_loader import AppEntry, app_icon_source
 
-PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
-    "apps": AppsProvider,
-    "bookmarks": BookmarksProvider,
-    "calculator": CalculatorProvider,
-    "clipboard_history": ClipboardHistoryProvider,
-    "color": ColorProvider,
-    "binance": BinanceProvider,
-    "currency": CurrencyProvider,
-    "dev_tools": DevToolsProvider,
-    "emoji": EmojiProvider,
-    "file_search": FileSearchProvider,
-    "hacker_news": HackerNewsProvider,
-    "ip_info": IpInfoProvider,
-    "kill_process": KillProcessProvider,
-    "port_viewer": PortViewerProvider,
-    "settings": SettingsProvider,
-    "snippets": SnippetsProvider,
-    "ssh": SshProvider,
-    "system_commands": SystemCommandsProvider,
-    "unit_converter": UnitConverterProvider,
-    "web_search": WebSearchProvider,
-    "window_switcher": WindowSwitcherProvider,
-    "windows_terminal": WindowsTerminalProvider,
-    "world_clock": WorldClockProvider,
-    "vscode": VSCodeProvider,
-    "github_notifications": GithubNotificationsProvider,
-    "wsl": WslProvider,
+_PROVIDER_SPECS: dict[str, tuple[str, str]] = {
+    "apps": ("apps", "AppsProvider"),
+    "bookmarks": ("bookmarks", "BookmarksProvider"),
+    "calculator": ("calculator", "CalculatorProvider"),
+    "clipboard_history": ("clipboard_history", "ClipboardHistoryProvider"),
+    "color": ("color", "ColorProvider"),
+    "binance": ("binance", "BinanceProvider"),
+    "currency": ("currency", "CurrencyProvider"),
+    "dev_tools": ("dev_tools", "DevToolsProvider"),
+    "emoji": ("emoji", "EmojiProvider"),
+    "file_search": ("file_search", "FileSearchProvider"),
+    "hacker_news": ("hacker_news", "HackerNewsProvider"),
+    "ip_info": ("ip_info", "IpInfoProvider"),
+    "kill_process": ("kill_process", "KillProcessProvider"),
+    "port_viewer": ("port_viewer", "PortViewerProvider"),
+    "settings": ("settings", "SettingsProvider"),
+    "snippets": ("snippets", "SnippetsProvider"),
+    "ssh": ("ssh", "SshProvider"),
+    "system_commands": ("system_commands", "SystemCommandsProvider"),
+    "unit_converter": ("unit_converter", "UnitConverterProvider"),
+    "web_search": ("web_search", "WebSearchProvider"),
+    "window_switcher": ("window_switcher", "WindowSwitcherProvider"),
+    "windows_terminal": ("windows_terminal", "WindowsTerminalProvider"),
+    "world_clock": ("world_clock", "WorldClockProvider"),
+    "vscode": ("vscode", "VSCodeProvider"),
+    "github_notifications": ("github_notifications", "GithubNotificationsProvider"),
+    "wsl": ("wsl", "WslProvider"),
 }
+
+
+@cache
+def _load_provider_class(name: str) -> type[BaseProvider]:
+    module_name, attr = _PROVIDER_SPECS[name]
+    mod = importlib.import_module(f"core.services.quick_launch.providers.{module_name}")
+    return cast(type[BaseProvider], getattr(mod, attr))
 
 
 class QuickLaunchService(QObject):
@@ -127,10 +108,11 @@ class QuickLaunchService(QObject):
         self._show_icons = show_icons
         self._providers.clear()
         apps_enabled = False
-        for name, cls in PROVIDER_REGISTRY.items():
+        for name in _PROVIDER_SPECS:
             provider_cfg = dict(providers_config.get(name, {}))
             if not provider_cfg.get("enabled", True):
                 continue
+            cls = _load_provider_class(name)
             if name == "apps":
                 apps_enabled = True
             provider_cfg["_max_results"] = max_results
@@ -174,9 +156,9 @@ class QuickLaunchService(QObject):
 
     def _start_description_resolution(self):
         for provider in self._providers:
-            if isinstance(provider, AppsProvider):
+            if getattr(provider, "name", "") == "apps":
                 if provider.config.get("show_description", False):
-                    provider.start_description_resolution(self._apps)
+                    cast(Any, provider).start_description_resolution(self._apps)
                 break
 
     def _preload_icons(self):

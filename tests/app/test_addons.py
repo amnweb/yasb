@@ -440,6 +440,7 @@ def test_the_addons_window_loads_every_page(qapp: QGuiApplication, monkeypatch: 
         assert state.property("query") == search.property("text") == ""
     finally:
         qInstallMessageHandler(previous)
+    addons.wait()
     window.deleteLater()
     wait(0)
     sip.delete(engine)
@@ -529,6 +530,7 @@ def test_updating_an_addon_the_user_changed_asks_first_one_at_a_time(
     assert _until(lambda: dialog.property("opened") and dialog.property("addonTitle") == "John.C")
     QMetaObject.invokeMethod(dialog, "accept")
     assert _until(lambda: updates.done == ["john.a", "john.b", "john.c"] and addons.property("busy") == [])
+    addons.wait()
     window.deleteLater()
     wait(0)
     sip.delete(engine)

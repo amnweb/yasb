@@ -1,6 +1,6 @@
 from typing import Any
 
-from PyQt6.QtCore import QObject, QTimer, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication, QWindow
 
 from core.services.taskbar.apps import OpenWindows
@@ -26,13 +26,28 @@ class WindowList(QObject):
     """
 
     windowsChanged = pyqtSignal()
+    activeChanged = pyqtSignal()
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
+        self._active = True
         self._windows: list[dict[str, Any]] = []
         self._open = OpenWindows.instance()
         self._open.changed.connect(self._publish)
         self._publish()
+
+    def _get_active(self) -> bool:
+        return self._active
+
+    def _set_active(self, value: bool) -> None:
+        if self._active == value:
+            return
+        self._active = value
+        self.activeChanged.emit()
+        if value:
+            self._publish()
+
+    active = pyqtProperty(bool, _get_active, _set_active, notify=activeChanged)
 
     # Each window front to back: {hwnd, appId, title, icon, process, className, active, flashing, minimized, cloaked,
     # canMinimize}, icon an image URL; cloaked windows are those on other virtual desktops
@@ -40,7 +55,13 @@ class WindowList(QObject):
     def windows(self) -> list[dict[str, Any]]:
         return self._windows
 
-    def _publish(self) -> None:
+    @pyqtSlot()
+    def refresh(self) -> None:
+        self._publish(force=True)
+
+    def _publish(self, *, force: bool = False) -> None:
+        if not force and not self._active:
+            return
         revision = IconService.instance().revision
         order = {hwnd: index for index, hwnd in enumerate(enum_windows())}
         tracked = sorted(self._open.windows.values(), key=lambda window: order.get(window["hwnd"], len(order)))

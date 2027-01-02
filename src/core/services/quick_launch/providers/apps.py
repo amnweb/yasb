@@ -379,7 +379,7 @@ class AppsProvider(BaseProvider):
 
         show_description = self.config.get("show_description", False)
         results: list[ProviderResult] = []
-        for name, path in apps:
+        for name, path in apps[: self.max_results]:
             app_key = f"{name}::{path}"
             if show_description:
                 desc = self._descriptions.get(path)

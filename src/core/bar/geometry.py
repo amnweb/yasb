@@ -1,6 +1,11 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from PyQt6.QtCore import QRect
 
-from core.validation.bar import BarConfig
+if TYPE_CHECKING:
+    from core.validation.bar import BarConfig
 
 
 def bar_length(config: BarConfig, screen: QRect, content_length: int) -> int:

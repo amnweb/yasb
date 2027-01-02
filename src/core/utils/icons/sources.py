@@ -16,8 +16,10 @@ import os
 import re
 import winreg
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from PIL import Image, ImageOps
+if TYPE_CHECKING:
+    from PIL import Image
 
 from core.utils.icons.extract import (
     get_class_icons,
@@ -124,6 +126,8 @@ def _listed_app_icon(aumid: str, size: int) -> Image.Image | None:
 
 def _toast_app_icon(aumid: str, size: int) -> Image.Image | None:
     # unpackaged toast senders (Firefox, Windows system toasts) register an AUMID that shell:AppsFolder doesn't list
+    from PIL import Image, ImageOps
+
     for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         try:
             with winreg.OpenKey(root, f"Software\\Classes\\AppUserModelId\\{aumid}") as key:

@@ -76,13 +76,15 @@ class ApplicationWindow:
         self.process_pid = 0
         self.process_path = None
 
-        self._refresh_process_info()
+    def _ensure_process_info(self) -> None:
+        if self.process_pid == 0:
+            self._refresh_process_info()
 
     def as_dict(self):
         # Get monitor handle for this window
         monitor_handle = MonitorFromWindow(self.hwnd)
 
-        self._refresh_process_info()
+        self._ensure_process_info()
 
         return {
             "hwnd": self.hwnd,
@@ -163,6 +165,7 @@ class ApplicationWindow:
                 # Explorer-only gate: treat these windows as immersive shell (Start/Search, etc.)
                 # only when the owning process is explorer.exe, so they're excluded from the taskbar
                 # without hiding third-party app windows that reuse similar classes.
+                self._ensure_process_info()
                 proc = (self.process_name or "").lower()
                 if "explorer.exe" in proc:
                     return True
@@ -247,6 +250,9 @@ class ApplicationWindow:
             if not (self.title or "").strip():
                 return False
 
+            if self.class_name in self.DEFAULT_IGNORED_CLASSES:
+                return False
+
             # Immersive shell windows should not appear
             if self._is_immersive_shell_window():
                 return False
@@ -254,10 +260,9 @@ class ApplicationWindow:
             if not self.can_add_to_taskbar():
                 return False
 
-            if self.process_name and self.process_name in self.DEFAULT_IGNORED_PROCESSES:
-                return False
+            self._ensure_process_info()
 
-            if self.class_name in self.DEFAULT_IGNORED_CLASSES:
+            if self.process_name and self.process_name in self.DEFAULT_IGNORED_PROCESSES:
                 return False
 
             if self._is_ghost_uwp_app():

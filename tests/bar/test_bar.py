@@ -546,14 +546,22 @@ def graphics_memory(qapp: QGuiApplication) -> Iterator[GraphicsMemory]:
 
 
 def _releases(monkeypatch: pytest.MonkeyPatch) -> list[tuple[bool, bool]]:
-    """Each releaseResources() call, with whether the window kept its graphics and scene graph during it. The
-    offscreen platform the tests run on never gives them back, so the call is what can be checked here."""
+    """Each queued releaseResources() call, with whether the window kept its graphics and scene graph during it.
+    The offscreen platform the tests run on never gives them back, so the call is what can be checked here."""
+    from core.bar import graphics_memory as graphics_memory_module
+
     releases: list[tuple[bool, bool]] = []
+    real_invoke = graphics_memory_module.QMetaObject.invokeMethod
 
-    def release(window: QQuickWindow) -> None:
-        releases.append((window.isPersistentGraphics(), window.isPersistentSceneGraph()))
+    def invoke(obj: object, method: str, connection: object = None, *args: object) -> bool:
+        if method == "releaseResources" and isinstance(obj, QQuickWindow):
+            releases.append((obj.isPersistentGraphics(), obj.isPersistentSceneGraph()))
+            return True
+        if connection is None:
+            return real_invoke(obj, method, *args)
+        return real_invoke(obj, method, connection, *args)
 
-    monkeypatch.setattr(QQuickWindow, "releaseResources", release)
+    monkeypatch.setattr(graphics_memory_module.QMetaObject, "invokeMethod", staticmethod(invoke))
     return releases
 
 

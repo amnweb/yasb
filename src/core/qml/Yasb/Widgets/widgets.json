@@ -251,6 +251,293 @@
       "description": "Your Windows virtual desktops",
       "version": 1,
       "released": "2026-11-21"
+    },
+    {
+      "id": "Applications",
+      "title": "Applications",
+      "description": "Launch configured apps from the bar",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ClaudeUsage",
+      "title": "Claude usage",
+      "description": "Track your local Claude token and session usage",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "CodexUsage",
+      "title": "Codex usage",
+      "description": "Track your local Codex token and session usage",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ControlCenter",
+      "title": "Control center",
+      "description": "Quick settings for audio, brightness, Wi-Fi, Bluetooth and Do not disturb",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Copilot",
+      "title": "Copilot",
+      "description": "GitHub Copilot quota and usage",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Custom",
+      "title": "Custom",
+      "description": "Display output from a custom shell command",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "GlazewmBindingMode",
+      "title": "GlazeWM binding mode",
+      "description": "Show and toggle the active GlazeWM binding mode",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "GlazewmTilingDirection",
+      "title": "GlazeWM tiling direction",
+      "description": "Show and toggle the GlazeWM tiling direction",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "GlucoseMonitor",
+      "title": "Glucose monitor",
+      "description": "Blood glucose readings from Nightscout",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Grouper",
+      "title": "Grouper",
+      "description": "Group widgets together with a collapsible toggle and saved state",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Home",
+      "title": "Home",
+      "description": "Quick menu for user folders and power actions",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "KomorebiActiveLayout",
+      "title": "Komorebi active layout",
+      "description": "Show and switch the active Komorebi layout",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "KomorebiControl",
+      "title": "Komorebi control",
+      "description": "Start, stop and reload Komorebi from the bar",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "KomorebiStack",
+      "title": "Komorebi stack",
+      "description": "Switch between windows in the focused Komorebi stack",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "LibreMonitor",
+      "title": "LibreHardwareMonitor",
+      "description": "Hardware sensor readings from LibreHardwareMonitor",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Notes",
+      "title": "Notes",
+      "description": "Quick sticky notes persisted locally",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Pomodoro",
+      "title": "Pomodoro",
+      "description": "Focus and break timer with session tracking",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Todo",
+      "title": "Todo",
+      "description": "Task checklist persisted locally",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Vscode",
+      "title": "VS Code",
+      "description": "Open recent VS Code folders and workspaces",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Whkd",
+      "title": "WHKD",
+      "description": "Active WHKD hotkey mode and bindings",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "WindowControls",
+      "title": "Window controls",
+      "description": "Minimize, maximize and close the foreground window",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "AppMenu",
+      "title": "App menu",
+      "description": "Display classic Win32 menu bar items for the active window",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Caffeine",
+      "title": "Caffeine",
+      "description": "Keep Windows awake with optional duration presets",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ClipboardHistory",
+      "title": "Clipboard history",
+      "description": "Searchable recent clipboard items with pinning and secret masking",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ColorPicker",
+      "title": "Color picker",
+      "description": "Sample pixel colors and store recent swatches",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "ContainerStatus",
+      "title": "Container status",
+      "description": "Inspect Docker containers and WSL distros on demand",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "DiskHealth",
+      "title": "Disk health",
+      "description": "Monitor drive temperature and health from DiskMonitor",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Dropshelf",
+      "title": "Dropshelf",
+      "description": "Stage dropped files in a persistent popup shelf",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "LeopardWm",
+      "title": "LeopardWM",
+      "description": "Workspaces and active layout controls for LeopardWM",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "LockKeys",
+      "title": "Lock keys",
+      "description": "Show and toggle Caps Lock, Num Lock, and Scroll Lock",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "MarketTicker",
+      "title": "Market ticker",
+      "description": "Cycle stock and crypto quotes over HTTPS",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "MobileData",
+      "title": "Mobile data",
+      "description": "Show cellular LTE/5G connection status and signal strength",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "PrayerTimes",
+      "title": "Prayer times",
+      "description": "Offline daily prayer schedule and countdown",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "PrivacyIndicator",
+      "title": "Privacy indicator",
+      "description": "Show when apps actively access the camera or microphone",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "QuickCalculator",
+      "title": "Quick calculator",
+      "description": "Evaluate math expressions safely in a popup with history",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "RssTicker",
+      "title": "RSS ticker",
+      "description": "Read RSS and Atom headlines with local read tracking",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "Scratchpad",
+      "title": "Scratchpad",
+      "description": "Tabbed quick snippet drawer persisted locally",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "TimeTracker",
+      "title": "Time tracker",
+      "description": "Track project sessions with periodic check-in reminders",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "UsbEject",
+      "title": "USB eject",
+      "description": "List removable drives and safely eject them",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "WallpaperEngine",
+      "title": "Wallpaper Engine",
+      "description": "Control Wallpaper Engine playback, mute, and wallpaper cycling",
+      "version": 1,
+      "released": "2027-01-01"
+    },
+    {
+      "id": "WorldClocks",
+      "title": "World clocks",
+      "description": "Compare multiple time zones with a meeting-hour slider",
+      "version": 1,
+      "released": "2027-01-01"
     }
   ]
 }

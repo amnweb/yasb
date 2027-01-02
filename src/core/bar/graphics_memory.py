@@ -2,7 +2,7 @@ import logging
 import os
 
 from PyQt6 import sip
-from PyQt6.QtCore import QObject, QTimer
+from PyQt6.QtCore import QMetaObject, QObject, Qt, QTimer
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QJSValue, qmlEngine
 from PyQt6.QtQuick import QQuickItem, QQuickWindow
@@ -63,21 +63,32 @@ class WindowMemory(QObject):
         if not visible:
             # Not right away, YASB can hang if the window is still busy hiding
             QTimer.singleShot(0, self._release)
-        elif self._released:
-            self._released = False
-            _redraw_shapes(self._window.contentItem())
+        else:
+            if not sip.isdeleted(self._window):
+                self._window.setPersistentGraphics(True)
+                self._window.setPersistentSceneGraph(True)
+            if self._released:
+                self._released = False
+                _redraw_shapes(self._window.contentItem())
 
     def _release(self) -> None:
         window = self._window
         if sip.isdeleted(window) or window.isVisible():
             return
-        # Qt won't free anything while these are on
+        # Qt won't free anything while these are on. Queue releaseResources() so Qt invokes the
+        # C++ slot from the event loop without Python holding the GIL while waiting on the render thread (#1322).
         window.setPersistentGraphics(False)
         window.setPersistentSceneGraph(False)
-        window.releaseResources()
+        QMetaObject.invokeMethod(window, "releaseResources", Qt.ConnectionType.QueuedConnection)
+        self._released = True
+        QTimer.singleShot(0, self._restore_persistence)
+
+    def _restore_persistence(self) -> None:
+        window = self._window
+        if sip.isdeleted(window):
+            return
         window.setPersistentGraphics(True)
         window.setPersistentSceneGraph(True)
-        self._released = True
 
 
 def _redraw_shapes(item: QQuickItem | None) -> None:

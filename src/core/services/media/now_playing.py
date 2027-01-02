@@ -1,11 +1,16 @@
+from __future__ import annotations
+
 import time
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
 from core.services.media.art import art_url
-from core.services.media.media import MediaInfo, MediaService, MediaState
 from core.utils.qml import qml_property
 from core.utils.win32.aumid import activate_app_by_aumid
+
+if TYPE_CHECKING:
+    from core.services.media.media import MediaInfo, MediaState
 
 MIN_POSITION_INTERVAL_MS = 50
 
@@ -19,14 +24,25 @@ class NowPlaying(QObject):
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
+        from core.services.media.media import MediaService
+
         self._service = MediaService.instance()
         self._player: MediaInfo | None = None
         self._count = 0
+        self._track_position = True
         self._ticker = QTimer(self)
         self._ticker.setInterval(1000)
         self._ticker.timeout.connect(self.positionChanged)
         self._service.changed.connect(self._on_changed)
         self._on_changed(self._service.state)
+
+    def _sync_ticker(self) -> None:
+        player = self._player
+        if self._track_position and player is not None and player.playing and player.position_time > 0:
+            if not self._ticker.isActive():
+                self._ticker.start()
+        else:
+            self._ticker.stop()
 
     @pyqtSlot(object)
     def _on_changed(self, state: MediaState) -> None:
@@ -37,10 +53,19 @@ class NowPlaying(QObject):
         self._count = len(state.players)
         self.playerChanged.emit()
         self.positionChanged.emit()
-        if player is not None and player.playing and player.position_time > 0:
-            self._ticker.start()
-        else:
-            self._ticker.stop()
+        self._sync_ticker()
+
+    def _get_track_position(self) -> bool:
+        return self._track_position
+
+    def _set_track_position(self, value: bool) -> None:
+        if value != self._track_position:
+            self._track_position = value
+            self._sync_ticker()
+            if value:
+                self.positionChanged.emit()
+
+    trackPosition = pyqtProperty(bool, _get_track_position, _set_track_position)
 
     def _get_position_interval(self) -> int:
         return self._ticker.interval()

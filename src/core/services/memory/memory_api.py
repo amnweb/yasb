@@ -55,6 +55,7 @@ class MemoryAPI:
     _swap_query: wintypes.HANDLE | None = None
     _swap_counter: wintypes.HANDLE | None = None
     _swap_init_failed: bool = False
+    _page_size: int | None = None
 
     @classmethod
     def _init_swap_query(cls) -> bool:
@@ -107,6 +108,19 @@ class MemoryAPI:
             return 0.0
 
     @classmethod
+    def _get_page_size(cls) -> int:
+        """Return the system page size, caching it after the first GetPerformanceInfo call."""
+        if cls._page_size is not None:
+            return cls._page_size
+        perf = PERFORMANCE_INFORMATION()
+        perf.cb = ctypes.sizeof(PERFORMANCE_INFORMATION)
+        if not psapi.GetPerformanceInfo(ctypes.byref(perf), perf.cb):
+            return 0
+        if perf.PageSize > 0:
+            cls._page_size = perf.PageSize
+        return perf.PageSize
+
+    @classmethod
     def _get_cached_bytes(cls) -> int:
         """Get cached RAM bytes (standby + modified pages), matching Task Manager."""
         try:
@@ -117,12 +131,11 @@ class MemoryAPI:
             )
             if status != 0:
                 return cls._get_cached_bytes_fallback()
-            perf = PERFORMANCE_INFORMATION()
-            perf.cb = ctypes.sizeof(PERFORMANCE_INFORMATION)
-            if not psapi.GetPerformanceInfo(ctypes.byref(perf), perf.cb):
+            page_size = cls._get_page_size()
+            if page_size == 0:
                 return 0
             standby_pages = sum(info.PageCountByPriority[i] for i in range(8))
-            return (standby_pages + info.ModifiedPageCount) * perf.PageSize
+            return (standby_pages + info.ModifiedPageCount) * page_size
         except Exception:
             return cls._get_cached_bytes_fallback()
 
@@ -174,6 +187,7 @@ class MemoryAPI:
             page_size = perf.PageSize
             if page_size == 0:
                 return SwapMemory(total=0, used=0, free=0, percent=0.0)
+            cls._page_size = page_size
 
             total = (perf.CommitLimit - perf.PhysicalTotal) * page_size
 

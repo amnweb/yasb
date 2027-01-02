@@ -155,6 +155,7 @@ class NotificationCenter(QObject):
             "logoCircle": item.logo_circle,
             "hero": _file_url(item.hero),
             "image": _file_url(item.image),
+            "actions": [{"id": action.id, "label": action.label} for action in item.actions],
         }
 
     @pyqtSlot()
@@ -179,6 +180,12 @@ class NotificationCenter(QObject):
         item = next((item for item in self._items if item.id == notification_id), None)
         if item is not None:
             self._events.emit_event("WindowsNotificationActivate", item)
+
+    @pyqtSlot("qint64", str)
+    def invokeAction(self, notification_id: int, action_id: str) -> None:
+        item = next((item for item in self._items if item.id == notification_id), None)
+        if item is not None and any(action.id == action_id for action in item.actions):
+            self._events.emit_event("WindowsNotificationInvokeAction", item, action_id)
 
     @pyqtSlot(bool)
     def setDoNotDisturb(self, enabled: bool) -> None:

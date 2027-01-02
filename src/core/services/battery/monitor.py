@@ -1,7 +1,7 @@
 from datetime import timedelta
+from functools import lru_cache
 from typing import Any
 
-import humanize
 from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
 from core.services.battery.battery_api import POWER_TIME_UNKNOWN, POWER_TIME_UNLIMITED, BatteryAPI, BatteryData
@@ -10,12 +10,18 @@ MIN_INTERVAL_MS = 1000
 MAX_INTERVAL_MS = 60000
 
 
+@lru_cache(maxsize=256)
+def _natural_delta(seconds: int) -> str:
+    import humanize
+
+    return humanize.naturaldelta(timedelta(seconds=seconds))
+
+
 def time_left(seconds: int) -> tuple[str, str]:
     """The time left as H:MM:SS and in words, or "" when there is no estimate."""
     if seconds < 0:
         return "", ""
-    delta = timedelta(seconds=seconds)
-    return str(delta), humanize.naturaldelta(delta)
+    return str(timedelta(seconds=seconds)), _natural_delta(seconds)
 
 
 def battery_info(data: BatteryData) -> dict[str, Any]:

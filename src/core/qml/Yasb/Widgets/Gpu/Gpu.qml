@@ -374,7 +374,7 @@ Item {
                     readonly property var points: gpu.history.map((value, index) => Qt.point(
                         gpu.history.length > 1 ? index * width / (gpu.history.length - 1) : width,
                         1 + (height - 2) * (1 - Math.max(0, Math.min(value, 100)) / 100)))
-                    readonly property string line: gpu.spline(points)
+                    readonly property string line: popup.visible ? gpu.spline(points) : ""
                     readonly property string grid: {
                         if (!gpu.settings.graphGrid || width <= 0 || height <= 0)
                             return ""
@@ -459,7 +459,7 @@ Item {
                     readonly property var points: gpu.temperatures.map((value, index) => Qt.point(
                         gpu.temperatures.length > 1 ? index * width / (gpu.temperatures.length - 1) : width,
                         1 + (height - 2) * (1 - Math.max(0, Math.min(value, 100)) / 100)))
-                    readonly property string line: gpu.spline(points)
+                    readonly property string line: popup.visible ? gpu.spline(points) : ""
                     readonly property string grid: {
                         if (!gpu.settings.graphGrid || width <= 0 || height <= 0)
                             return ""

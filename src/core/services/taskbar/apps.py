@@ -69,6 +69,7 @@ class OpenWindows(QObject):
         # By hwnd, in the order the windows opened
         self.windows: dict[int, dict[str, Any]] = {}
         self._app_ids: dict[int, str] = {}
+        self._pin_icons: dict[tuple[str, tuple[tuple[str, str], ...]], IconSource] = {}
         # Whether the Recycle Bin holds anything, watched while it is pinned
         self.bin_full = False
         self._bin: RecycleBinMonitor | None = None
@@ -146,7 +147,13 @@ class OpenWindows(QObject):
         """What a pinned app's icon is taken from."""
         if is_recycle_bin(app_id):
             return StockIcon(RECYCLE_BIN_FULL if self.bin_full else RECYCLE_BIN_EMPTY)
-        return self.pins.icon_source(app_id, metadata)
+        cache_key = (app_id, tuple(sorted(metadata.items())))
+        if cache_key in self._pin_icons:
+            return self._pin_icons[cache_key]
+        source = self.pins.icon_source(app_id, metadata)
+        if source is not None:
+            self._pin_icons[cache_key] = source
+        return source
 
     def name(self, app_id: str) -> str:
         """An app's name: its pinned name, else the one Windows shows for it, found from one of its windows."""
@@ -171,11 +178,15 @@ class OpenWindows(QObject):
             return
         window = self.manager.get_windows().get(hwnd)
         if window is not None and self.pins.pin_app(hwnd, window.as_dict(), position):
+            for cache_key in [k for k in self._pin_icons if k[0] == app_id]:
+                self._pin_icons.pop(cache_key, None)
             self._watch_bin()
             self.changed.emit()
 
     def unpin(self, app_id: str) -> None:
         if app_id in self.pins.pinned_apps:
+            for cache_key in [k for k in self._pin_icons if k[0] == app_id]:
+                self._pin_icons.pop(cache_key, None)
             self.pins.unpin(app_id)
             self._watch_bin()
             self.changed.emit()

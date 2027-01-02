@@ -694,6 +694,7 @@ class FileSearchProvider(BaseProvider):
 
         results: list[ProviderResult] = []
         show_path = self.config.get("show_path", True)
+        show_preview = self.show_preview
         home = os.path.expanduser("~")
         for item in raw:
             path = item["path"]
@@ -709,7 +710,7 @@ class FileSearchProvider(BaseProvider):
                 description = f"{size_str} - {parent}" if size_str else parent
             else:
                 description = ""
-            preview = self._build_file_preview(path, name, is_folder, size)
+            preview = self._build_file_preview(path, name, is_folder, size) if show_preview else None
             results.append(
                 ProviderResult(
                     title=name,

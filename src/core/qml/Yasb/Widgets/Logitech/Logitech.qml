@@ -510,7 +510,7 @@ Item {
                 LoadingLine {
                     objectName: "loading"
                     Layout.fillWidth: true
-                    running: monitor.loading
+                    running: popup.visible && monitor.loading
                     trackColor: logitech.settings.popupDividerColor
                 }
 

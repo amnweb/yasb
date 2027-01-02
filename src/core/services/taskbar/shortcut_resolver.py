@@ -9,6 +9,15 @@ from pathlib import Path
 from core.utils.win32.aumid import get_aumid_from_shortcut
 from core.utils.win32.bindings.shell32 import read_shortcut
 
+_VERSION_DIR_RE = re.compile(r"^\d+[\d.]*$")
+_WHITESPACE_RE = re.compile(r"\s+")
+_APPNAME_RE = re.compile(r'AppName=(?:"([^"]+)"|([^\s].*?))(?=\s[-/]|$)')
+_TITLE_PATTERNS = (
+    re.compile(r'(?:--title\s+|--title=)(?:"([^"]+)"|([^\s].*?))(?:\s[-/]|$)', re.IGNORECASE),
+    re.compile(r'(?:-title\s+)(?:"([^"]+)"|([^\s].*?))(?:\s[-/]|$)', re.IGNORECASE),
+    re.compile(r'Title=(?:"([^"]+)"|([^\s].*?))(?:\s[-/]|$)', re.IGNORECASE),
+)
+
 
 @lru_cache(maxsize=1)
 def _start_menu_search_roots() -> tuple[Path, ...]:
@@ -56,7 +65,7 @@ def normalized_targets(exe_path: str | None) -> list[str]:
 
         # Scoop apps: ...\\scoop\\apps\\appname\\1.2.3.4\\app.exe -> ...\\appname\\app.exe
         grandparent = parent.parent
-        if grandparent and re.match(r"^\d+[\d.]*$", parent.name):
+        if grandparent and _VERSION_DIR_RE.match(parent.name):
             path_str_lower = str(path_obj).lower()
             if "\\scoop\\apps\\" in path_str_lower or "/scoop/apps/" in path_str_lower:
                 stable_path = grandparent / path_obj.name
@@ -78,7 +87,7 @@ def canonical_display_key(name: str | None) -> str | None:
     if not value:
         return None
     value = value.replace("-", " ").replace("_", " ")
-    value = re.sub(r"\s+", " ", value)
+    value = _WHITESPACE_RE.sub(" ", value)
     return value
 
 
@@ -88,7 +97,7 @@ def extract_appname_from_cmdline(command_line: str | None) -> str | None:
     if not command_line:
         return None
 
-    match = re.search(r"AppName=(?:\"([^\"]+)\"|([^\s].*?))(?=\s[-/]|$)", command_line)
+    match = _APPNAME_RE.search(command_line)
     if not match:
         return None
 
@@ -104,14 +113,8 @@ def extract_title_from_cmdline(command_line: str | None) -> str | None:
     if not command_line:
         return None
 
-    patterns = [
-        r"(?:--title\s+|--title=)(?:\"([^\"]+)\"|([^\s].*?))(?:\s[-/]|$)",
-        r"(?:-title\s+)(?:\"([^\"]+)\"|([^\s].*?))(?:\s[-/]|$)",
-        r"Title=(?:\"([^\"]+)\"|([^\s].*?))(?:\s[-/]|$)",
-    ]
-
-    for pattern in patterns:
-        match = re.search(pattern, command_line, re.IGNORECASE)
+    for pattern in _TITLE_PATTERNS:
+        match = pattern.search(command_line)
         if match:
             value = match.group(1) or match.group(2)
             if value:

@@ -4,11 +4,9 @@ import platform
 from collections.abc import Collection
 from contextlib import suppress
 from ctypes import byref
-from typing import TYPE_CHECKING, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 from PyQt6.QtGui import QCursor, QGuiApplication
-from winrt.windows.applicationmodel import Package
-from winrt.windows.management.deployment import PackageManager
 
 from core.utils.win32.bindings.dwmapi import DwmGetWindowAttribute
 from core.utils.win32.bindings.kernel32 import (
@@ -51,7 +49,17 @@ from core.utils.win32.constants import (
 from core.utils.win32.structs import WINDOWPLACEMENT
 
 if TYPE_CHECKING:
-    pass
+    from winrt.windows.applicationmodel import Package
+
+# Kept at module scope so tests can monkeypatch utils.PackageManager without importing winrt up front.
+PackageManager: Any = None
+
+
+def _package_manager() -> Any:
+    cls = PackageManager
+    if cls is None:
+        from winrt.windows.management.deployment import PackageManager as cls
+    return cls()
 
 
 def get_windows_host_arch():
@@ -191,13 +199,13 @@ def get_process_window(pid: int) -> int:
 
 def _find_package(full_name: str) -> Package | None:
     try:
-        package = PackageManager().find_package_for_user("", full_name)
+        package = _package_manager().find_package_for_user("", full_name)
         if package:
             return package
     except Exception as e:
         logging.warning("Direct UWP lookup failed for %s: %s", full_name, e)
     try:
-        for package in PackageManager().find_packages_for_user(""):
+        for package in _package_manager().find_packages_for_user(""):
             if package.id.full_name == full_name:
                 return package
     except Exception as e:
@@ -248,7 +256,7 @@ def get_app_name_from_pid(pid: int) -> str | None:
 def get_package_app(family: str) -> tuple[str | None, str | None]:
     """The name of an installed package, and the AUMID of its only app, or of the one named like the package."""
     try:
-        package = next(iter(PackageManager().find_packages_for_user("", family)), None)
+        package = next(iter(_package_manager().find_packages_for_user("", family)), None)
         if package is None:
             return None, None
         entries = list(package.get_app_list_entries())
@@ -267,7 +275,7 @@ def get_app_name_from_aumid(aumid: str) -> str | None:
     """The Store app name of an AUMID, such as a Microsoft Store app or an Edge PWA."""
     family = aumid.split("!")[0]
     try:
-        for package in PackageManager().find_packages_for_user(""):
+        for package in _package_manager().find_packages_for_user(""):
             with suppress(Exception):
                 if package.id.family_name == family and (name := _package_app_name(package, aumid)):
                     return name

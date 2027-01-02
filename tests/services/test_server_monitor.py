@@ -472,3 +472,28 @@ def test_a_server_is_added_changed_and_deleted_in_the_popup(checked: list[str]):
         assert _shown(widget) == [] and _saved_file() == [] and not url.isVisible()
     finally:
         sip.delete(widget)
+
+
+def test_ssl_context_is_reused_per_thread_across_http_and_https(
+    http_port: int, https_port: int, monkeypatch: pytest.MonkeyPatch
+):
+    from core.services.server_monitor import worker as worker_module
+
+    created = 0
+    real_create = ssl.create_default_context
+
+    def counting_create(*args: Any, **kwargs: Any) -> ssl.SSLContext:
+        nonlocal created
+        created += 1
+        return real_create(*args, **kwargs)
+
+    worker_module._tls.__dict__.clear()
+    monkeypatch.setattr(ssl, "create_default_context", counting_create)
+
+    assert check_server("HTTP", f"http://127.0.0.1:{http_port}", True, True, 5)["status"] == "Online"
+    assert check_server("HTTPS1", f"https://127.0.0.1:{https_port}", True, True, 5)["status"] == "Offline"
+    assert created == 1
+
+    assert check_server("HTTPS2", f"https://127.0.0.1:{https_port}", False, True, 5)["status"] == "Online"
+    assert check_server("HTTPS3", f"https://127.0.0.1:{https_port}", False, True, 5)["status"] == "Online"
+    assert created == 2

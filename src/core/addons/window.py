@@ -133,8 +133,8 @@ class Addons(QObject):
         self._finished.connect(self._call)
         self.reopening: str | None = None
 
-    @staticmethod
-    def _call(done: Callable[[], None]) -> None:
+    @pyqtSlot(object)
+    def _call(self, done: Callable[[], None]) -> None:
         done()
 
     def _run(self, work: Callable[[], Callable[[], None]], failed: Callable[[str], None], writes: bool = False) -> None:
@@ -144,8 +144,12 @@ class Addons(QObject):
             except Exception as e:
                 logging.exception("The Addons window's work failed")
                 done = partial(failed, f"{type(e).__name__}: {e}" if str(e) else type(e).__name__)
-            self._finished.emit(done)
-            self._writes.discard(thread)
+            try:
+                self._finished.emit(done)
+            except RuntimeError:
+                pass
+            finally:
+                self._writes.discard(thread)
 
         thread = threading.Thread(target=run, daemon=not writes, name="AddonsWork")
         if writes:

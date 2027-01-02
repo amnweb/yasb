@@ -5,14 +5,12 @@ from pathlib import Path
 
 import pytest
 from PyQt6.QtCore import QByteArray, QObject, QUrl
-from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlComponent, QQmlEngine
 
-from core.qml_types import register_qml_types
 from core.utils import file_store
 from core.utils.file_store import FileStore
 from core.utils.system import app_data_path
-from settings import DEFAULT_CONFIG_DIRECTORY, QML_IMPORT_PATH
+from settings import DEFAULT_CONFIG_DIRECTORY
 
 
 def test_a_file_is_written_and_read_back_with_its_folder_created(tmp_path: Path):
@@ -68,12 +66,9 @@ def test_a_file_that_cant_be_written_returns_false(tmp_path: Path):
     assert not (tmp_path / "taken.tmp").exists()
 
 
-def test_qml_writes_and_reads_json_by_the_singleton(qapp: QGuiApplication, tmp_path: Path):
-    register_qml_types()
-    engine = QQmlEngine()
-    engine.addImportPath(QML_IMPORT_PATH)
+def test_qml_writes_and_reads_json_by_the_singleton(qml_engine: QQmlEngine, tmp_path: Path):
     file = QUrl.fromLocalFile(str(tmp_path / "data.json")).toString()
-    component = QQmlComponent(engine)
+    component = QQmlComponent(qml_engine)
     component.setData(
         QByteArray(
             (
@@ -103,11 +98,8 @@ def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture(scope="module")
-def engine(qapp: QGuiApplication) -> QQmlEngine:
-    register_qml_types()
-    engine = QQmlEngine()
-    engine.addImportPath(QML_IMPORT_PATH)
-    return engine
+def engine(qml_engine: QQmlEngine) -> QQmlEngine:
+    return qml_engine
 
 
 def _addon_file(engine: QQmlEngine, file: Path) -> QObject:

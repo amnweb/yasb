@@ -1,6 +1,5 @@
 """What Start lists: All apps, the Start menu shortcut files and the Control Panel items."""
 
-import glob
 import logging
 import os
 import winreg
@@ -90,9 +89,25 @@ def _read_shortcuts() -> list[Shortcut]:
     shortcuts: list[Shortcut] = []
     for menu in START_MENUS:
         folder = os.path.expandvars(menu)
-        for pattern in ("*.lnk", "*.url"):
-            for path in glob.glob(os.path.join(folder, "**", pattern), recursive=True):
-                shortcuts.append(Shortcut(os.path.splitext(os.path.basename(path))[0], path))
+        if not os.path.isdir(folder):
+            continue
+        stack = [folder]
+        while stack:
+            current = stack.pop()
+            try:
+                with os.scandir(current) as entries:
+                    for entry in entries:
+                        try:
+                            if entry.is_dir(follow_symlinks=False):
+                                stack.append(entry.path)
+                            else:
+                                name = entry.name
+                                if name.lower().endswith((".lnk", ".url")):
+                                    shortcuts.append(Shortcut(name[:-4], entry.path))
+                        except OSError:
+                            continue
+            except OSError:
+                continue
     return shortcuts
 
 

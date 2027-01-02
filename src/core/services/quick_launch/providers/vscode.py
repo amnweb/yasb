@@ -107,10 +107,31 @@ class VSCodeProvider(BaseProvider):
         if not state_storage_path:
             state_storage_path = get_state_db_path()
         self._state_file_path = state_storage_path
+        self._cached_stamp: tuple[tuple[int, int], tuple[int, int] | None] | None = None
+        self._cached_recents: list[dict[str, Any]] = []
+
+    def _state_stamp(self) -> tuple[tuple[int, int], tuple[int, int] | None] | None:
+        try:
+            db_stat = os.stat(self._state_file_path)
+        except OSError:
+            return None
+        wal_stamp: tuple[int, int] | None = None
+        try:
+            wal_stat = os.stat(self._state_file_path + "-wal")
+            wal_stamp = (wal_stat.st_mtime_ns, wal_stat.st_size)
+        except OSError:
+            pass
+        return (db_stat.st_mtime_ns, db_stat.st_size), wal_stamp
 
     def _get_recents(self) -> list[dict[str, Any]]:
-        if not os.path.exists(self._state_file_path):
+        stamp = self._state_stamp()
+        if stamp is None:
+            self._cached_stamp = None
+            self._cached_recents = []
             return []
+
+        if self._cached_stamp == stamp:
+            return self._cached_recents
 
         try:
             uri = f"file:{self._state_file_path}?mode=ro"
@@ -123,7 +144,9 @@ class VSCodeProvider(BaseProvider):
             if row and row[0]:
                 data = json.loads(row[0])
                 if "entries" in data:
-                    return data["entries"]
+                    self._cached_stamp = stamp
+                    self._cached_recents = data["entries"]
+                    return self._cached_recents
         except Exception as e:
             logging.error("Failed to read VSCode recents: %s", e)
 

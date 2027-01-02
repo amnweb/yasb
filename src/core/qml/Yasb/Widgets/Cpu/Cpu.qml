@@ -328,7 +328,7 @@ Item {
                     readonly property var points: cpu.history.map((value, index) => Qt.point(
                         cpu.history.length > 1 ? index * width / (cpu.history.length - 1) : width,
                         1 + (height - 2) * (1 - Math.max(0, Math.min(value, 100)) / 100)))
-                    readonly property string line: cpu.spline(points)
+                    readonly property string line: popup.visible ? cpu.spline(points) : ""
                     readonly property string grid: {
                         if (!cpu.settings.graphGrid || width <= 0 || height <= 0)
                             return ""
