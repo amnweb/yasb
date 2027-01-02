@@ -40,7 +40,7 @@ Volume of the default output device, 0 to 100.
 The apps with an audio session on the default output device, one per process and session group, as of the last
 `refreshApps()`, sorted by name. Empty until then. Each is an object:
 
-- `key` : int, used by `setAppVolume()` and `setAppMuted()`. Valid until the next `refreshApps()`.
+- `key` : int, used by `setAppVolume()` and `setAppMuted()`. Stays the same for as long as the app plays.
 - `pid` : int, the app's process id.
 - `name` : string, the app's name, or a cleaned-up version of its process name.
 - `process` : string, the process name, such as `chrome.exe`.
@@ -71,7 +71,8 @@ Makes this output device Windows' default device. Windows' default communication
 
 #### refreshApps()
 
-Reads `apps` again. Also runs automatically when the default output device changes, once `apps` has been read.
+Reads `apps` again. The new list comes a moment later, so bind to `apps` instead of reading it right after the call.
+Also runs automatically when the default output device changes, once `apps` has been read.
 
 #### setAppVolume(key: int, value: int)
 

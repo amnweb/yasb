@@ -77,7 +77,7 @@ Default: `"..."`
 Rules that change the title, program name and app name. They run in order on each of the three. Each rule is
 `{pattern, replacement, case}`:
 
-- `pattern`: regular expression (Python syntax).
+- `pattern`: regular expression, in [Qt's syntax](https://doc.qt.io/qt-6/qregularexpression.html), which is that of Perl.
 - `replacement`: what each match becomes. `\1`, `\2` and so on insert the match's groups.
 - `case` (optional): `lower`, `upper`, `title` or `capitalize`, applied to the whole text if the rule matched.
 

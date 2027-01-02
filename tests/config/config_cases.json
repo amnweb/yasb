@@ -1,0 +1,4049 @@
+[
+ {
+  "yaml": "",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "yasb-bar": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "# only a comment\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "yasb-bar": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "{}",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "yasb-bar": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars: {}",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {}
+  }
+ },
+ {
+  "yaml": "bars: null",
+  "errors": [
+   [
+    "bars"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary"
+  ]
+ },
+ {
+  "yaml": "bars: []",
+  "errors": [
+   [
+    "bars"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n",
+  "errors": [
+   [
+    "bars",
+    "a"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary or instance of BarConfig"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a: 1\n",
+  "errors": [
+   [
+    "bars",
+    "a"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary or instance of BarConfig"
+  ]
+ },
+ {
+  "yaml": "update_check: no",
+  "config": {
+   "update_check": false,
+   "theme": null,
+   "bars": {
+    "yasb-bar": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "update_check: 'off'",
+  "config": {
+   "update_check": false,
+   "theme": null,
+   "bars": {
+    "yasb-bar": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "update_check: 1.0",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "yasb-bar": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "update_check: 2",
+  "errors": [
+   [
+    "update_check"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean, unable to interpret input"
+  ]
+ },
+ {
+  "yaml": "update_check: maybe",
+  "errors": [
+   [
+    "update_check"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean, unable to interpret input"
+  ]
+ },
+ {
+  "yaml": "update_check: [1]",
+  "errors": [
+   [
+    "update_check"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean"
+  ]
+ },
+ {
+  "yaml": "update_check: null",
+  "errors": [
+   [
+    "update_check"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean"
+  ]
+ },
+ {
+  "yaml": "theme: null",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "yasb-bar": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "theme: ''",
+  "errors": [
+   [
+    "theme"
+   ]
+  ],
+  "messages": [
+   "String should have at least 1 character"
+  ]
+ },
+ {
+  "yaml": "theme: nord",
+  "config": {
+   "update_check": true,
+   "theme": "nord",
+   "bars": {
+    "yasb-bar": {
+     "enabled": true,
+     "layout": null,
+     "theme": "nord",
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "theme: 5",
+  "errors": [
+   [
+    "theme"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "theme: yes",
+  "errors": [
+   [
+    "theme"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "theme: amnweb.nord\nbars:\n  a: {}\n  b: {theme: mine}\n  c: {theme: null}",
+  "config": {
+   "update_check": true,
+   "theme": "amnweb.nord",
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": "amnweb.nord",
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    },
+    "b": {
+     "enabled": true,
+     "layout": null,
+     "theme": "mine",
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    },
+    "c": {
+     "enabled": true,
+     "layout": null,
+     "theme": "amnweb.nord",
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "watch_config: true",
+  "errors": [
+   [
+    "watch_config"
+   ]
+  ],
+  "messages": [
+   "Extra inputs are not permitted"
+  ]
+ },
+ {
+  "yaml": "bars:\n  on: {}\n",
+  "errors": [
+   [
+    "bars",
+    "on"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  1: {}\n",
+  "errors": [
+   [
+    "bars",
+    "1"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a: {}\n  a: {thickness: 9}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 9,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "x: 1\ny: 2\nbars:\n  a: {z: 1}",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "z"
+   ],
+   [
+    "x"
+   ],
+   [
+    "y"
+   ]
+  ],
+  "messages": [
+   "Extra inputs are not permitted"
+  ]
+ },
+ {
+  "yaml": "base: &b {thickness: 7}\nbars:\n  a:\n    <<: *b\n",
+  "errors": [
+   [
+    "base"
+   ]
+  ],
+  "messages": [
+   "Extra inputs are not permitted"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a: &b {thickness: 7, edge: left, align: top}\n  c:\n    <<: *b\n    thickness: 9\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "left",
+     "align": "top",
+     "length": "100%",
+     "thickness": 7,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    },
+    "c": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "left",
+     "align": "top",
+     "length": "100%",
+     "thickness": 9,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  z: {}\n  a: {}\n  m: {}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "z": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    },
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    },
+    "m": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: yes\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: no\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": false,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: 'yes'\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: 'T'\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: 'nope'\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "enabled"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean, unable to interpret input"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: 0\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": false,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: 1\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: 2\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "enabled"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean, unable to interpret input"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: 0.0\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": false,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: null\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "enabled"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    enabled: {}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "enabled"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    layout: bar\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": "bar",
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    layout: ''\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "layout"
+   ]
+  ],
+  "messages": [
+   "String should have at least 1 character"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    layout: null\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    layout: 3\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "layout"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    layout: ~\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    layout: '~'\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": "~",
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    layout: islands.qml\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": "islands.qml",
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    screens: ['*']\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    screens: '*'\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "screens"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid list"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    screens: []\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    screens: [primary, 'DELL (1)']\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "primary",
+      "DELL (1)"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    screens: [1]\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "screens",
+    "0"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    screens: null\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "screens"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid list"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    screens: [primary, null]\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "screens",
+    "1"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: top\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: bottom\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "bottom",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: left\n    align: top\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "left",
+     "align": "top",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: right\n    align: bottom\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "right",
+     "align": "bottom",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: left\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "left",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: left\n    align: right\n",
+  "errors": [
+   [
+    "bars",
+    "a"
+   ]
+  ],
+  "messages": [
+   "Value error, Align must be top, center, bottom on a bar at the left edge"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: Top\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "edge"
+   ]
+  ],
+  "messages": [
+   "Input should be 'top', 'bottom', 'left' or 'right'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: 1\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "edge"
+   ]
+  ],
+  "messages": [
+   "Input should be 'top', 'bottom', 'left' or 'right'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: null\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "edge"
+   ]
+  ],
+  "messages": [
+   "Input should be 'top', 'bottom', 'left' or 'right'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    align: left\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "left",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    align: center\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    align: right\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "right",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    align: top\n",
+  "errors": [
+   [
+    "bars",
+    "a"
+   ]
+  ],
+  "messages": [
+   "Value error, Align must be left, center, right on a bar at the top edge"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    align: middle\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "align"
+   ]
+  ],
+  "messages": [
+   "Input should be 'left', 'center', 'right', 'top' or 'bottom'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 100\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": 100,
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 0\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": 0,
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: -1\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "length"
+   ]
+  ],
+  "messages": [
+   "Value error, Length must be non-negative"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: auto\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "auto",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: Auto\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "length"
+   ]
+  ],
+  "messages": [
+   "Value error, Length must be an integer, 'auto', or a percentage string (e.g. '100%')"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: '50%'\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "50%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 50%\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "50%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: '400'\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "length"
+   ]
+  ],
+  "messages": [
+   "Value error, Length must be an integer, 'auto', or a percentage string (e.g. '100%')"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 400.0\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": 400,
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 400.5\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "length"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer, got a number with a fractional part",
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: true\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": 1,
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: null\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "length"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer",
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: []\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "length"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer",
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: '%'\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "length"
+   ]
+  ],
+  "messages": [
+   "Value error, Length must be an integer, 'auto', or a percentage string (e.g. '100%')"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 150%\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "150%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: ' 50%'\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "length"
+   ]
+  ],
+  "messages": [
+   "Value error, Length must be an integer, 'auto', or a percentage string (e.g. '100%')"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 1_000\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": 1000,
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 0x10\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": 16,
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 010\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": 8,
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: 1:30\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": 90,
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    length: -5%\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "length"
+   ]
+  ],
+  "messages": [
+   "Value error, Length must be an integer, 'auto', or a percentage string (e.g. '100%')"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: 30\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 30,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: 0\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 0,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: -1\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be greater than or equal to 0"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: '30'\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 30,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: ' 30 '\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 30,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: 30.0\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 30,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: 30.5\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer, got a number with a fractional part"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: '30.0'\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 30,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: '30.5'\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer, unable to parse string as an integer"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: 'a'\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer, unable to parse string as an integer"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: ''\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer, unable to parse string as an integer"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: true\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 1,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: null\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: []\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: 1e3\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer, unable to parse string as an integer"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: 1.5e+1\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 15,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: 0b101\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 5,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    thickness: .5\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer, got a number with a fractional part"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    margin: {}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    margin: {top: 4}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 4,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    margin: {top: -4, left: 2, bottom: 1, right: 0}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": -4,
+      "left": 2,
+      "bottom": 1,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    margin: {top: a}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "margin",
+    "top"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer, unable to parse string as an integer"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    margin: {up: 1}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "margin",
+    "up"
+   ]
+  ],
+  "messages": [
+   "Extra inputs are not permitted"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    margin: 4\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "margin"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary or instance of BarMargin"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    margin: null\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "margin"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary or instance of BarMargin"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    margin: [1]\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "margin"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary or instance of BarMargin"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    reserve_space: true\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": true,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    reserve_space: on\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": true,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    reserve_space: x\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "reserve_space"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean, unable to interpret input"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    always_on_top: true\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": true,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    hide_on_fullscreen: true\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": true,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    auto_hide: never\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    auto_hide: always\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "always",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    auto_hide: maximized\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "maximized",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    auto_hide: true\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "auto_hide"
+   ]
+  ],
+  "messages": [
+   "Input should be 'never', 'always' or 'maximized'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    auto_hide: sometimes\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "auto_hide"
+   ]
+  ],
+  "messages": [
+   "Input should be 'never', 'always' or 'maximized'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    backdrop: true\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": true,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    backdrop: {}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "backdrop"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid boolean"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    animation: {}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    animation: {type: none}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "none",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    animation: {type: fade, duration: 0}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "fade",
+      "duration": 0
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    animation: {type: zoom}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "animation",
+    "type"
+   ]
+  ],
+  "messages": [
+   "Input should be 'none', 'slide' or 'fade'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    animation: {duration: -5}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "animation",
+    "duration"
+   ]
+  ],
+  "messages": [
+   "Input should be greater than or equal to 0"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    animation: {duration: '80'}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 80
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    animation: none\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "animation"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary or instance of BarAnimation"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    animation: null\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "animation"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary or instance of BarAnimation"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    animation: {speed: 1}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "animation",
+    "speed"
+   ]
+  ],
+  "messages": [
+   "Extra inputs are not permitted"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {}
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: null\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: []\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid dictionary"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: [Clock]}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {
+      "left": [
+       "Clock"
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: Clock}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid list"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: null}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid list"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {z: [B, A], a: [C]}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {
+      "z": [
+       "B",
+       "A"
+      ],
+      "a": [
+       "C"
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: [amnweb.clock, a-b_c.D-1]}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {
+      "left": [
+       "amnweb.clock",
+       "a-b_c.D-1"
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: ['1x']}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left",
+    "0"
+   ]
+  ],
+  "messages": [
+   "String should match pattern '^([A-Za-z][A-Za-z0-9_-]*\\.)?[A-Za-z][A-Za-z0-9_-]*$'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: ['a b']}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left",
+    "0"
+   ]
+  ],
+  "messages": [
+   "String should match pattern '^([A-Za-z][A-Za-z0-9_-]*\\.)?[A-Za-z][A-Za-z0-9_-]*$'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: [a.b.c]}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left",
+    "0"
+   ]
+  ],
+  "messages": [
+   "String should match pattern '^([A-Za-z][A-Za-z0-9_-]*\\.)?[A-Za-z][A-Za-z0-9_-]*$'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: ['']}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left",
+    "0"
+   ]
+  ],
+  "messages": [
+   "String should match pattern '^([A-Za-z][A-Za-z0-9_-]*\\.)?[A-Za-z][A-Za-z0-9_-]*$'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: [1, Clock, null]}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left",
+    "0"
+   ],
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left",
+    "2"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {'1a': [Clock]}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "1a"
+   ]
+  ],
+  "messages": [
+   "String should match pattern '^[A-Za-z][A-Za-z0-9_-]*$'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {'': [Clock]}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    ""
+   ]
+  ],
+  "messages": [
+   "String should match pattern '^[A-Za-z][A-Za-z0-9_-]*$'"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {my-slot_2: []}\n",
+  "config": {
+   "update_check": true,
+   "theme": null,
+   "bars": {
+    "a": {
+     "enabled": true,
+     "layout": null,
+     "theme": null,
+     "screens": [
+      "*"
+     ],
+     "edge": "top",
+     "align": "center",
+     "length": "100%",
+     "thickness": 40,
+     "margin": {
+      "top": 0,
+      "left": 0,
+      "bottom": 0,
+      "right": 0
+     },
+     "reserve_space": false,
+     "always_on_top": false,
+     "hide_on_fullscreen": false,
+     "auto_hide": "never",
+     "backdrop": false,
+     "animation": {
+      "type": "slide",
+      "duration": 200
+     },
+     "widgets": {
+      "my-slot_2": []
+     }
+    }
+   }
+  }
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {left: [yes]}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left",
+    "0"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    widgets: {1: [Clock]}\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "widgets",
+    "1"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid string"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    nonsense: 1\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "nonsense"
+   ]
+  ],
+  "messages": [
+   "Extra inputs are not permitted"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: left\n    align: right\n    thickness: x\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "thickness"
+   ]
+  ],
+  "messages": [
+   "Input should be a valid integer, unable to parse string as an integer"
+  ]
+ },
+ {
+  "yaml": "bars:\n  a:\n    edge: lefft\n    widgets: {left: ['?']}\n    foo: 1\nfoo: 2\n",
+  "errors": [
+   [
+    "bars",
+    "a",
+    "edge"
+   ],
+   [
+    "bars",
+    "a",
+    "foo"
+   ],
+   [
+    "bars",
+    "a",
+    "widgets",
+    "left",
+    "0"
+   ],
+   [
+    "foo"
+   ]
+  ],
+  "messages": [
+   "Extra inputs are not permitted",
+   "Input should be 'top', 'bottom', 'left' or 'right'",
+   "String should match pattern '^([A-Za-z][A-Za-z0-9_-]*\\.)?[A-Za-z][A-Za-z0-9_-]*$'"
+  ]
+ }
+]

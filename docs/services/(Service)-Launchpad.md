@@ -23,7 +23,7 @@ All apps, A to Z. Each is an object:
 
 - `id` : string, app id in Windows. Used by `launch()`, `actions()` and `run()`, and held by the rows of `layout`.
 - `name` : string, app name, as Start shows it.
-- `kind` : string, `store` for Microsoft Store apps, otherwise `desktop`.
+- `kind` : string, `store` for UWP and other packaged apps, otherwise `desktop`.
 - `target` : string, program or file a desktop app starts.
 - `arguments` : string, arguments a desktop app starts with.
 - `icon` : string, image URL of the icon. It ends with `/` and a number. Replace that number with `iconRevision`, as in

@@ -132,6 +132,22 @@ The item that opens the popup, usually the widget. Pressing it doesn't close the
 
 Default: `null`
 
+#### screenName : string
+
+The name of the screen for the popup, for example the one a [Hotkey](./(Type)-Hotkey) reports. Empty for the screen of
+`anchor`. It only sets `screen`. The popup moves there if its `x` and `y` use it.
+
+Default: `""`
+
+#### screen : var `read-only`
+
+The screen of the popup, with the properties of Qt's `Screen`. This centers the popup on it:
+
+```qml
+x: Math.round(screen.virtualX + (screen.width - width) / 2)
+y: Math.round(screen.virtualY + (screen.height - height) / 2)
+```
+
 #### theme : Theme
 
 The widget's [Theme](./(Type)-Theme). Required.

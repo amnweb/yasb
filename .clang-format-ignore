@@ -1,0 +1,2 @@
+# Built apart, by .github/workflows/build-trayhook.yml
+src/services/systray/hook/*

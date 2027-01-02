@@ -1,0 +1,21 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build (debug)",
+			"type": "process",
+			"command": "pwsh",
+			"args": ["-NoProfile", "-File", "${workspaceFolder}/tools/build.ps1", "-Preset", "debug"],
+			"problemMatcher": "$msCompile",
+			"group": "build"
+		},
+		{
+			"label": "Build (release)",
+			"type": "process",
+			"command": "pwsh",
+			"args": ["-NoProfile", "-File", "${workspaceFolder}/tools/build.ps1", "-Preset", "release"],
+			"problemMatcher": "$msCompile",
+			"group": "build"
+		}
+	]
+}

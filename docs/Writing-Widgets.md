@@ -1,6 +1,6 @@
 # Writing widgets
 
-A widget is a QML file in your config folder. YASB's Python services provide the data, such as CPU usage or what's
+A widget is a QML file in your config folder. YASB's services provide the data, such as CPU usage or what's
 playing, and the widget decides how to display it. This page builds one widget step by step: a CPU meter that warns when
 the CPU is busy and opens a popup with the busiest processes. Each step shows the whole file.
 
@@ -700,8 +700,8 @@ can't be changed this way.
   [BarBase](./(Type)-BarBase), with its `edge`, `vertical` and `theme`.
 - **Qt**: everything in Qt Quick, Qt Quick Controls, Qt Quick Layouts and Qt Quick Shapes.
 
-YASB's own widgets are in `core\qml\Yasb\Widgets` in YASB's folder, or in
-[YASB's repository](https://github.com/amnweb/yasb/tree/main/src/core/qml/Yasb/Widgets). Each one is a full example.
+YASB's own widgets are in `qml\Yasb\Widgets` in YASB's folder, or in
+[YASB's repository](https://github.com/amnweb/yasb/tree/main/src/qml/Yasb/Widgets). Each one is a full example.
 
 ## Set up your code editor
 

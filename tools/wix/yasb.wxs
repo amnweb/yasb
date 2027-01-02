@@ -1,0 +1,74 @@
+<!-- YASB's installer, made by tools/make_installer.ps1. The variables come from there. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="YASB Reborn" Manufacturer="AmN" Version="$(Version)" Scope="perMachine"
+           UpgradeCode="3f620cf5-07b5-47fd-8e37-9ca8ad14b608">
+    <SummaryInformation Description="A highly configurable Windows status bar"
+                        Keywords="windows; statusbar; ricing; customization; topbar; taskbar; yasb"/>
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
+
+    <!-- Any version replaces any other: yasbc set-channel also goes back to older ones. All in one transaction, so the
+         old one is still there when it fails. -->
+    <MajorUpgrade AllowDowngrades="yes" Schedule="afterInstallInitialize"/>
+    <!-- Windows Installer otherwise leaves out each file that is newer in the version it is about to remove -->
+    <Property Id="REINSTALLMODE" Value="amus"/>
+
+    <Icon Id="YasbIcon" SourceFile="$(Icon)"/>
+    <Property Id="ARPPRODUCTICON" Value="YasbIcon"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://yasb.dev"/>
+    <Property Id="ARPHELPLINK" Value="https://docs.yasb.dev"/>
+
+    <!-- An update goes where the user installed the one before -->
+    <Property Id="FOLDERBEFORE">
+      <RegistrySearch Root="HKLM" Key="Software\YASB" Name="InstallFolder" Type="raw"/>
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[FOLDERBEFORE]" After="AppSearch" Sequence="both"
+                 Condition="FOLDERBEFORE AND NOT INSTALLFOLDER"/>
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="YASB"/>
+    </StandardDirectory>
+
+    <Feature Id="Yasb" Title="YASB">
+      <Files Directory="INSTALLFOLDER" Include="$(Files)\**"/>
+      <ComponentGroupRef Id="Registration"/>
+    </Feature>
+
+    <ComponentGroup Id="Registration" Directory="INSTALLFOLDER">
+      <Component Id="Folder">
+        <RegistryValue Root="HKLM" Key="Software\YASB" Name="InstallFolder" Value="[INSTALLFOLDER]" KeyPath="yes"/>
+        <!-- For yasbc -->
+        <Environment Id="Path" Name="PATH" Value="[INSTALLFOLDER]" Part="last" Action="set" System="yes"
+                     Permanent="no"/>
+      </Component>
+      <Component Id="StartMenu">
+        <RegistryValue Root="HKLM" Key="Software\YASB" Name="StartMenu" Type="integer" Value="1" KeyPath="yes"/>
+        <Shortcut Id="YasbShortcut" Directory="ProgramMenuFolder" Name="YASB" Target="[INSTALLFOLDER]yasb.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="YasbIcon"
+                  Description="A highly configurable Windows status bar"/>
+      </Component>
+      <!-- The name and icon of YASB's notifications. A click on one goes to the COM class, which Windows starts YASB for.
+           The ids are in win/shell/toast.h. -->
+      <Component Id="Notifications">
+        <RegistryKey Root="HKLM" Key="Software\Classes\AppUserModelId\YASB.YetAnotherStatusBar">
+          <RegistryValue Name="DisplayName" Value="YASB" KeyPath="yes"/>
+          <RegistryValue Name="IconUri" Value="[INSTALLFOLDER]assets\images\app_icon.png"/>
+          <RegistryValue Name="CustomActivator" Value="{24B95123-2CD6-414B-9C51-3ED187712BFC}"/>
+        </RegistryKey>
+        <RegistryValue Root="HKLM" Key="Software\Classes\CLSID\{24B95123-2CD6-414B-9C51-3ED187712BFC}\LocalServer32"
+                       Value="&quot;[INSTALLFOLDER]yasb.exe&quot;"/>
+      </Component>
+      <!-- "Install" on YASB's website -->
+      <Component Id="AddonLinks">
+        <RegistryKey Root="HKLM" Key="Software\Classes\yasb-addons">
+          <RegistryValue Value="URL:YASB Addons" KeyPath="yes"/>
+          <RegistryValue Name="URL Protocol" Value=""/>
+          <RegistryValue Key="shell\open\command" Value="&quot;[INSTALLFOLDER]yasb_addons.exe&quot; &quot;%1&quot;"/>
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
+
+    <UIRef Id="Pages"/>
+    <WixVariable Id="WixUIBannerBmp" Value="banner.bmp"/>
+    <WixVariable Id="WixUIDialogBmp" Value="dialog.bmp"/>
+  </Package>
+</Wix>

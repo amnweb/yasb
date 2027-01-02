@@ -8,7 +8,7 @@
   <span>YASB Reborn</span>
 </h1>
 <p align="center">
-  <span align="center">YASB (Yet Another Status Bar) is a highly configurable status bar for Windows, written in Python and QML, with support for many widgets, easy theming, and deep customization.</span>
+  <span align="center">YASB (Yet Another Status Bar) is a highly configurable status bar for Windows, written in C++ and QML, with support for many widgets, easy theming, and deep customization.</span>
 </p>
 
 <h3 align="center">

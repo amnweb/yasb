@@ -125,7 +125,8 @@ Moves a pinned app to this place among the pinned apps.
 
 #### jumpList(appId: string) : object
 
-What a button's menu offers for the app:
+What a button's menu offers for the app, as it was read last. It is read again in the background for the next call, so
+the first call can lack items. For a menu, use `readJumpList()`, which waits for them.
 
 - `name` : string, the pinned name. Otherwise, the name Windows shows for the app, found from one of its open windows
   (for File Explorer, the window's title). `""` when the app isn't pinned and has no open window.
@@ -141,6 +142,10 @@ Items are given for Edge, Chrome, Firefox and Zen (new window, new private windo
 Terminal (up to 20 profiles) and File Explorer (up to 10 Quick Access folders, and File Explorer). For the Recycle
 Bin, `items` has one item of kind `recycleBin`, with `items` and `bytes`, what it holds.
 
+#### readJumpList(appId: string)
+
+Reads what a button's menu offers for the app, in the background. `jumpListRead` then has it.
+
 #### peek(hwnd: int, keep: list)
 
 Fades the desktop to show only this window. The windows in `keep` (QML windows such as the preview and the bar) stay
@@ -150,7 +155,12 @@ visible. The first one is the preview, and the window is shown below it. Pass `0
 
 Empties the Recycle Bin. Windows asks to confirm.
 
-TaskbarApps has no signals.
+### Signals
+
+#### jumpListRead(appId: string, jumpList: object)
+
+`readJumpList()` is done for this app. `jumpList` is as `jumpList()` returns it. Comes after 0.3 seconds at the latest,
+with what was read last, so a menu also opens when a pinned folder is on a network drive that is off.
 
 ## WindowThumbnail
 

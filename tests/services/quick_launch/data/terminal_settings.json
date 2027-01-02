@@ -1,0 +1,7 @@
+{
+    // the user's
+    "profiles": {"list": [
+        {"guid": "{1}", "name": "PowerShell", "commandline": "pwsh // x"},
+        {"guid": "{2}", "name": "Hidden", "hidden": true},
+    ]},
+}

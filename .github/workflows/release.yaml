@@ -1,0 +1,401 @@
+name: Release
+run-name: Release ${{ inputs.channel }}
+
+# Builds, tests and signs YASB for x64 and ARM64, then publishes it:
+#   preview, dev   takes the place of the last preview or dev release
+#   stable         makes a draft, to read and publish by hand, and raises the version in CMakeLists.txt
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'What to release (stable only from main)'
+        type: choice
+        options:
+          - preview
+          - dev
+          - stable
+        default: preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Stops what must not be released before anything is built. The programs and the name of the release have to agree on
+  # the commit: YASB compares the two to find an update.
+  info:
+    name: Check
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.info.outputs.build }}
+      commit: ${{ steps.info.outputs.commit }}
+      version: ${{ steps.info.outputs.version }}
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Check the version and the commit
+      id: info
+      env:
+        CHANNEL: ${{ inputs.channel }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        fail() { echo "::error::$1"; exit 1; }
+
+        commit=$(git rev-parse --short HEAD)
+        version=$(sed -nE 's/^project\(YASB VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p' CMakeLists.txt)
+        [ -n "$version" ] || fail "CMakeLists.txt has no version such as 3.0.0."
+
+        if [ "$CHANNEL" = stable ]; then
+          build=stable
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "A stable release has to be made from main, not from $GITHUB_REF."
+          published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft | not) | .tag_name')
+          if grep -qxF "v$version" <<< "$published"; then
+            fail "v$version is released already. Raise the version in CMakeLists.txt."
+          fi
+          tagged=$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            fail "The tag v$version is on another commit, $tagged. Delete the tag and its draft, or raise the version."
+          fi
+        else
+          build="$CHANNEL-$commit"
+        fi
+
+        echo "Releasing YASB $version as $build"
+        echo "build=$build" >> "$GITHUB_OUTPUT"
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.arch }})
+    needs: info
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v7
+
+    - name: Set up Qt
+      uses: ./.github/actions/setup-qt
+
+    - name: Build
+      env:
+        CHANNEL: ${{ needs.info.outputs.build }}
+      run: ./tools/build.ps1 -Channel $env:CHANNEL
+
+    - name: Test
+      run: ./tools/build.ps1 -Test
+
+    - name: Collect the files to install
+      run: ./tools/make_installer.ps1 -Step files
+
+    - name: Upload tray hook to sign
+      id: upload_dll
+      uses: actions/upload-artifact@v7
+      with:
+        name: unsigned-dll-${{ matrix.arch }}
+        overwrite: true
+        path: build/release/installer/files/lib/YASBTrayHook*.dll
+        if-no-files-found: error
+
+    - name: Sign tray hook
+      uses: signpath/github-action-submit-signing-request@v3
+      with:
+        api-token: ${{ secrets.SIGN_TOKEN }}
+        organization-id: 9efb6764-d1fc-46c5-b050-5ef07bb67a8c
+        project-slug: yasb
+        signing-policy-slug: ${{ secrets.SIGN_POLICY_SLUG }}
+        artifact-configuration-slug: signing_dll
+        github-artifact-id: ${{ steps.upload_dll.outputs.artifact-id }}
+        wait-for-completion: true
+        output-artifact-directory: signed/dll
+
+    - name: Upload programs to sign
+      id: upload_exes
+      uses: actions/upload-artifact@v7
+      with:
+        name: unsigned-exes-${{ matrix.arch }}
+        overwrite: true
+        path: |
+          build/release/installer/files/yasb.exe
+          build/release/installer/files/yasbc.exe
+          build/release/installer/files/yasb_cloud.exe
+          build/release/installer/files/yasb_addons.exe
+        if-no-files-found: error
+
+    - name: Sign programs
+      uses: signpath/github-action-submit-signing-request@v3
+      with:
+        api-token: ${{ secrets.SIGN_TOKEN }}
+        organization-id: 9efb6764-d1fc-46c5-b050-5ef07bb67a8c
+        project-slug: yasb
+        signing-policy-slug: ${{ secrets.SIGN_POLICY_SLUG }}
+        artifact-configuration-slug: signing_executable
+        github-artifact-id: ${{ steps.upload_exes.outputs.artifact-id }}
+        wait-for-completion: true
+        output-artifact-directory: signed/exes
+
+    - name: Use the signed files
+      run: |
+        ./.github/scripts/use_signed.ps1 -From signed/dll -To build/release/installer/files/lib -Count 1
+        ./.github/scripts/use_signed.ps1 -From signed/exes -To build/release/installer/files -Count 4
+
+    - name: Make the installer
+      run: ./tools/make_installer.ps1 -Step pack
+
+    - name: Upload installer to sign
+      id: upload_msi
+      uses: actions/upload-artifact@v7
+      with:
+        name: unsigned-msi-${{ matrix.arch }}
+        overwrite: true
+        path: build/release/installer/*.msi
+        if-no-files-found: error
+
+    - name: Sign installer
+      uses: signpath/github-action-submit-signing-request@v3
+      with:
+        api-token: ${{ secrets.SIGN_TOKEN }}
+        organization-id: 9efb6764-d1fc-46c5-b050-5ef07bb67a8c
+        project-slug: yasb
+        signing-policy-slug: ${{ secrets.SIGN_POLICY_SLUG }}
+        artifact-configuration-slug: signing_installer
+        github-artifact-id: ${{ steps.upload_msi.outputs.artifact-id }}
+        wait-for-completion: true
+        output-artifact-directory: signed/msi
+
+    - name: Use the signed installer
+      run: ./.github/scripts/use_signed.ps1 -From signed/msi -To build/release/installer -Count 1
+
+    # They turn the addresses in a user's crash report into functions and lines, and only fit this build
+    - name: Pack the debug symbols
+      run: |
+        $msi = Get-Item build/release/installer/*.msi
+        Compress-Archive build/release/bin/yasb.pdb "$($msi.DirectoryName)/$($msi.BaseName)-symbols.zip"
+
+    - name: Upload installer and symbols
+      uses: actions/upload-artifact@v7
+      with:
+        name: yasb-msi-${{ matrix.arch }}
+        overwrite: true
+        path: |
+          build/release/installer/*.msi
+          build/release/installer/*-symbols.zip
+        if-no-files-found: error
+        retention-days: 10
+
+  publish_rolling:
+    name: Publish ${{ inputs.channel }}
+    if: inputs.channel != 'stable'
+    needs: [info, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CHANNEL: ${{ inputs.channel }}
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Generate Changelog
+      run: |
+        latestVersionTag=$(git tag --sort=-version:refname | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+" | head -n 1 || true)
+        if [ -n "$latestVersionTag" ]; then
+          commits=$(git log "$latestVersionTag..HEAD" --pretty=format:"* %s %h" --no-merges | grep -vE "^\* chore\((schema|version)\):" || true)
+        else
+          commits=$(git log -n 20 --pretty=format:"* %s %h" --no-merges | grep -vE "^\* chore\((schema|version)\):" || true)
+        fi
+        if [ -z "$commits" ]; then
+          if [ -n "$latestVersionTag" ]; then
+            commits="* No significant changes detected since $latestVersionTag"
+          else
+            commits="* No significant changes detected"
+          fi
+        fi
+        printf '%s\n' "$commits" > CHANGELOG.md
+
+    - name: Download installers and symbols
+      uses: actions/download-artifact@v8
+      with:
+        pattern: yasb-msi-*
+        path: artifacts
+        merge-multiple: true
+
+    # Stops here when an installer is missing, while users still have the last release
+    - name: Generate Checksums
+      run: |
+        cd artifacts
+        sha256sum "yasb-$CHANNEL-aarch64.msi" "yasb-$CHANNEL-x64.msi" > checksums.txt
+
+    - name: Delete the last ${{ inputs.channel }} release
+      run: |
+        gh release delete "$CHANNEL" --yes || true
+        git tag -d "$CHANNEL" || true
+        git push origin ":refs/tags/$CHANNEL" || true
+      env:
+        GH_TOKEN: ${{ github.token }}
+
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v3
+      with:
+        name: YASB ${{ needs.info.outputs.version }} ${{ inputs.channel == 'dev' && 'Dev' || 'Preview' }} (${{ needs.info.outputs.commit }})
+        tag_name: ${{ inputs.channel }}
+        target_commitish: ${{ github.sha }}
+        prerelease: true
+        files: |
+          artifacts/*.msi
+          artifacts/*-symbols.zip
+          artifacts/checksums.txt
+        body_path: CHANGELOG.md
+
+    - name: Delete files that were only for signing
+      uses: geekyeggo/delete-artifact@v6
+      with:
+        failOnError: false
+        name: |
+          unsigned-*
+          signed-*
+
+  publish_stable:
+    name: Draft the stable release
+    if: inputs.channel == 'stable'
+    needs: [info, build]
+    # The list of commits goes to the release agent in a variable, which can be longer on Windows than on Linux
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.info.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Checkout Latest Agent Core
+      uses: actions/checkout@v7
+      with:
+        repository: amnweb/yasb-agent-core
+        token: ${{ secrets.YASB_AGENT_CORE }}
+        path: agent-core
+
+    - name: Set up Python for the release agent
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.15'
+
+    - name: Download installers and symbols
+      uses: actions/download-artifact@v8
+      with:
+        pattern: yasb-msi-*
+        path: artifacts
+        merge-multiple: true
+
+    # Stops here when an installer is missing
+    - name: Generate Checksums
+      run: |
+        $files = "artifacts/yasb-$env:VERSION-aarch64.msi", "artifacts/yasb-$env:VERSION-x64.msi"
+        (Get-FileHash $files -Algorithm SHA256 | ForEach-Object { "$($_.Hash) $(Split-Path $_.Path -Leaf)" }) -join "`n" |
+          Set-Content artifacts/checksums.txt
+
+    - name: Create Changelog
+      id: changelog
+      uses: actions/github-script@v9
+      with:
+        script: |
+          const changelog = require(`${process.env.GITHUB_WORKSPACE}/.github/changelog/changelog.js`);
+          const { range, commits, changes } = changelog(process.env.VERSION, `${context.repo.owner}/${context.repo.repo}`);
+          core.setOutput('range', range);
+          core.setOutput('commits', commits);
+          core.setOutput('changes', changes);
+
+    # The draft has the list of changes also without a summary
+    - name: Summarize Changelog
+      id: ai_summary
+      continue-on-error: true
+      env:
+        YASB_AGENT_TOKEN: ${{ secrets.YASB_AGENT_TOKEN }}
+        COMMIT_RANGE: ${{ steps.changelog.outputs.range }}
+        COMMITS: ${{ steps.changelog.outputs.commits }}
+        CHANGELOG: ${{ steps.changelog.outputs.changes }}
+      run: python agent-core/release/release_agent.py
+
+    - name: Build Release Body
+      id: release_body
+      uses: actions/github-script@v9
+      env:
+        AI_SUMMARY: ${{ steps.ai_summary.outputs.summary }}
+        CHANGELOG: ${{ steps.changelog.outputs.changes }}
+      with:
+        script: |
+          const summary = (process.env.AI_SUMMARY || '').trim();
+          const changelog = (process.env.CHANGELOG || '').trim();
+          core.setOutput('body', summary.length > 50 ? `${summary}\n\n\n\n${changelog}` : changelog);
+
+    # The first job made sure that a tag which exists already is on this commit
+    - name: Create Tag
+      env:
+        GH_TOKEN: ${{ secrets.PAT }}
+      run: |
+        if (git tag --list "v$env:VERSION") { "The tag v$env:VERSION exists already"; exit 0 }
+        gh api "repos/$env:GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$env:VERSION" -f "sha=$env:GITHUB_SHA" --silent
+
+    - name: Create and Upload Release
+      uses: softprops/action-gh-release@v3
+      with:
+        tag_name: v${{ needs.info.outputs.version }}
+        name: v${{ needs.info.outputs.version }}
+        body: ${{ steps.release_body.outputs.body }}
+        append_body: true
+        files: |
+          artifacts/*.msi
+          artifacts/*-symbols.zip
+          artifacts/checksums.txt
+        prerelease: false
+        generate_release_notes: true
+        draft: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.PAT }}
+
+    - name: Bump Version for Next Development Cycle
+      run: |
+        $major, $minor, $patch = $env:VERSION.Split('.') | ForEach-Object { [int]$_ }
+        $patch += 1
+        if ($patch -ge 10) { $patch = 0; $minor += 1 }
+        if ($minor -ge 10) { $minor = 0; $major += 1 }
+        $next = "$major.$minor.$patch"
+
+        (Get-Content CMakeLists.txt -Raw).Replace("project(YASB VERSION $env:VERSION ", "project(YASB VERSION $next ") |
+          Set-Content CMakeLists.txt -NoNewline
+
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git commit -m "chore(version): bump to $next for next development cycle" CMakeLists.txt
+        # Others can have pushed to main during the build
+        git pull --rebase origin main && git push origin HEAD:main
+
+    - name: Delete files that were only for signing
+      uses: geekyeggo/delete-artifact@v6
+      with:
+        failOnError: false
+        name: |
+          unsigned-*
+          signed-*

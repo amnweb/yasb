@@ -1,0 +1,21 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"name": "YASB (debug)",
+			"type": "cppvsdbg",
+			"request": "launch",
+			"program": "${workspaceFolder}/build/debug/bin/yasb.exe",
+			"cwd": "${workspaceFolder}",
+			"preLaunchTask": "Build (debug)"
+		},
+		{
+			"name": "YASB (release)",
+			"type": "cppvsdbg",
+			"request": "launch",
+			"program": "${workspaceFolder}/build/release/bin/yasb.exe",
+			"cwd": "${workspaceFolder}",
+			"preLaunchTask": "Build (release)"
+		}
+	]
+}

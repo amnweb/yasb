@@ -15,7 +15,9 @@ permissions:
 
 jobs:
   analyze:
-    name: Analyze (${{ matrix.language }})
+    name: Analyze
+    # GitHub has code scanning for private repositories only as a paid extra, and without it this always fails
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -25,7 +27,7 @@ jobs:
       matrix:
         language:
           - actions
-          - python
+          - c-cpp
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7

@@ -1,0 +1,111 @@
+name: Build and test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            ccache: x86_64
+            ccache_sha256: e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e
+          - arch: arm64
+            runner: windows-11-arm
+            ccache: aarch64
+            ccache_sha256: e69a95ddc9772eb14dda60fd1e0cbb7b4b16f8a92f130654139f7f3edebc2b15
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Qt
+        uses: ./.github/actions/setup-qt
+
+      - name: Restore cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-${{ matrix.arch }}-${{ hashFiles('src/**', 'cmake/**', 'CMakeLists.txt') }}
+          restore-keys: ccache-${{ matrix.arch }}-
+
+      - name: Install ccache
+        env:
+          VERSION: 4.14.4
+          ARCHITECTURE: ${{ matrix.ccache }}
+          SHA256: ${{ matrix.ccache_sha256 }}
+        run: |
+          $name = "ccache-$env:VERSION-windows-$env:ARCHITECTURE"
+          $zip = "$env:RUNNER_TEMP/ccache.zip"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$env:VERSION/$name.zip" -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne $env:SHA256) { throw "ccache.zip has the wrong checksum" }
+          Expand-Archive $zip "$env:RUNNER_TEMP/ccache-program"
+          $program = (Get-ChildItem "$env:RUNNER_TEMP/ccache-program" -Recurse -Filter ccache.exe).FullName.Replace("\", "/")
+          "CMAKE_CXX_COMPILER_LAUNCHER=$program" >> $env:GITHUB_ENV
+          "CCACHE_DIR=$env:RUNNER_TEMP/ccache" >> $env:GITHUB_ENV
+          "CCACHE_MAXSIZE=300MB" >> $env:GITHUB_ENV
+          $env:CCACHE_DIR = "$env:RUNNER_TEMP/ccache"
+          & $program --zero-stats
+
+      - name: Build
+        env:
+          CHANNEL: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'stable' }}
+        run: ./tools/build.ps1 -Channel $env:CHANNEL *>&1 | Tee-Object "$env:RUNNER_TEMP/build.log"
+
+      - name: Cache stats
+        run: '& $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats'
+
+      - name: Test
+        run: ./tools/build.ps1 -Test
+
+      # Also after a failure, as the PR Comment workflow tells the pull request what went wrong
+      - name: Summarize the results
+        if: ${{ !cancelled() }}
+        run: |
+          ./.github/scripts/test_report.ps1 `
+            -Junit build/release/tests.xml `
+            -Log "$env:RUNNER_TEMP/build.log" `
+            -Label ${{ matrix.arch }} `
+            -Out "$env:RUNNER_TEMP/report-${{ matrix.arch }}.json" `
+            -Summary $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report-${{ matrix.arch }}
+          path: ${{ runner.temp }}/report-${{ matrix.arch }}.json
+          overwrite: true
+          retention-days: 1
+
+      - name: Make the installer
+        run: ./tools/make_installer.ps1
+
+      - name: Upload the installer
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: yasb-dev-pr-${{ github.event.pull_request.number }}-${{ matrix.arch }}
+          path: build/release/installer/*.msi
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 10
