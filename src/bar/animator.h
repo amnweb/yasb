@@ -17,11 +17,13 @@ public:
     void show(bool first = false);
     void hide();
     void stop();
+    // Whether the bar is visible once the running animation has finished
+    bool isShown() const;
 
 private:
     enum class Pending { None, Show, Hide };
 
-    bool isRunning() const;
+    bool isRunning() const { return m_animation.state() == QPropertyAnimation::Running; }
     void fade(bool show);
     void slide(bool show);
     void start(const QByteArray &property, const QVariant &from, const QVariant &to, bool show);
@@ -30,7 +32,8 @@ private:
     void runPending();
 
     BarWindow *m_bar;
-    QPropertyAnimation *m_animation = nullptr;
+    QPropertyAnimation m_animation;
+    bool m_showing = false;
     // The action that was requested while an animation was running
     Pending m_pending = Pending::None;
 };

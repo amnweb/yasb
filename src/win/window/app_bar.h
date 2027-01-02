@@ -19,7 +19,7 @@ constexpr UINT WM_APPBAR = WM_USER + 100;
 class AppBar
 {
 public:
-    void add(HWND window, UINT edge, int thickness, const QScreen *screen, bool reserveSpace, bool alwaysOnTop);
+    void add(HWND window, Qt::Edge edge, int thickness, const QScreen *screen, bool reserveSpace, bool alwaysOnTop);
     void remove();
     // Requests the space again if another app bar had used a part of it. Returns whether it was requested.
     bool reclaim();

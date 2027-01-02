@@ -5,6 +5,45 @@
 
 namespace {
 
+QString alignName(const BarConfig &bar)
+{
+    switch (bar.align) {
+    case BarConfig::Align::Start:
+        return bar.vertical() ? u"top"_s : u"left"_s;
+    case BarConfig::Align::Center:
+        return u"center"_s;
+    case BarConfig::Align::End:
+        return bar.vertical() ? u"bottom"_s : u"right"_s;
+    }
+    return {};
+}
+
+QString autoHideName(BarConfig::AutoHide autoHide)
+{
+    switch (autoHide) {
+    case BarConfig::AutoHide::Never:
+        return u"never"_s;
+    case BarConfig::AutoHide::Always:
+        return u"always"_s;
+    case BarConfig::AutoHide::Maximized:
+        return u"maximized"_s;
+    }
+    return {};
+}
+
+QString animationName(BarAnimation::Type type)
+{
+    switch (type) {
+    case BarAnimation::Type::None:
+        return u"none"_s;
+    case BarAnimation::Type::Slide:
+        return u"slide"_s;
+    case BarAnimation::Type::Fade:
+        return u"fade"_s;
+    }
+    return {};
+}
+
 // Converts the config to the format of config_cases.json
 QJsonObject dump(const YasbConfig &config)
 {
@@ -23,8 +62,8 @@ QJsonObject dump(const YasbConfig &config)
             {u"layout"_s, text(bar.layout)},
             {u"theme"_s, text(bar.theme)},
             {u"screens"_s, QJsonArray::fromStringList(bar.screens)},
-            {u"edge"_s, bar.edge},
-            {u"align"_s, bar.align},
+            {u"edge"_s, config::edgeName(bar.edge)},
+            {u"align"_s, alignName(bar)},
             {u"length"_s, length},
             {u"thickness"_s, bar.thickness},
             {u"margin"_s, QJsonObject{{u"top"_s, bar.margin.top},
@@ -34,9 +73,10 @@ QJsonObject dump(const YasbConfig &config)
             {u"reserve_space"_s, bar.reserveSpace},
             {u"always_on_top"_s, bar.alwaysOnTop},
             {u"hide_on_fullscreen"_s, bar.hideOnFullscreen},
-            {u"auto_hide"_s, bar.autoHide},
+            {u"auto_hide"_s, autoHideName(bar.autoHide)},
             {u"backdrop"_s, bar.backdrop},
-            {u"animation"_s, QJsonObject{{u"type"_s, bar.animation.type}, {u"duration"_s, bar.animation.duration}}},
+            {u"animation"_s,
+             QJsonObject{{u"type"_s, animationName(bar.animation.type)}, {u"duration"_s, bar.animation.duration}}},
             {u"widgets"_s, widgets},
         };
     }

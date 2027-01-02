@@ -2,6 +2,7 @@
 
 #include "app/lifecycle.h"
 #include "bar/bar_manager.h"
+#include "bar/bar_window.h"
 #include "core/log.h"
 
 #include <QLocalSocket>
@@ -90,8 +91,14 @@ void CommandServer::run(const Command &command)
         lifecycle::restart(u"Reloading Application from CLI..."_s);
     else if (command.name == u"stop"_s)
         lifecycle::exit(u"Exiting Application from CLI..."_s);
-    else if (m_bars != nullptr)
-        m_bars->runAction(command.name.section(u'-', 0, 0), command.screen);
+    else if (m_bars == nullptr)
+        return;
+    else if (command.name == u"show-bar"_s)
+        m_bars->runAction(BarAction::Show, command.screen);
+    else if (command.name == u"hide-bar"_s)
+        m_bars->runAction(BarAction::Hide, command.screen);
+    else if (command.name == u"toggle-bar"_s)
+        m_bars->runAction(BarAction::Toggle, command.screen);
 }
 
 void CommandServer::sendLog(const QString &line)

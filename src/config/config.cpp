@@ -13,6 +13,27 @@ using Kind = YamlValue::Kind;
 
 const QString INVALID_LENGTH = u"Length must be an integer, 'auto', or a percentage string (e.g. '100%')"_s;
 
+// The values of an option and their names in config.yaml
+template<typename Value>
+using Names = QList<std::pair<QString, Value>>;
+
+const Names<Qt::Edge> EDGES = {
+    {u"top"_s, Qt::TopEdge},
+    {u"bottom"_s, Qt::BottomEdge},
+    {u"left"_s, Qt::LeftEdge},
+    {u"right"_s, Qt::RightEdge},
+};
+const Names<BarConfig::AutoHide> AUTO_HIDE = {
+    {u"never"_s, BarConfig::AutoHide::Never},
+    {u"always"_s, BarConfig::AutoHide::Always},
+    {u"maximized"_s, BarConfig::AutoHide::Maximized},
+};
+const Names<BarAnimation::Type> ANIMATIONS = {
+    {u"none"_s, BarAnimation::Type::None},
+    {u"slide"_s, BarAnimation::Type::Slide},
+    {u"fade"_s, BarAnimation::Type::Fade},
+};
+
 // Reads a map of the config and records every problem with its path
 class Reader
 {
@@ -80,20 +101,29 @@ public:
             target = *number;
     }
 
-    void read(const QString &key, QString &target, const QStringList &choices)
+    template<typename Value>
+    void read(const QString &key, Value &target, const Names<Value> &names)
+    {
+        QStringList choices;
+        for (const auto &[name, value] : names)
+            choices.append(name);
+        if (const std::optional<QString> chosen = readChoice(key, choices))
+            target = names[choices.indexOf(*chosen)].second;
+    }
+
+    std::optional<QString> readChoice(const QString &key, const QStringList &choices)
     {
         const YamlValue *value = take(key);
         if (value == nullptr)
-            return;
-        if (value->kind == Kind::String && choices.contains(value->text)) {
-            target = value->text;
-            return;
-        }
+            return std::nullopt;
+        if (value->kind == Kind::String && choices.contains(value->text))
+            return value->text;
         QStringList quoted;
         for (const QString &choice : choices)
             quoted.append(u"'%1'"_s.arg(choice));
         const QString last = quoted.takeLast();
         m_problems.add(at(key), u"Input should be %1 or %2"_s.arg(quoted.join(u", "_s), last));
+        return std::nullopt;
     }
 
     // Reads an optional name
@@ -233,8 +263,9 @@ BarConfig readBar(const YamlValue &yaml, const QStringList &path, Problems &prob
     reader.readName(u"layout"_s, bar.layout);
     reader.readName(u"theme"_s, bar.theme);
     reader.read(u"screens"_s, bar.screens, nullptr, {});
-    reader.read(u"edge"_s, bar.edge, {u"top"_s, u"bottom"_s, u"left"_s, u"right"_s});
-    reader.read(u"align"_s, bar.align, {u"left"_s, u"center"_s, u"right"_s, u"top"_s, u"bottom"_s});
+    reader.read(u"edge"_s, bar.edge, EDGES);
+    const std::optional<QString> align = reader.readChoice(u"align"_s,
+                                                           {u"left"_s, u"center"_s, u"right"_s, u"top"_s, u"bottom"_s});
     reader.read(u"length"_s, bar.length);
     reader.read(u"thickness"_s, bar.thickness, 0);
     if (const YamlValue *value = reader.take(u"margin"_s)) {
@@ -248,11 +279,11 @@ BarConfig readBar(const YamlValue &yaml, const QStringList &path, Problems &prob
     reader.read(u"reserve_space"_s, bar.reserveSpace);
     reader.read(u"always_on_top"_s, bar.alwaysOnTop);
     reader.read(u"hide_on_fullscreen"_s, bar.hideOnFullscreen);
-    reader.read(u"auto_hide"_s, bar.autoHide, {u"never"_s, u"always"_s, u"maximized"_s});
+    reader.read(u"auto_hide"_s, bar.autoHide, AUTO_HIDE);
     reader.read(u"backdrop"_s, bar.backdrop);
     if (const YamlValue *value = reader.take(u"animation"_s)) {
         Reader animation(*value, reader.at(u"animation"_s), problems);
-        animation.read(u"type"_s, bar.animation.type, {u"none"_s, u"slide"_s, u"fade"_s});
+        animation.read(u"type"_s, bar.animation.type, ANIMATIONS);
         animation.read(u"duration"_s, bar.animation.duration, 0);
         animation.finish();
     }
@@ -272,11 +303,19 @@ BarConfig readBar(const YamlValue &yaml, const QStringList &path, Problems &prob
     reader.finish();
 
     // Only check this if the bar has no other problems, because the edge itself could be wrong
-    if (problems.count() == before) {
-        const QStringList allowed = bar.vertical() ? QStringList{u"top"_s, u"center"_s, u"bottom"_s}
-                                                   : QStringList{u"left"_s, u"center"_s, u"right"_s};
-        if (!allowed.contains(bar.align))
-            problems.add(path, u"Align must be %1 on a bar at the %2 edge"_s.arg(allowed.join(u", "_s), bar.edge));
+    if (align && problems.count() == before) {
+        using Align = BarConfig::Align;
+        const Names<Align> names = {
+            {bar.vertical() ? u"top"_s : u"left"_s, Align::Start},
+            {u"center"_s, Align::Center},
+            {bar.vertical() ? u"bottom"_s : u"right"_s, Align::End},
+        };
+        const auto found = std::ranges::find(names, *align, &std::pair<QString, Align>::first);
+        if (found != names.end())
+            bar.align = found->second;
+        else
+            problems.add(path, u"Align must be %1, %2, %3 on a bar at the %4 edge"_s.arg(
+                                   names[0].first, names[1].first, names[2].first, config::edgeName(bar.edge)));
     }
     return bar;
 }
@@ -314,6 +353,11 @@ bool config::isWidgetName(const QString &text)
 {
     static const QRegularExpression pattern(u"^([A-Za-z][A-Za-z0-9_-]*\\.)?[A-Za-z][A-Za-z0-9_-]*\\z"_s);
     return pattern.match(text).hasMatch();
+}
+
+QString config::edgeName(Qt::Edge edge)
+{
+    return std::ranges::find(EDGES, edge, &std::pair<QString, Qt::Edge>::second)->first;
 }
 
 YasbConfig config::validate(const YamlValue &yaml)

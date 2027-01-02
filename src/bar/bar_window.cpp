@@ -3,40 +3,14 @@
 #include "app/alerts.h"
 #include "bar/app_bars.h"
 #include "bar/auto_hide.h"
-#include "bar/bar_context.h"
 #include "bar/geometry.h"
 #include "bar/maximized.h"
-#include "bar/themes.h"
-#include "config/widget_files.h"
 #include "core/paths.h"
 
 #include <QDir>
-#include <QFileInfo>
-#include <QJSValue>
-#include <QQmlComponent>
 #include <QQmlEngine>
 #include <QScreen>
-
-namespace {
-
-constexpr int TRIM_DELAY = 0;
-
-UINT appBarEdge(const QString &edge)
-{
-    return edge == u"top"_s ? ABE_TOP : edge == u"bottom"_s ? ABE_BOTTOM : edge == u"left"_s ? ABE_LEFT : ABE_RIGHT;
-}
-
-// Whether a QML binding or handler is connected to the signal of this property
-bool isRead(const QObject *object, const char *signal)
-{
-    struct Access : QObject
-    {
-        using QObject::receivers;
-    };
-    return (object->*&Access::receivers)(signal) > 0;
-}
-
-} // namespace
+#include <QTimer>
 
 BarWindow::BarWindow(QQmlEngine *engine, const QString &name, QScreen *screen, const BarConfig &config,
                      const Revisions &revisions)
@@ -45,12 +19,9 @@ BarWindow::BarWindow(QQmlEngine *engine, const QString &name, QScreen *screen, c
     , m_screen(screen)
     , m_config(config)
     , m_revisions(revisions)
-    , m_animator(new BarAnimator(this))
+    , m_file(BarContent::layoutFile(config))
+    , m_animator(this)
 {
-    m_trim.setSingleShot(true);
-    m_trim.setInterval(TRIM_DELAY);
-    connect(&m_trim, &QTimer::timeout, engine, &QQmlEngine::trimComponentCache);
-
     Qt::WindowFlags flags = Qt::Tool | Qt::FramelessWindowHint;
     flags.setFlag(Qt::WindowStaysOnTopHint, config.alwaysOnTop);
     setFlags(flags);
@@ -59,8 +30,8 @@ BarWindow::BarWindow(QQmlEngine *engine, const QString &name, QScreen *screen, c
     setColor(Qt::transparent);
     connect(this, &QWindow::widthChanged, this, &BarWindow::fitItem);
     connect(this, &QWindow::heightChanged, this, &BarWindow::fitItem);
-    updateFile();
-    loadFirst();
+    if (QStringList errors; !loadContent(errors))
+        qCritical().noquote() << u"Bar %1: %2"_s.arg(name, errors.join(u'\n'));
 
     QQuickWindow::create();
     m_handle = reinterpret_cast<HWND>(winId());
@@ -75,127 +46,71 @@ BarWindow::BarWindow(QQmlEngine *engine, const QString &name, QScreen *screen, c
     if (hidesOnFullscreen() || config.reserveSpace)
         AppBars::instance()->add(this);
     updateAppBar();
-    if (config.autoHide == u"always"_s)
+    if (config.autoHide == BarConfig::AutoHide::Always)
         setAutoHide(true);
     maximizedChanged();
     connect(screen, &QScreen::geometryChanged, this, &BarWindow::screenChanged, Qt::QueuedConnection);
-    m_animator->show(true);
+    m_animator.show(true);
 }
 
 BarWindow::~BarWindow()
 {
     AppBars::instance()->remove(this);
-    if (m_followsMaximized)
-        MaximizedWindows::instance()->unfollow(this);
-    m_animator->stop();
-    delete m_autoHide;
-    m_autoHide = nullptr;
+    MaximizedWindows::instance()->unfollow(this);
+    m_animator.stop();
+    m_autoHide.reset();
     removeAppBar();
     delete m_backdrop;
     m_backdrop = nullptr;
-    // Prevents QML warnings from widgets while the bar is deleted
-    if (m_item != nullptr)
-        m_item->setParentItem(nullptr);
     // Windows also destroys the popup windows owned by this window, so Qt has to delete them first
-    delete m_item;
+    qDeleteAll(findChildren<BarContent *>(Qt::FindDirectChildrenOnly));
+    m_content.reset();
 }
 
-QString BarWindow::builtinFile()
+void BarWindow::showContent(std::unique_ptr<BarContent> content)
 {
-    return paths::qmlDir() + u"/Yasb/Bar/Bar.qml"_s;
-}
-
-void BarWindow::updateFile()
-{
-    const QString &layout = m_config.layout;
-    m_file = layout.isEmpty() || layout.compare(u"default"_s, Qt::CaseInsensitive) == 0
-                 ? builtinFile()
-                 : themes::configFile(layout, paths::layoutsDir());
-}
-
-BarWindow::Created BarWindow::create(const QString &path)
-{
-    if (!QFileInfo(path).isFile())
-        return {.errors = {u"%1 does not exist"_s.arg(QDir::toNativeSeparators(path))}};
-    auto context = std::make_unique<BarContext>(this);
-    QQmlComponent component(m_engine, m_revisions.url(path));
-    std::unique_ptr<QObject> created;
-    if (!component.isError())
-        created.reset(
-            component.createWithInitialProperties({{u"context"_s, QVariant::fromValue<QObject *>(context.get())}}));
-    QStringList errors;
-    for (const QQmlError &error : component.errors())
-        errors.append(error.toString());
-    auto *item = qobject_cast<QQuickItem *>(created.get());
-    if (errors.isEmpty() && (item == nullptr || !item->property("slotNames").isValid()))
-        errors.append(u"%1 is not a bar, its root must be Bar or BarBase from 'import Yasb.Bar'"_s.arg(
-            QDir::toNativeSeparators(path)));
-    if (!errors.isEmpty()) {
-        // The QML item uses the context, so it has to be deleted first
-        created.reset();
-        return {.errors = errors};
+    m_content.swap(content);
+    m_content->item()->setParentItem(contentItem());
+    if (m_config.length.unit == BarLength::Unit::Auto)
+        connect(m_content.get(), &BarContent::lengthChanged, this, &BarWindow::fitItem);
+    connect(m_content.get(), &BarContent::edgeRadiusChanged, this, &BarWindow::reposition);
+    connect(m_content.get(), &BarContent::backdropChanged, this, &BarWindow::fitBackdrop);
+    if (content) {
+        disconnect(content.get(), nullptr, this, nullptr);
+        content->item()->setParentItem(nullptr);
+        content->setParent(this);
+        content.release()->deleteLater();
     }
-    created.release();
-    return {item, context.release(), {}};
-}
-
-void BarWindow::showItem(const Created &created, const QString &path)
-{
-    QQuickItem *const oldItem = m_item;
-    BarContext *const oldContext = m_context;
-    m_item = created.item;
-    m_context = created.context;
-    m_shownFile = path;
-    m_item->setParentItem(contentItem());
-    if (m_config.length.unit == BarLength::Unit::Auto) {
-        connect(m_item, m_config.vertical() ? &QQuickItem::implicitHeightChanged : &QQuickItem::implicitWidthChanged,
-                this, &BarWindow::fitItem);
-    }
-    if (m_item->property("edgeRadius").isValid())
-        connect(m_item, SIGNAL(edgeRadiusChanged()), this, SLOT(repositionForEdge()));
-    connect(m_item, SIGNAL(backdropShapesChanged()), this, SLOT(fitBackdrop()));
-    connect(m_item, SIGNAL(backdropPathChanged()), this, SLOT(fitBackdrop()));
-    if (oldItem != nullptr) {
-        disconnect(oldItem, nullptr, this, nullptr);
-        oldItem->setParentItem(nullptr);
-        oldItem->deleteLater();
-    }
-    if (oldContext != nullptr)
-        oldContext->deleteLater();
-    m_trim.start();
+    QTimer::singleShot(0, m_engine, &QQmlEngine::trimComponentCache);
     warnAboutMissingSlots();
     followMaximized();
 }
 
-void BarWindow::loadFirst()
+bool BarWindow::loadContent(QStringList &errors)
 {
-    Created created = create(m_file);
-    QString path = m_file;
-    if (created.item == nullptr && m_file != builtinFile()) {
-        const QString details = created.errors.join(u'\n');
-        qCritical().noquote() << u"Bar %1 could not load %2, using the built-in bar:\n%3"_s.arg(m_name, m_file,
-                                                                                                details);
-        showAlert(u"Failed to load the layout of bar '%1'"_s.arg(m_name),
-                  u"YASB is showing its built-in bar instead."_s, details);
-        path = builtinFile();
-        created = create(path);
+    const QString builtin = BarContent::builtinLayout();
+    std::unique_ptr<BarContent> content = BarContent::load(this, m_file, errors);
+    if (!content && !showsItsFile() && m_file != builtin) {
+        if (!m_content) {
+            const QString details = errors.join(u'\n');
+            qCritical().noquote() << u"Bar %1 could not load %2, using the built-in bar:\n%3"_s.arg(m_name, m_file,
+                                                                                                    details);
+            showAlert(u"Failed to load the layout of bar '%1'"_s.arg(m_name),
+                      u"YASB is showing its built-in bar instead."_s, details);
+        }
+        QStringList builtinErrors;
+        content = BarContent::load(this, builtin, builtinErrors);
+        errors += builtinErrors;
     }
-    for (const QString &error : std::as_const(created.errors))
-        qCritical().noquote() << u"Bar %1: %2"_s.arg(m_name, error);
-    if (created.item != nullptr)
-        showItem(created, path);
+    if (!content)
+        return false;
+    showContent(std::move(content));
+    return true;
 }
 
 bool BarWindow::rebuild()
 {
-    Created created = create(m_file);
-    const QStringList errors = created.errors;
-    QString path = m_file;
-    if (created.item == nullptr && m_shownFile == builtinFile() && m_file != builtinFile()) {
-        path = builtinFile();
-        created = create(path);
-    }
-    if (created.item == nullptr) {
+    if (QStringList errors; !loadContent(errors)) {
         const QString details = errors.join(u'\n');
         qCritical().noquote() << u"Bar %1 kept its current content, %2 could not be loaded:\n%3"_s.arg(m_name, m_file,
                                                                                                        details);
@@ -203,17 +118,16 @@ bool BarWindow::rebuild()
                   u"The bar keeps the version it shows now."_s, details);
         return false;
     }
-    showItem(created, path);
     reposition();
-    qInfo().noquote() << u"Bar %1 reloaded %2"_s.arg(m_name, QDir::toNativeSeparators(path));
+    qInfo().noquote() << u"Bar %1 reloaded %2"_s.arg(m_name, QDir::toNativeSeparators(m_content->layout()));
     return true;
 }
 
 bool BarWindow::reload(const QSet<QString> &changed)
 {
-    if (m_context != nullptr && !changed.contains(paths::key(m_file)) && !changed.intersects(m_context->widgetKeys())
-        && !widgetFilesChanged()) {
-        m_context->updateTheme();
+    if (m_content && !changed.contains(paths::key(m_file)) && !m_content->usesWidget(changed)
+        && !m_content->widgetFilesChanged()) {
+        m_content->loadTheme();
         reposition();
         qInfo().noquote() << u"Bar %1 reloaded its theme"_s.arg(m_name);
         return false;
@@ -232,53 +146,38 @@ void BarWindow::applyConfig(const BarConfig &config)
 bool BarWindow::uses(const QSet<QString> &keys) const
 {
     return keys.contains(paths::key(m_file))
-           || (m_context != nullptr
-               && (keys.contains(m_context->themeKey()) || keys.intersects(m_context->widgetKeys())));
+           || (m_content && (m_content->usesTheme(keys) || m_content->usesWidget(keys)));
 }
 
 bool BarWindow::widgetFilesChanged() const
 {
-    if (m_context == nullptr)
-        return false;
-    QSet<QString> current;
-    for (const QList<WidgetFile> &files : widgets::ofBar(m_config)) {
-        for (const WidgetFile &file : files)
-            current.insert(paths::key(file.path));
-    }
-    return current != m_context->widgetKeys();
+    return m_content && m_content->widgetFilesChanged();
 }
 
 void BarWindow::warnAboutMissingSlots() const
 {
-    const QStringList slotNames = m_item->property("slotNames").toStringList();
+    const QStringList slotNames = m_content->slotNames();
     for (const auto &[slot, names] : m_config.widgets) {
-        if (!slotNames.contains(slot))
+        if (!names.isEmpty() && !slotNames.contains(slot))
             qWarning().noquote() << u"Bar %1 has no slot '%2' in %3, so its widgets are not shown: %4"_s.arg(
-                m_name, slot, QDir::toNativeSeparators(m_shownFile), names.join(u", "_s));
+                m_name, slot, QDir::toNativeSeparators(m_content->layout()), names.join(u", "_s));
     }
-}
-
-int BarWindow::contentLength() const
-{
-    if (!m_item)
-        return 0;
-    return qCeil(m_config.vertical() ? m_item->implicitHeight() : m_item->implicitWidth());
 }
 
 bool BarWindow::fitsContent() const
 {
     // Island bars always use the full length of the screen edge, so auto is ignored
-    return m_config.length.unit == BarLength::Unit::Auto && (!m_item || !m_item->property("edgeRadius").isValid());
+    return m_config.length.unit == BarLength::Unit::Auto && (!m_content || !m_content->edgeRadius());
 }
 
 int BarWindow::edgeOverhang(const QRect &bar, const QRect &screen) const
 {
     // The curves at the ends of an island must not reserve screen space if the bar has an automatic length
-    if (fitsContent() || !m_item)
+    if (fitsContent() || !m_content)
         return 0;
     const bool spans = m_config.vertical() ? bar.top() == screen.top() && bar.height() == screen.height()
                                            : bar.left() == screen.left() && bar.width() == screen.width();
-    return spans ? qCeil(m_item->property("edgeRadius").toReal()) : 0;
+    return spans ? qCeil(m_content->edgeRadius().value_or(0)) : 0;
 }
 
 void BarWindow::reposition()
@@ -288,42 +187,35 @@ void BarWindow::reposition()
     // not be resized or moved while the bar slides or its content changes.
     const int length = m_config.length.unit == BarLength::Unit::Auto
                            ? (m_config.vertical() ? screen.height() : screen.width())
-                           : contentLength();
-    QRect geometry = barGeometry(m_config, screen, barLength(m_config, screen, length));
-    m_overhang = edgeOverhang(geometry, screen);
-    if (m_config.edge == u"top"_s)
-        geometry.adjust(0, 0, 0, m_overhang);
-    else if (m_config.edge == u"bottom"_s)
-        geometry.adjust(0, -m_overhang, 0, 0);
-    else if (m_config.edge == u"left"_s)
-        geometry.adjust(0, 0, m_overhang, 0);
-    else
-        geometry.adjust(-m_overhang, 0, 0, 0);
-    setGeometry(geometry);
+                           : (m_content ? m_content->length() : 0);
+    const QRect bar = barGeometry(m_config, screen, barLength(m_config, screen, length));
+    m_overhang = edgeOverhang(bar, screen);
+    setGeometry(withCurves(bar, m_config.edge, m_overhang));
     fitItem();
     updateMask();
 }
 
 void BarWindow::fitItem()
 {
-    if (!m_item)
+    if (!m_content)
         return;
+    QQuickItem *const item = m_content->item();
     const bool vertical = m_config.vertical();
     const int available = vertical ? height() : width();
     int length = available, offset = 0;
     if (fitsContent()) {
-        length = std::max(0, std::min(contentLength(), available));
-        if (m_config.align == u"center"_s)
+        length = std::max(0, std::min(m_content->length(), available));
+        if (m_config.align == BarConfig::Align::Center)
             offset = (available - length) / 2;
-        else if (m_config.align == u"right"_s || m_config.align == u"bottom"_s)
+        else if (m_config.align == BarConfig::Align::End)
             offset = available - length;
     }
     if (vertical) {
-        m_item->setPosition(QPointF(m_config.edge == u"right"_s ? m_overhang : 0, offset));
-        m_item->setSize(QSizeF(std::max(0, width() - m_overhang), length));
+        item->setPosition(QPointF(m_config.edge == Qt::RightEdge ? m_overhang : 0, offset));
+        item->setSize(QSizeF(std::max(0, width() - m_overhang), length));
     } else {
-        m_item->setPosition(QPointF(offset, m_config.edge == u"bottom"_s ? m_overhang : 0));
-        m_item->setSize(QSizeF(length, std::max(0, height() - m_overhang)));
+        item->setPosition(QPointF(offset, m_config.edge == Qt::BottomEdge ? m_overhang : 0));
+        item->setSize(QSizeF(length, std::max(0, height() - m_overhang)));
     }
     fitBackdrop();
     if (m_overhang > 0)
@@ -332,56 +224,20 @@ void BarWindow::fitItem()
 
 void BarWindow::fitBackdrop()
 {
-    if (m_backdrop == nullptr || !m_item)
+    if (m_backdrop == nullptr || !m_content)
         return;
-    QVariant value = m_item->property("backdropShapes");
-    if (value.canConvert<QJSValue>())
-        value = value.value<QJSValue>().toVariant();
-    QList<win::BackdropShape> shapes;
-    bool valid = value.typeId() == QMetaType::QVariantList;
-    for (const QVariant &entry : value.toList()) {
-        const QVariantMap map = entry.toMap();
-        qreal numbers[5];
-        static const QString keys[] = {u"x"_s, u"y"_s, u"width"_s, u"height"_s, u"radius"_s};
-        for (int index = 0; index < 5 && valid; ++index) {
-            const QVariant number = map.value(keys[index]);
-            numbers[index] = number.toReal(&valid);
-        }
-        if (!valid)
-            break;
-        shapes.append({QRectF(numbers[0], numbers[1], numbers[2], numbers[3]), numbers[4]});
-    }
-    if (!valid) {
+    const auto shapes = m_content->backdropShapes();
+    if (!shapes)
         qWarning().noquote() << u"Bar %1 has invalid backdropShapes, so it has no blur"_s.arg(m_name);
-        shapes.clear();
-    }
-    m_backdrop->setShapes(QRectF(m_item->position(), m_item->size()), shapes,
-                          m_item->property("backdropPath").toString());
+    const QQuickItem *const item = m_content->item();
+    m_backdrop->setShapes(QRectF(item->position(), item->size()), shapes.value_or(QList<win::BackdropShape>()),
+                          m_content->backdropPath());
 }
 
 void BarWindow::updateMask()
 {
-    if (m_overhang == 0) {
-        if (!mask().isEmpty())
-            setMask(QRegion());
-        return;
-    }
-    // Transparent pixels of this window still receive clicks. Exclude the area next to the bar that only exists for the
-    // curves, except for the two corners that contain them.
-    const int size = m_overhang;
-    const QString &edge = m_config.edge;
-    QRegion region;
-    if (m_config.vertical()) {
-        const int strip = edge == u"right"_s ? 0 : width() - size;
-        region = QRegion(edge == u"right"_s ? size : 0, 0, width() - size, height());
-        region += QRect(strip, 0, size, size);
-        region += QRect(strip, height() - size, size, size);
-    } else {
-        const int strip = edge == u"bottom"_s ? 0 : height() - size;
-        region = QRegion(0, edge == u"bottom"_s ? size : 0, width(), height() - size);
-        region += QRect(0, strip, size, size);
-        region += QRect(width() - size, strip, size, size);
-    }
+    // Transparent pixels of this window still receive clicks, so leave out the area that only exists for the curves
+    const QRegion region = m_overhang > 0 ? clickableRegion(size(), m_config.edge, m_overhang) : QRegion();
     if (region != mask())
         setMask(region);
 }
@@ -391,15 +247,15 @@ void BarWindow::screenChanged()
     reposition();
     if (hasAppBar())
         updateAppBar();
-    if (m_autoHide != nullptr)
+    if (m_autoHide)
         m_autoHide->placeZone();
     maximizedChanged();
 }
 
 void BarWindow::followMaximized()
 {
-    const bool wanted = (m_config.autoHide == u"maximized"_s && !m_config.reserveSpace)
-                        || isRead(m_item, SIGNAL(hasMaximizedWindowChanged()));
+    const bool wanted = (m_config.autoHide == BarConfig::AutoHide::Maximized && !m_config.reserveSpace)
+                        || m_content->readsMaximizedWindow();
     MaximizedWindows *const windows = MaximizedWindows::instance();
     if (wanted && !m_followsMaximized) {
         connect(windows, &MaximizedWindows::changed, this, &BarWindow::maximizedChanged);
@@ -417,17 +273,17 @@ void BarWindow::maximizedChanged()
     // Use the nearest monitor, because the bar can be outside of its screen while it slides
     const bool maximized = m_followsMaximized && m_handle != nullptr
                            && MaximizedWindows::instance()->isOn(MonitorFromWindow(m_handle, MONITOR_DEFAULTTONEAREST));
-    if (m_item && m_item->property("hasMaximizedWindow").toBool() != maximized)
-        m_item->setProperty("hasMaximizedWindow", maximized);
+    if (m_content)
+        m_content->setHasMaximizedWindow(maximized);
     if (maximized == m_hasMaximized)
         return;
     m_hasMaximized = maximized;
-    if (m_config.autoHide != u"maximized"_s || m_config.reserveSpace)
+    if (m_config.autoHide != BarConfig::AutoHide::Maximized || m_config.reserveSpace)
         return;
     if (maximized) {
-        m_hidByItself = m_autoHide != nullptr;
+        m_hadAutoHide = m_autoHide != nullptr;
         setAutoHide(true);
-    } else if (!m_hidByItself) {
+    } else if (!m_hadAutoHide) {
         setAutoHide(false);
     }
 }
@@ -438,23 +294,22 @@ void BarWindow::setAutoHide(bool enabled)
         return;
     if (enabled) {
         removeAppBar();
-        m_autoHide = new AutoHide(this);
+        m_autoHide = std::make_unique<AutoHide>(this);
     } else {
-        delete m_autoHide;
-        m_autoHide = nullptr;
+        m_autoHide.reset();
         updateAppBar();
-        if (!isVisible())
+        if (!m_animator.isShown())
             showBar();
     }
-    if (m_context != nullptr)
-        emit m_context->autoHideChanged();
+    if (m_content)
+        emit m_content->context()->autoHideChanged();
 }
 
 void BarWindow::updateAppBar()
 {
     const BarMargin &margin = m_config.margin;
     const int across = m_config.vertical() ? margin.left + margin.right : margin.top + margin.bottom;
-    m_appBar.add(m_handle, appBarEdge(m_config.edge), m_config.thickness + across, m_screen, m_config.reserveSpace,
+    m_appBar.add(m_handle, m_config.edge, m_config.thickness + across, m_screen, m_config.reserveSpace,
                  m_config.alwaysOnTop);
     qInfo().noquote() << u"Bar %1 is on screen %2 [thickness %3px, scale %4]"_s.arg(m_name, m_screen->name())
                              .arg(m_config.thickness)
@@ -473,18 +328,18 @@ void BarWindow::reclaimSpace()
 
 void BarWindow::showBar()
 {
-    m_animator->show();
+    m_animator.show();
 }
 
 void BarWindow::hideBar()
 {
-    m_animator->hide();
+    m_animator.hide();
 }
 
-void BarWindow::runAction(const QString &action)
+void BarWindow::runAction(BarAction action)
 {
     const bool managesSpace = m_config.reserveSpace && m_autoHide == nullptr;
-    if (action == u"show"_s || (action == u"toggle"_s && !isVisible())) {
+    if (action == BarAction::Show || (action == BarAction::Toggle && !m_animator.isShown())) {
         showBar();
         if (managesSpace && !hasAppBar())
             updateAppBar();

@@ -34,8 +34,7 @@ bool belongsTo(const QWindow *window, const QWindow *bar)
 } // namespace
 
 AutoHide::AutoHide(BarWindow *bar)
-    : QObject(bar)
-    , m_bar(bar)
+    : m_bar(bar)
     , m_zone(std::make_unique<QWindow>())
 {
     m_zone->setFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus
@@ -58,12 +57,12 @@ void AutoHide::placeZone()
     if (screen == nullptr)
         return;
     QRect zone = screen->geometry();
-    const QString &edge = m_bar->config().edge;
-    if (edge == u"top"_s)
+    const Qt::Edge edge = m_bar->config().edge;
+    if (edge == Qt::TopEdge)
         zone.setHeight(1);
-    else if (edge == u"bottom"_s)
+    else if (edge == Qt::BottomEdge)
         zone.setTop(zone.bottom());
-    else if (edge == u"left"_s)
+    else if (edge == Qt::LeftEdge)
         zone.setWidth(1);
     else
         zone.setLeft(zone.right());
@@ -119,12 +118,12 @@ bool AutoHide::isBetweenBarAndEdge(const QPoint &cursor) const
         return false;
     const QRect area = screen->geometry(), bar = m_bar->geometry();
     QRect gap = area;
-    const QString &edge = m_bar->config().edge;
-    if (edge == u"top"_s)
+    const Qt::Edge edge = m_bar->config().edge;
+    if (edge == Qt::TopEdge)
         gap.setBottom(bar.top());
-    else if (edge == u"bottom"_s)
+    else if (edge == Qt::BottomEdge)
         gap.setTop(bar.bottom());
-    else if (edge == u"left"_s)
+    else if (edge == Qt::LeftEdge)
         gap.setRight(bar.left());
     else
         gap.setLeft(bar.right());

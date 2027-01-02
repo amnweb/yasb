@@ -92,6 +92,8 @@ private Q_SLOTS:
         QTest::newRow("right") << "edge: right"_ba << QRect(3802, 240, 30, 600);
         QTest::newRow("align left") << "align: left"_ba << QRect(1928, 4, 600, 30);
         QTest::newRow("align right") << "align: right"_ba << QRect(3232, 4, 600, 30);
+        QTest::newRow("align top") << "edge: left, align: top"_ba << QRect(1928, 4, 30, 600);
+        QTest::newRow("align bottom") << "edge: left, align: bottom"_ba << QRect(1928, 476, 30, 600);
     }
 
     void sitsOnItsEdge()
@@ -180,6 +182,50 @@ private Q_SLOTS:
         m_manager.reset();
     }
 
+    void theThemeOutlivesWhatAWidgetClosesWithTheBar()
+    {
+        m_home->config(u"widgets/note/qmldir"_s, "singleton Panels Panels.qml\n");
+        m_home->config(u"widgets/note/Panels.qml"_s,
+                       "pragma Singleton\n"
+                       "import QtQuick\n"
+                       "QtObject {\n"
+                       "    id: panels\n"
+                       "    property Component panel: QtObject {\n"
+                       "        property QtObject theme: null\n"
+                       "        property color text: theme.colors.text\n"
+                       "    }\n"
+                       "    function open(theme) { return panel.createObject(panels, {theme: theme}) }\n"
+                       "}");
+        m_home->widget(u"note"_s, "import QtQuick\n"
+                                  "Item {\n"
+                                  "    property Item bar: null\n"
+                                  "    property QtObject panel: null\n"
+                                  "    Component.onCompleted: panel = Panels.open(bar.theme)\n"
+                                  "    Component.onDestruction: panel.destroy()\n"
+                                  "}");
+        const BarWindow *bar = show("{widgets: {left: [note]}}");
+        QTRY_VERIFY(testkit::findWidget(bar->item(), u"note"_s));
+        QVERIFY(testkit::findWidget(bar->item(), u"note"_s)->property("panel").value<QObject *>());
+        const QPointer<QObject> theme = bar->context()->theme();
+        testkit::failOnWarnings();
+        m_manager.reset();
+        QVERIFY(!theme);
+    }
+
+    void replacedContentIsDeletedBeforeItsBar()
+    {
+        BarWindow *bar = show("{}");
+        QStringList deleted;
+        connect(bar, &QObject::destroyed, this, [&] { deleted.append(u"bar"_s); });
+        connect(bar->item(), &QObject::destroyed, this, [&] { deleted.append(u"replaced layout"_s); });
+        const BarConfig config = bar->config();
+        bar->applyConfig(config);
+        connect(bar->item(), &QObject::destroyed, this, [&] { deleted.append(u"layout"_s); });
+        m_manager.reset();
+        QCOMPARE(deleted.size(), 3);
+        QCOMPARE(deleted.last(), u"bar"_s);
+    }
+
     void aWidgetThatNoLongerFitsIsLeftOut()
     {
         m_home->widget(u"Clock"_s, "import QtQuick\nText {}");
@@ -242,10 +288,10 @@ private Q_SLOTS:
         QTRY_VERIFY(bar->isVisible());
         QTRY_COMPARE(bar->opacity(), 1);
         const QRect resting = bar->geometry();
-        m_manager->runAction(u"hide"_s, u"another screen"_s);
+        m_manager->runAction(BarAction::Hide, u"another screen"_s);
         QTest::qWait(50);
         QVERIFY(bar->isVisible());
-        m_manager->runAction(u"toggle"_s, bar->targetScreen()->name());
+        m_manager->runAction(BarAction::Toggle, bar->targetScreen()->name());
         QTRY_VERIFY(!bar->isVisible());
         // If the bar is toggled during its animation, the last call wins
         bar->showBar();
@@ -254,6 +300,46 @@ private Q_SLOTS:
         QTRY_VERIFY(bar->isVisible());
         QTRY_COMPARE(bar->opacity(), 1);
         QTRY_COMPARE(bar->geometry(), resting);
+    }
+
+    void aSecondToggleShowsTheBarAgain_data() { hidesAndShowsWithEachAnimation_data(); }
+
+    void aSecondToggleShowsTheBarAgain()
+    {
+        QFETCH(const QByteArray, type);
+        BarWindow *bar = show("{animation: {type: " + type + ", duration: 50}}");
+        QTRY_COMPARE(bar->opacity(), 1);
+        QTest::qWait(80);
+        bar->runAction(BarAction::Toggle);
+        bar->runAction(BarAction::Toggle);
+        QTest::qWait(200);
+        QVERIFY(bar->isVisible());
+        bar->runAction(BarAction::Toggle);
+        bar->runAction(BarAction::Toggle);
+        bar->runAction(BarAction::Toggle);
+        QTest::qWait(250);
+        QVERIFY(!bar->isVisible());
+    }
+
+    void autoHideOffShowsTheBar_data() { hidesAndShowsWithEachAnimation_data(); }
+
+    void autoHideOffShowsTheBar()
+    {
+        QFETCH(const QByteArray, type);
+        BarWindow *bar = show("{auto_hide: always, animation: {type: " + type + ", duration: 50}}");
+        QTRY_COMPARE(bar->opacity(), 1);
+        QTest::qWait(80);
+        bar->hideBar();
+        bar->context()->setAutoHide(false);
+        QTest::qWait(200);
+        QVERIFY(bar->isVisible());
+    }
+
+    void onlyUsedSlotsAreReportedAsMissing()
+    {
+        QTest::failOnWarning(QRegularExpression(u"has no slot 'empty'"_s));
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"has no slot 'used'"_s));
+        show("{widgets: {empty: [], used: [Clock]}}");
     }
 
     void autoHideSwitchesFromQml()

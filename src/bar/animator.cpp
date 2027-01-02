@@ -7,21 +7,24 @@
 #include <QGuiApplication>
 #include <QScreen>
 
-BarAnimator::BarAnimator(BarWindow *bar)
-    : QObject(bar)
-    , m_bar(bar)
-{
-}
+using Type = BarAnimation::Type;
 
-bool BarAnimator::isRunning() const
+BarAnimator::BarAnimator(BarWindow *bar)
+    : m_bar(bar)
 {
-    return m_animation != nullptr && m_animation->state() == QPropertyAnimation::Running;
+    m_animation.setTargetObject(bar);
+    connect(&m_animation, &QPropertyAnimation::finished, this, [this] {
+        if (m_showing)
+            shown();
+        else
+            hidden();
+    });
 }
 
 void BarAnimator::show(bool first)
 {
-    const QString &type = m_bar->config().animation.type;
-    if (type == u"none"_s) {
+    const Type type = m_bar->config().animation.type;
+    if (type == Type::None) {
         m_bar->show();
         return;
     }
@@ -32,7 +35,7 @@ void BarAnimator::show(bool first)
     if (m_bar->isVisible())
         return;
     m_pending = Pending::None;
-    if (first || type == u"fade"_s)
+    if (first || type == Type::Fade)
         fade(true);
     else
         slide(true);
@@ -40,8 +43,8 @@ void BarAnimator::show(bool first)
 
 void BarAnimator::hide()
 {
-    const QString &type = m_bar->config().animation.type;
-    if (type == u"none"_s) {
+    const Type type = m_bar->config().animation.type;
+    if (type == Type::None) {
         m_bar->hide();
         return;
     }
@@ -50,7 +53,7 @@ void BarAnimator::hide()
         return;
     }
     m_pending = Pending::None;
-    if (type == u"fade"_s)
+    if (type == Type::Fade)
         fade(false);
     else
         slide(false);
@@ -59,19 +62,24 @@ void BarAnimator::hide()
 void BarAnimator::stop()
 {
     m_pending = Pending::None;
-    delete m_animation;
-    m_animation = nullptr;
+    m_animation.stop();
+}
+
+bool BarAnimator::isShown() const
+{
+    if (!isRunning())
+        return m_bar->isVisible();
+    return m_pending == Pending::None ? m_showing : m_pending == Pending::Show;
 }
 
 void BarAnimator::start(const QByteArray &property, const QVariant &from, const QVariant &to, bool show)
 {
-    delete m_animation;
-    m_animation = new QPropertyAnimation(m_bar, property, this);
-    m_animation->setDuration(m_bar->config().animation.duration);
-    m_animation->setStartValue(from);
-    m_animation->setEndValue(to);
-    m_animation->setEasingCurve(show ? QEasingCurve::OutQuad : QEasingCurve::InQuad);
-    connect(m_animation, &QPropertyAnimation::finished, this, show ? &BarAnimator::shown : &BarAnimator::hidden);
+    m_showing = show;
+    m_animation.setPropertyName(property);
+    m_animation.setDuration(m_bar->config().animation.duration);
+    m_animation.setStartValue(from);
+    m_animation.setEndValue(to);
+    m_animation.setEasingCurve(show ? QEasingCurve::OutQuad : QEasingCurve::InQuad);
 }
 
 void BarAnimator::fade(bool show)
@@ -81,7 +89,7 @@ void BarAnimator::fade(bool show)
         m_bar->setOpacity(0);
         m_bar->show();
     }
-    m_animation->start();
+    m_animation.start();
 }
 
 void BarAnimator::slide(bool show)
@@ -94,13 +102,13 @@ void BarAnimator::slide(bool show)
         return;
     }
     const QRect area = screen->geometry();
-    const QString &edge = m_bar->config().edge;
+    const Qt::Edge edge = m_bar->config().edge;
     QRect hidden = resting;
-    if (edge == u"top"_s)
+    if (edge == Qt::TopEdge)
         hidden.moveTop(area.y() - resting.height());
-    else if (edge == u"bottom"_s)
+    else if (edge == Qt::BottomEdge)
         hidden.moveTop(area.y() + area.height());
-    else if (edge == u"left"_s)
+    else if (edge == Qt::LeftEdge)
         hidden.moveLeft(area.x() - resting.width());
     else
         hidden.moveLeft(area.x() + area.width());
@@ -116,15 +124,13 @@ void BarAnimator::slide(bool show)
     if (show)
         m_bar->setPosition(hidden.topLeft());
     start(vertical ? "x"_ba : "y"_ba, vertical ? from.x() : from.y(), vertical ? to.x() : to.y(), show);
-    m_animation->start();
+    m_animation.start();
     if (show && !m_bar->isVisible())
         m_bar->show();
 }
 
 void BarAnimator::shown()
 {
-    m_animation->deleteLater();
-    m_animation = nullptr;
     m_bar->reposition();
     runPending();
     if (AutoHide *autoHide = m_bar->autoHide()) {
@@ -136,8 +142,6 @@ void BarAnimator::shown()
 
 void BarAnimator::hidden()
 {
-    m_animation->deleteLater();
-    m_animation = nullptr;
     m_bar->hide();
     m_bar->setOpacity(1);
     m_bar->reposition();

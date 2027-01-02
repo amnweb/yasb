@@ -21,8 +21,9 @@ struct BarMargin
 
 struct BarAnimation
 {
-    // none, slide or fade
-    QString type = u"slide"_s;
+    enum class Type { None, Slide, Fade };
+
+    Type type = Type::Slide;
     int duration = 200;
 
     bool operator==(const BarAnimation &) const = default;
@@ -40,29 +41,30 @@ struct BarLength
 
 struct BarConfig
 {
+    // Start is the left end of a horizontal bar and the top end of a vertical one
+    enum class Align { Start, Center, End };
+    enum class AutoHide { Never, Always, Maximized };
+
     bool enabled = true;
     // Empty for the default layout or theme
     QString layout;
     QString theme;
     QStringList screens = {u"*"_s};
-    // top, bottom, left or right
-    QString edge = u"top"_s;
-    // left, center or right. For vertical bars: top, center or bottom.
-    QString align = u"center"_s;
+    Qt::Edge edge = Qt::TopEdge;
+    Align align = Align::Center;
     BarLength length;
     int thickness = 40;
     BarMargin margin;
     bool reserveSpace = false;
     bool alwaysOnTop = false;
     bool hideOnFullscreen = false;
-    // never, always or maximized
-    QString autoHide = u"never"_s;
+    AutoHide autoHide = AutoHide::Never;
     bool backdrop = false;
     BarAnimation animation;
     // The slots and their widgets, in the same order as in config.yaml
     QList<std::pair<QString, QStringList>> widgets;
 
-    bool vertical() const { return edge == u"left"_s || edge == u"right"_s; }
+    bool vertical() const { return edge == Qt::LeftEdge || edge == Qt::RightEdge; }
     bool operator==(const BarConfig &) const = default;
 };
 
@@ -95,5 +97,8 @@ YasbConfig load();
 
 // Whether text is a valid widget name: letters, digits, _ and -, with an optional namespace and a dot in front
 bool isWidgetName(const QString &text);
+
+// The name of an edge in config.yaml
+QString edgeName(Qt::Edge edge);
 
 } // namespace config

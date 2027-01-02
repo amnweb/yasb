@@ -1,20 +1,21 @@
 #pragma once
 
 #include "bar/animator.h"
+#include "bar/bar_content.h"
 #include "bar/revisions.h"
 #include "config/config.h"
 #include "win/window/app_bar.h"
 #include "win/window/composition.h"
 
-#include <QPointer>
-#include <QQuickItem>
 #include <QQuickWindow>
 #include <QSet>
-#include <QTimer>
+
+#include <memory>
 
 class AutoHide;
-class BarContext;
 class QQmlEngine;
+
+enum class BarAction { Show, Hide, Toggle };
 
 // The window of a bar on one screen
 class BarWindow : public QQuickWindow
@@ -26,20 +27,19 @@ public:
               const Revisions &revisions);
     ~BarWindow() override;
 
-    static QString builtinFile();
-
     const QString &name() const { return m_name; }
     const BarConfig &config() const { return m_config; }
     const Revisions &revisions() const { return m_revisions; }
     QQmlEngine *engine() const { return m_engine; }
     QScreen *targetScreen() const { return m_screen; }
     HWND handle() const { return m_handle; }
-    BarContext *context() const { return m_context; }
-    // The root item of the bar. Only null if even YASB's default layout can't be loaded.
-    QQuickItem *item() const { return m_item; }
+    // Only null if even YASB's default layout can't be loaded
+    BarContent *content() const { return m_content.get(); }
+    QQuickItem *item() const { return m_content ? m_content->item() : nullptr; }
+    BarContext *context() const { return m_content ? m_content->context() : nullptr; }
     // The layout file from the config. If it can't be loaded, the bar shows the default layout instead.
     const QString &file() const { return m_file; }
-    bool showsItsFile() const { return m_item && m_shownFile == m_file; }
+    bool showsItsFile() const { return m_content && m_content->layout() == m_file; }
 
     void applyConfig(const BarConfig &config);
     // Reloads the bar if it uses one of the changed files, and returns whether it did. If only the theme has changed,
@@ -51,11 +51,10 @@ public:
     void reposition();
     void showBar();
     void hideBar();
-    // Runs the show, hide or toggle command of yasbc
-    void runAction(const QString &action);
+    void runAction(BarAction action);
 
     // Null if auto-hide is off
-    AutoHide *autoHide() const { return m_autoHide; }
+    AutoHide *autoHide() const { return m_autoHide.get(); }
     void setAutoHide(bool enabled);
 
     bool hidesOnFullscreen() const { return m_config.hideOnFullscreen && m_config.alwaysOnTop; }
@@ -72,27 +71,16 @@ Q_SIGNALS:
 protected:
     void mousePressEvent(QMouseEvent *event) override;
 
-private Q_SLOTS:
+private:
     void fitItem();
     void fitBackdrop();
-    void repositionForEdge() { reposition(); }
-
-private:
-    struct Created
-    {
-        QQuickItem *item = nullptr;
-        BarContext *context = nullptr;
-        QStringList errors;
-    };
-
-    Created create(const QString &path);
-    void showItem(const Created &created, const QString &path);
-    void loadFirst();
+    void showContent(std::unique_ptr<BarContent> content);
+    // Loads the layout from the config, or the built-in one if the bar has no version of its layout to keep. Returns
+    // false and the errors if nothing could be loaded.
+    bool loadContent(QStringList &errors);
     bool rebuild();
-    void updateFile();
     void updateMask();
     void warnAboutMissingSlots() const;
-    int contentLength() const;
     bool fitsContent() const;
     int edgeOverhang(const QRect &bar, const QRect &screen) const;
     void screenChanged();
@@ -104,19 +92,17 @@ private:
     QScreen *m_screen;
     BarConfig m_config;
     const Revisions &m_revisions;
-    QTimer m_trim;
     QString m_file;
-    QString m_shownFile;
-    QPointer<QQuickItem> m_item;
-    BarContext *m_context = nullptr;
+    std::unique_ptr<BarContent> m_content;
     HWND m_handle = nullptr;
     // How far the window extends beyond the bar to make room for the curves
     int m_overhang = 0;
     win::AppBar m_appBar;
     win::BackdropWindow *m_backdrop = nullptr;
-    BarAnimator *m_animator = nullptr;
-    AutoHide *m_autoHide = nullptr;
+    BarAnimator m_animator;
+    std::unique_ptr<AutoHide> m_autoHide;
     bool m_followsMaximized = false;
     bool m_hasMaximized = false;
-    bool m_hidByItself = false;
+    // Whether auto-hide was already on before a window was maximized
+    bool m_hadAutoHide = false;
 };

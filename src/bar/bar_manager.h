@@ -9,7 +9,11 @@
 #include <QSet>
 #include <QTimer>
 
+#include <memory>
+#include <vector>
+
 class BarWindow;
+enum class BarAction;
 class QQmlEngine;
 class QScreen;
 
@@ -23,7 +27,7 @@ public:
     ~BarManager() override;
 
     void createBars();
-    const QList<BarWindow *> &bars() const { return m_bars; }
+    QList<BarWindow *> bars() const;
     QQmlEngine *engine() const { return m_engine; }
     WidgetHotkeys &hotkeys() { return m_hotkeys; }
 
@@ -36,7 +40,7 @@ public:
     void reloadConfig();
     void fileChanged(const QString &path);
     // Shows, hides or toggles all bars, or only the bars on one screen
-    void runAction(const QString &action, const QString &screen);
+    void runAction(BarAction action, const QString &screen);
 
     // The monitors that were assigned to a different display device. Monitors that were connected or disconnected are
     // not included.
@@ -59,7 +63,7 @@ private:
 
     YasbConfig m_config;
     QQmlEngine *m_engine;
-    QList<BarWindow *> m_bars;
+    std::vector<std::unique_ptr<BarWindow>> m_bars;
     Revisions m_revisions;
     WidgetHotkeys m_hotkeys;
     QSet<QString> m_changedFiles;

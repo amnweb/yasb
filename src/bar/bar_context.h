@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QObject>
-#include <QSet>
 #include <QVariantMap>
 #include <QtQmlIntegration/qqmlintegration.h>
 
@@ -25,20 +24,17 @@ public:
 
     QString name() const;
     QObject *theme() const { return m_theme; }
+    void setTheme(QObject *theme);
     QString screenName() const;
     QString edge() const;
     // The widgets of each slot, as maps with name and url
     QVariantMap widgets() const { return m_widgets; }
+    void setWidgets(const QVariantMap &widgets) { m_widgets = widgets; }
     bool autoHide() const;
     void setAutoHide(bool enabled);
 
     Q_INVOKABLE void reload();
     Q_INVOKABLE void exit();
-
-    // Loads the theme of the bar, or reloads it after its file has changed
-    void updateTheme();
-    const QSet<QString> &widgetKeys() const { return m_widgetKeys; }
-    const QString &themeKey() const { return m_themeKey; }
 
 Q_SIGNALS:
     void autoHideChanged();
@@ -47,7 +43,5 @@ Q_SIGNALS:
 private:
     BarWindow *m_window;
     QVariantMap m_widgets;
-    QSet<QString> m_widgetKeys;
     QObject *m_theme = nullptr;
-    QString m_themeKey;
 };

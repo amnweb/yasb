@@ -2,13 +2,33 @@
 
 #include <QScreen>
 
-void win::AppBar::add(HWND window, UINT edge, int thickness, const QScreen *screen, bool reserveSpace, bool alwaysOnTop)
+namespace {
+
+UINT appBarEdge(Qt::Edge edge)
+{
+    switch (edge) {
+    case Qt::TopEdge:
+        return ABE_TOP;
+    case Qt::BottomEdge:
+        return ABE_BOTTOM;
+    case Qt::LeftEdge:
+        return ABE_LEFT;
+    case Qt::RightEdge:
+        return ABE_RIGHT;
+    }
+    Q_UNREACHABLE_RETURN(ABE_TOP);
+}
+
+} // namespace
+
+void win::AppBar::add(HWND window, Qt::Edge edge, int thickness, const QScreen *screen, bool reserveSpace,
+                      bool alwaysOnTop)
 {
     m_wanted.reset();
     APPBARDATA &data = m_data.emplace(APPBARDATA{});
     data.cbSize = sizeof data;
     data.hWnd = window;
-    data.uEdge = edge;
+    data.uEdge = appBarEdge(edge);
     data.uCallbackMessage = WM_APPBAR;
     SHAppBarMessage(ABM_NEW, &data);
 
@@ -23,16 +43,16 @@ void win::AppBar::add(HWND window, UINT edge, int thickness, const QScreen *scre
     const int size = int(thickness * ratio);
     data.rc = {area.x(), area.y(), area.x() + int(area.width() * ratio), area.y() + int(area.height() * ratio)};
     switch (edge) {
-    case ABE_TOP:
+    case Qt::TopEdge:
         data.rc.bottom = data.rc.top + size;
         break;
-    case ABE_BOTTOM:
+    case Qt::BottomEdge:
         data.rc.top = data.rc.bottom - size;
         break;
-    case ABE_LEFT:
+    case Qt::LeftEdge:
         data.rc.right = data.rc.left + size;
         break;
-    default:
+    case Qt::RightEdge:
         data.rc.left = data.rc.right - size;
     }
     if (reserveSpace) {

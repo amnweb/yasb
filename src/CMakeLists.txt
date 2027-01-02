@@ -54,6 +54,7 @@ set(YASB_SOURCES
     bar/app_bars.cpp bar/app_bars.h
     bar/auto_hide.cpp bar/auto_hide.h
     bar/backdrop.cpp bar/backdrop.h
+    bar/bar_content.cpp bar/bar_content.h
     bar/bar_context.cpp bar/bar_context.h
     bar/bar_manager.cpp bar/bar_manager.h
     bar/bar_window.cpp bar/bar_window.h
@@ -62,7 +63,6 @@ set(YASB_SOURCES
     bar/hotkey.h
     bar/maximized.cpp bar/maximized.h
     bar/revisions.cpp bar/revisions.h
-    bar/themes.cpp bar/themes.h
     bar/widget_hotkeys.cpp bar/widget_hotkeys.h
     cloud/api.cpp cloud/api.h
     cloud/auto_backup.cpp cloud/auto_backup.h

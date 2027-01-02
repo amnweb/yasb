@@ -3,7 +3,6 @@
 #include "app/alerts.h"
 #include "app/lifecycle.h"
 #include "bar/bar_window.h"
-#include "bar/themes.h"
 #include "config/widget_files.h"
 #include "core/paths.h"
 #include "win/window/desktop.h"
@@ -94,9 +93,17 @@ BarManager::~BarManager()
 void BarManager::closeBars()
 {
     m_hotkeys.clear();
-    qDeleteAll(std::exchange(m_bars, {}));
+    std::exchange(m_bars, {}).clear();
     // The QML items of the bars must be deleted before their engine
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+}
+
+QList<BarWindow *> BarManager::bars() const
+{
+    QList<BarWindow *> bars;
+    for (const auto &bar : m_bars)
+        bars.append(bar.get());
+    return bars;
 }
 
 void BarManager::createBars()
@@ -126,7 +133,7 @@ void BarManager::createBars()
             targets.removeIf([&](QScreen *screen) { return taken.contains(screen); });
         }
         for (QScreen *screen : std::as_const(targets))
-            m_bars.append(new BarWindow(m_engine, name, screen, bar, m_revisions));
+            m_bars.push_back(std::make_unique<BarWindow>(m_engine, name, screen, bar, m_revisions));
     }
     finishLoading();
 }
@@ -136,7 +143,7 @@ void BarManager::finishLoading()
     reportUnusableWidgets();
     reportWidgetErrors();
     reportMissingSlots();
-    m_hotkeys.set(m_bars);
+    m_hotkeys.set(bars());
     m_pageOut.start();
 }
 
@@ -159,7 +166,7 @@ void BarManager::applyConfig(const YasbConfig &config)
     const bool keep = canKeepWindows(m_config, config);
     m_config = config;
     if (keep) {
-        for (BarWindow *bar : std::as_const(m_bars)) {
+        for (const auto &bar : m_bars) {
             const BarConfig *wanted = m_config.bar(bar->name());
             if (*wanted != bar->config())
                 bar->applyConfig(*wanted);
@@ -202,10 +209,10 @@ void BarManager::checkMonitors()
 QStringList BarManager::namedFiles() const
 {
     QStringList files;
-    for (const BarWindow *bar : m_bars) {
-        if (bar->file() != BarWindow::builtinFile())
+    for (const auto &bar : m_bars) {
+        if (bar->file() != BarContent::builtinLayout())
             files.append(bar->file());
-        if (const QString theme = themes::file(bar->config().theme); !theme.isEmpty())
+        if (const QString theme = BarContent::themeFile(bar->config()); !theme.isEmpty())
             files.append(theme);
     }
     files.removeDuplicates();
@@ -255,13 +262,13 @@ void BarManager::reloadFiles()
         changed.insert(paths::key(path));
     }
     bool rebuilt = false;
-    for (BarWindow *bar : std::as_const(m_bars)) {
+    for (const auto &bar : m_bars) {
         if (bar->uses(changed) || bar->widgetFilesChanged())
             rebuilt = bar->reload(changed) || rebuilt;
     }
     // The hotkeys belong to the widgets, which only change if the bar was rebuilt
     if (rebuilt) {
-        m_hotkeys.set(m_bars);
+        m_hotkeys.set(bars());
         m_pageOut.start();
     }
     if (!failed.isEmpty())
@@ -272,7 +279,7 @@ void BarManager::reloadFiles()
 void BarManager::reportWidgetErrors() const
 {
     QMap<QString, QString> files;
-    for (const BarWindow *bar : m_bars) {
+    for (const auto &bar : m_bars) {
         for (const QList<WidgetFile> &slotFiles : widgets::ofBar(bar->config())) {
             for (const WidgetFile &file : slotFiles)
                 files.insert(paths::key(file.path), file.path);
@@ -305,11 +312,11 @@ void BarManager::reportUnusableWidgets() const
 void BarManager::reportMissingSlots() const
 {
     QStringList missing;
-    for (const BarWindow *bar : m_bars) {
+    for (const auto &bar : m_bars) {
         // If the layout failed to load, there is already an alert for it
         if (!bar->showsItsFile())
             continue;
-        QStringList available = bar->item()->property("slotNames").toStringList();
+        QStringList available = bar->content()->slotNames();
         available.sort();
         for (const auto &[slot, names] : bar->config().widgets) {
             if (!names.isEmpty() && !available.contains(slot))
@@ -323,9 +330,9 @@ void BarManager::reportMissingSlots() const
                   missing.join(u'\n'));
 }
 
-void BarManager::runAction(const QString &action, const QString &screen)
+void BarManager::runAction(BarAction action, const QString &screen)
 {
-    for (BarWindow *bar : std::as_const(m_bars)) {
+    for (const auto &bar : m_bars) {
         if (screen.isEmpty() || bar->targetScreen()->name() == screen)
             bar->runAction(action);
     }
