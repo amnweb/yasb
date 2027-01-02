@@ -260,7 +260,7 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 1
+                    Layout.preferredHeight: 1
                     color: libreMonitor.settings.popupDividerColor
                 }
 
@@ -310,7 +310,7 @@ Item {
 
                     Rectangle {
                         Layout.fillWidth: true
-                        height: 64
+                        Layout.preferredHeight: 64
                         radius: 8
                         color: libreMonitor.settings.popupCardColor
                         border.width: 1

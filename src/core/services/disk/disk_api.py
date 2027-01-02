@@ -87,6 +87,12 @@ NVME_WRITTEN_UNIT = 512_000
 
 BUS_NAMES = {BUS_TYPE_NVME: "NVMe", BUS_TYPE_USB: "USB", BUS_TYPE_SD: "SD", BUS_TYPE_MMC: "SD"}
 
+_SMART_OFFSETS = tuple(SMART_ATTRIBUTES_OFFSET + index * SMART_ATTRIBUTE_SIZE for index in range(SMART_ATTRIBUTE_COUNT))
+_LOG_QUERY_PREFIX = bytes(STORAGE_PROPERTY_QUERY(PropertyId=STORAGE_PROPERTY_PROTOCOL_SPECIFIC))[
+    : STORAGE_PROPERTY_QUERY.AdditionalParameters.offset
+]
+_ZERO_LOG_PAGE = bytes(LOG_PAGE_SIZE)
+
 
 class Sensors(NamedTuple):
     temperature: int = UNKNOWN
@@ -137,7 +143,6 @@ def query_property(handle: int, property_id: int, size: int = 1024) -> bytes:
 
 
 def query_log(handle: int, protocol: int, data_type: int, log: int, page: int = 0) -> bytes:
-    header = bytes(STORAGE_PROPERTY_QUERY(PropertyId=STORAGE_PROPERTY_PROTOCOL_SPECIFIC))
     request = STORAGE_PROTOCOL_SPECIFIC_DATA(
         ProtocolType=protocol,
         DataType=data_type,
@@ -146,7 +151,7 @@ def query_log(handle: int, protocol: int, data_type: int, log: int, page: int = 
         ProtocolDataOffset=sizeof(STORAGE_PROTOCOL_SPECIFIC_DATA),
         ProtocolDataLength=LOG_PAGE_SIZE,
     )
-    query = header[: STORAGE_PROPERTY_QUERY.AdditionalParameters.offset] + bytes(request) + bytes(LOG_PAGE_SIZE)
+    query = _LOG_QUERY_PREFIX + bytes(request) + _ZERO_LOG_PAGE
     answer = device_io(handle, IOCTL_STORAGE_QUERY_PROPERTY, query, len(query))
     if len(answer) < sizeof(STORAGE_PROTOCOL_DATA_DESCRIPTOR):
         return b""
@@ -164,12 +169,15 @@ def parse_model(descriptor: bytes) -> tuple[str, int]:
     if len(descriptor) < sizeof(STORAGE_DEVICE_DESCRIPTOR):
         return "", 0
     header = STORAGE_DEVICE_DESCRIPTOR.from_buffer_copy(descriptor)
-    parts = [
-        descriptor[offset:].split(b"\0")[0].decode("ascii", "ignore").strip()
-        for offset in (header.VendorIdOffset, header.ProductIdOffset)
-        if offset
-    ]
-    return " ".join(part for part in parts if part), header.BusType
+    parts: list[str] = []
+    for offset in (header.VendorIdOffset, header.ProductIdOffset):
+        if offset:
+            end = descriptor.find(b"\0", offset)
+            chunk = descriptor[offset:] if end == -1 else descriptor[offset:end]
+            part = chunk.decode("ascii", "ignore").strip()
+            if part:
+                parts.append(part)
+    return " ".join(parts), header.BusType
 
 
 def parse_temperature(descriptor: bytes) -> tuple[int, int]:
@@ -206,8 +214,7 @@ def parse_smart(data: bytes) -> dict[int, bytes]:
     # The bytes of a SMART table add up to 0
     if len(data) != LOG_PAGE_SIZE or sum(data) & 0xFF:
         return {}
-    starts = [SMART_ATTRIBUTES_OFFSET + index * SMART_ATTRIBUTE_SIZE for index in range(SMART_ATTRIBUTE_COUNT)]
-    return {data[start]: data[start + 5 : start + 11] for start in starts if data[start]}
+    return {data[start]: data[start + 5 : start + 11] for start in _SMART_OFFSETS if data[start]}
 
 
 def parse_smart_temperature(smart: dict[int, bytes]) -> int:
@@ -291,6 +298,7 @@ class DriveSpeeds:
         self._query = wintypes.HANDLE()
         self._reads = wintypes.HANDLE()
         self._writes = wintypes.HANDLE()
+        self._buffer: ctypes.Array[ctypes.c_byte] = (c_byte * 0)()
         if pdh.PdhOpenQueryW(None, None, byref(self._query)) != 0:
             logger.warning("Cannot read disk speeds: PdhOpenQuery failed")
             return
@@ -308,7 +316,9 @@ class DriveSpeeds:
         pdh.PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, byref(size), byref(count), None)
         if not size.value:
             return {}
-        buffer = (c_byte * size.value)()
+        if size.value > len(self._buffer):
+            self._buffer = (c_byte * size.value)()
+        buffer = self._buffer
         if pdh.PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, byref(size), byref(count), buffer) != 0:
             return {}
         items = ctypes.cast(buffer, ctypes.POINTER(PDH_FMT_COUNTERVALUE_ITEM_W))

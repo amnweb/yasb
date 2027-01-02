@@ -23,6 +23,8 @@ THIS_PC = "explorer:::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"
 MAX_FOLDERS = 10
 MAX_PROFILES = 20
 _JSON_STRING = r'"(?:\\.|[^"\\])*"'
+_TERMINAL_COMMENTS_RE = re.compile(rf"({_JSON_STRING})|//[^\r\n]*|/\*.*?\*/", re.S)
+_TERMINAL_TRAILING_COMMA_RE = re.compile(rf"({_JSON_STRING})|,(?=\s*[\]}}])", re.S)
 
 
 def is_recycle_bin(app_id: str) -> bool:
@@ -125,8 +127,8 @@ def _terminal_items(app_id: str) -> list[dict[str, Any]]:
     try:
         source = settings_path.read_text(encoding="utf-8-sig")
         # Terminal allows comments and trailing commas. Quoted strings can contain either.
-        source = re.sub(rf"({_JSON_STRING})|//[^\r\n]*|/\*.*?\*/", lambda match: match[1] or " ", source, flags=re.S)
-        source = re.sub(rf"({_JSON_STRING})|,(?=\s*[\]}}])", r"\1", source, flags=re.S)
+        source = _TERMINAL_COMMENTS_RE.sub(lambda match: match[1] or " ", source)
+        source = _TERMINAL_TRAILING_COMMA_RE.sub(r"\1", source)
         section = cast(dict[str, Any], json.loads(source)["profiles"])
         profiles = cast(list[Any], section["list"])
     except OSError, ValueError, KeyError, TypeError:

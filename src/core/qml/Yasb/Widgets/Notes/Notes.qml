@@ -316,7 +316,7 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 1
+                    Layout.preferredHeight: 1
                     color: notesWidget.settings.popupDividerColor
                 }
 
@@ -335,6 +335,7 @@ Item {
                     Layout.preferredHeight: Math.min(contentHeight, notesWidget.settings.maxListHeight)
                     visible: count > 0
                     clip: true
+                    reuseItems: true
                     topMargin: 4
                     bottomMargin: 4
                     model: service.notes

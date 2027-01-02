@@ -311,6 +311,7 @@ Item {
                     Layout.preferredHeight: Math.min(contentHeight, diskHealthWidget.settings.maxListHeight)
                     visible: count > 0
                     clip: true
+                    reuseItems: true
                     topMargin: 4
                     bottomMargin: 8
                     model: diskHealthWidget.filteredDrives

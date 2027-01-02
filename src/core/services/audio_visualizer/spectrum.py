@@ -46,8 +46,6 @@ _SENS_RISE_INIT = 0.1 * 66.0
 _SENS_MIN = 1e-4
 _SENS_MAX = 1e7
 
-_HALF_NEG_J = complex(0.0, -0.5)
-
 
 def layout_mono(samples: list[float], reverse: bool = False) -> list[float]:
     """Mono display order.
@@ -109,9 +107,11 @@ class SpectrumSource:
     """Windowed magnitude spectrum of a real signal.
 
     A real N-point transform is computed as a complex N/2-point transform plus
-    an untangling pass, with every twiddle factor precomputed. That is about
-    2.2x faster than transforming the real signal as if it were complex, and it
-    avoids the numerical drift of accumulating twiddles by repeated multiply.
+    an untangling pass, with every twiddle factor precomputed in split
+    real/imaginary float tables to avoid per-sample complex allocations. That is
+    about 2.2x faster than transforming the real signal as if it were complex,
+    and it avoids the numerical drift of accumulating twiddles by repeated
+    multiply.
     """
 
     def __init__(self, fft_size: int = FFT_SIZE) -> None:
@@ -120,12 +120,22 @@ class SpectrumSource:
         self.fft_size = fft_size
         self.bins = fft_size // 2
         self._window = _hann_window(fft_size)
-        self._reversal = _bit_reversal(self.bins)
-        self._stages = _twiddle_stages(self.bins)
-        self._untangle = [cmath.exp(complex(0.0, -2.0 * math.pi * k / fft_size)) for k in range(self.bins)]
+        self._reversal = tuple(_bit_reversal(self.bins))
+        stages = _twiddle_stages(self.bins)
+        self._stages = stages
+        self._stage_tables: tuple[tuple[tuple[float, ...], tuple[float, ...]], ...] = tuple(
+            (tuple(w.real for w in table), tuple(w.imag for w in table)) for table in stages
+        )
+        untangle = [cmath.exp(complex(0.0, -2.0 * math.pi * k / fft_size)) for k in range(self.bins)]
+        self._untangle = untangle
+        self._untangle_r = tuple(w.real for w in untangle)
+        self._untangle_i = tuple(w.imag for w in untangle)
+        self._tail_indices = tuple(self.bins - k if k else 0 for k in range(self.bins))
         self._inv_size = 1.0 / fft_size
-        self._packed: list[complex] = [0j] * self.bins
-        self._out: list[complex] = [0j] * self.bins
+        self._packed_re: list[float] = [0.0] * self.bins
+        self._packed_im: list[float] = [0.0] * self.bins
+        self._re_out: list[float] = [0.0] * self.bins
+        self._im_out: list[float] = [0.0] * self.bins
 
     def magnitudes(self, samples: list[float]) -> list[float]:
         """One-sided magnitude spectrum of the newest ``fft_size`` samples."""
@@ -139,52 +149,83 @@ class SpectrumSource:
 
         window = self._window
         m = self.bins
-        # Window and pack pairs of real samples into one complex sequence in a
+        # Window and pack pairs of real samples into split float arrays in a
         # single pass, reusing scratch buffers.
-        packed = self._packed
+        packed_re = self._packed_re
+        packed_im = self._packed_im
         for i in range(m):
-            j = 2 * i
-            packed[i] = complex(samples[j] * window[j], samples[j + 1] * window[j + 1])
-        spectrum = self._transform(packed)
+            j = i << 1
+            packed_re[i] = samples[j] * window[j]
+            packed_im[i] = samples[j + 1] * window[j + 1]
 
-        untangle = self._untangle
+        re_out, im_out = self._transform_split(packed_re, packed_im)
+
+        untangle_r = self._untangle_r
+        untangle_i = self._untangle_i
+        tail_indices = self._tail_indices
         inv = self._inv_size
+        sqrt = math.sqrt
         mags = [0.0] * m
         for k in range(m):
-            head = spectrum[k]
-            tail = spectrum[m - k if k else 0].conjugate()
-            even = (head + tail) * 0.5
-            odd = (head - tail) * _HALF_NEG_J
-            mags[k] = abs(even + untangle[k] * odd) * inv
+            hr = re_out[k]
+            hi = im_out[k]
+            t_idx = tail_indices[k]
+            tr = re_out[t_idx]
+            ti = im_out[t_idx]
+            er = (hr + tr) * 0.5
+            ei = (hi - ti) * 0.5
+            odd_r = (hi + ti) * 0.5
+            odd_i = (tr - hr) * 0.5
+            ur = untangle_r[k]
+            ui = untangle_i[k]
+            vr = er + ur * odd_r - ui * odd_i
+            vi = ei + ur * odd_i + ui * odd_r
+            mags[k] = sqrt(vr * vr + vi * vi) * inv
         return mags
 
-    def _transform(self, values: list[complex]) -> list[complex]:
-        """Iterative radix-2 FFT over a precomputed twiddle table."""
+    def _transform_split(self, in_re: list[float], in_im: list[float]) -> tuple[list[float], list[float]]:
+        """Iterative radix-2 FFT over precomputed split float twiddle tables."""
         m = self.bins
         reversal = self._reversal
-        out = self._out
+        re_out = self._re_out
+        im_out = self._im_out
         # Fuse bit-reversal and stage 1 (length=2, twiddle=1) when m >= 2.
         for i in range(0, m, 2):
-            a = values[reversal[i]]
-            b = values[reversal[i + 1]]
-            out[i] = a + b
-            out[i + 1] = a - b
+            ri = reversal[i]
+            ri1 = reversal[i + 1]
+            ar = in_re[ri]
+            ai = in_im[ri]
+            br = in_re[ri1]
+            bi = in_im[ri1]
+            re_out[i] = ar + br
+            im_out[i] = ai + bi
+            re_out[i + 1] = ar - br
+            im_out[i + 1] = ai - bi
+        stage_tables = self._stage_tables
         length = 4
         stage = 1
         while length <= m:
-            table = self._stages[stage]
+            wr_tab, wi_tab = stage_tables[stage]
             half = length >> 1
             for start in range(0, m, length):
                 for k in range(half):
                     i = start + k
                     j = i + half
-                    u = out[i]
-                    v = out[j] * table[k]
-                    out[i] = u + v
-                    out[j] = u - v
+                    ur = re_out[i]
+                    ui = im_out[i]
+                    xr = re_out[j]
+                    xi = im_out[j]
+                    wr = wr_tab[k]
+                    wi = wi_tab[k]
+                    vr = xr * wr - xi * wi
+                    vi = xr * wi + xi * wr
+                    re_out[i] = ur + vr
+                    im_out[i] = ui + vi
+                    re_out[j] = ur - vr
+                    im_out[j] = ui - vi
             length <<= 1
             stage += 1
-        return out
+        return re_out, im_out
 
 
 class SpectrumAnalyzer:
@@ -220,6 +261,10 @@ class SpectrumAnalyzer:
         self._alpha_key = -1
         self._attack_alpha = 0.5
         self._decay_alpha = 0.2
+        self._sens_fall_mult = 1.0
+        self._sens_rise_mult = 1.0
+        self._sens_rise_init_mult = 1.0
+        self._band_meta: tuple[tuple[int, int, float], ...] = ()
         self.set_bands(bands)
         self.set_sensitivity(sensitivity)
         self.set_smoothness(smoothness)
@@ -264,6 +309,9 @@ class SpectrumAnalyzer:
             self._alpha_key = key
             self._attack_alpha = 1.0 - math.exp(-dt / self.attack_tau)
             self._decay_alpha = 1.0 - math.exp(-dt / self.decay_tau)
+            self._sens_fall_mult = math.exp(-_SENS_FALL * dt)
+            self._sens_rise_mult = math.exp(_SENS_RISE * dt)
+            self._sens_rise_init_mult = math.exp(_SENS_RISE_INIT * dt)
         return self._attack_alpha, self._decay_alpha
 
     def decay(self, dt: float) -> tuple[list[float], bool]:
@@ -291,22 +339,24 @@ class SpectrumAnalyzer:
         gain = self.sensitivity * self._sens
         smooth = self._smooth
         peak = 0.0
-        for band, (start, end) in enumerate(self._band_bins):
-            # Empty bands are stored as (0, 0): total is 0 and eq is 0, so
+        for band, (start, end, eq) in enumerate(self._band_meta):
+            # Empty bands are stored as (0, 0, 0.0): total is 0 and eq is 0, so
             # value is 0 and the band simply decays to rest.
             total = 0.0
             for idx in range(start, end):
                 total += magnitudes[idx]
-            value = total * self._band_eq[band] * gain
+            value = total * eq * gain
             previous = smooth[band]
             alpha = attack if value > previous else decay
             # Keep the envelope unclamped so the autosens loop reacts to a
             # sustained overshoot, not a one-frame transient. A generous
             # ceiling still bounds a runaway.
             s = previous + (value - previous) * alpha
-            smooth[band] = s if s < 4.0 else 4.0
-            if smooth[band] > peak:
-                peak = smooth[band]
+            if s > 4.0:
+                s = 4.0
+            smooth[band] = s
+            if s > peak:
+                peak = s
 
         if self.auto_gain:
             # Feed autosens the envelope with `sensitivity` divided back out, so
@@ -324,14 +374,15 @@ class SpectrumAnalyzer:
         creep it up, with a hard ramp until the first clip so the level finds
         itself in a fraction of a second.
         """
-        dt = min(_MAX_DT, max(_MIN_DT, dt))
+        if int(min(_MAX_DT, max(_MIN_DT, dt)) * 1000.0) != self._alpha_key:
+            self._resolve_alphas(dt)
         if peak > 1.0:
-            self._sens *= math.exp(-_SENS_FALL * dt)
+            self._sens *= self._sens_fall_mult
             self._sens_init = False
         else:
-            self._sens *= math.exp(_SENS_RISE * dt)
+            self._sens *= self._sens_rise_mult
             if self._sens_init:
-                self._sens *= math.exp(_SENS_RISE_INIT * dt)
+                self._sens *= self._sens_rise_init_mult
         self._sens = min(_SENS_MAX, max(_SENS_MIN, self._sens))
 
     def _rebuild_bands(self) -> None:
@@ -385,3 +436,4 @@ class SpectrumAnalyzer:
 
         self._band_bins = bins
         self._band_eq = eq
+        self._band_meta = tuple((start, end, band_eq) for (start, end), band_eq in zip(bins, eq))

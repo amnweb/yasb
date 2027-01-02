@@ -365,6 +365,7 @@ Item {
                     Layout.bottomMargin: 12
                     implicitHeight: Math.min(contentHeight, 280)
                     clip: true
+                    reuseItems: true
                     spacing: 6
                     model: marketTicker.quoteList
 

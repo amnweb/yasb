@@ -2,11 +2,14 @@ import logging
 import os
 import sys
 import threading
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QCoreApplication, QMetaObject, QProcess, Qt
 
-from core.cli.server import CliPipeHandler
 from core.events.service import EventService
+
+if TYPE_CHECKING:
+    from core.cli.server import CliPipeHandler
 
 _reload_lock = threading.Lock()
 _cli_pipe_handler: CliPipeHandler | None = None
@@ -78,6 +81,8 @@ def process_cli_command(command: str):
 
 
 def start_cli_server():
+    from core.cli.server import CliPipeHandler
+
     handler = CliPipeHandler(process_cli_command)
     handler.start_cli_pipe_server()
     global _cli_pipe_handler

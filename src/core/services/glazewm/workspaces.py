@@ -46,6 +46,7 @@ class GlazewmWorkspaceList(GlazewmConnection):
 
     screenName = _setting(str, "screenName", settingsChanged)
     monitorExclusive = _setting(bool, "monitorExclusive", settingsChanged)
+    excludedWorkspaces = _setting("QStringList", "excludedWorkspaces", settingsChanged)
     appIcons = _setting("QVariantMap", "appIcons", settingsChanged)
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -53,6 +54,7 @@ class GlazewmWorkspaceList(GlazewmConnection):
         self._settings: dict[str, Any] = {
             "screenName": "",
             "monitorExclusive": True,
+            "excludedWorkspaces": [],
             "appIcons": {},
         }
         self._monitors: list[Monitor] = []
@@ -99,6 +101,7 @@ class GlazewmWorkspaceList(GlazewmConnection):
 
     def _publish(self) -> None:
         exclusive = self.setting("monitorExclusive")
+        excluded = set(self.setting("excludedWorkspaces"))
         monitors = self._monitors
         if exclusive:
             screen_name = self.setting("screenName")
@@ -110,6 +113,8 @@ class GlazewmWorkspaceList(GlazewmConnection):
         workspaces: list[dict[str, Any]] = []
         for monitor in monitors:
             for workspace in monitor.workspaces:
+                if workspace.name in excluded:
+                    continue
                 populated = workspace.num_windows > 0
                 prefix = "focused_" if workspace.focus else "active_" if exclusive and workspace.is_displayed else ""
                 status = prefix + ("populated" if populated else "empty")
@@ -178,7 +183,29 @@ class GlazewmWorkspaceList(GlazewmConnection):
     def switchWorkspace(self, direction: int) -> None:
         if (client := self.client) is None or not direction:
             return
-        if self.setting("monitorExclusive"):
+        exclusive = self.setting("monitorExclusive")
+        if self.setting("excludedWorkspaces"):
+            if not self._workspaces:
+                return
+            current = next(
+                (i for i, workspace in enumerate(self._workspaces) if workspace["focused"]),
+                -1,
+            )
+            if current == -1 and exclusive:
+                current = next(
+                    (i for i, workspace in enumerate(self._workspaces) if workspace["displayed"]),
+                    -1,
+                )
+            step = -1 if direction > 0 else 1
+            if current == -1:
+                target = 0 if step > 0 else len(self._workspaces) - 1
+            else:
+                if len(self._workspaces) == 1:
+                    return
+                target = (current + step) % len(self._workspaces)
+            client.activate_workspace(self._workspaces[target]["name"])
+            return
+        if exclusive:
             if direction > 0:
                 client.focus_prev_workspace()
             else:

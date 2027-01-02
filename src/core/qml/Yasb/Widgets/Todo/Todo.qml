@@ -311,7 +311,7 @@ Item {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 1
+                    Layout.preferredHeight: 1
                     color: todoWidget.settings.popupDividerColor
                 }
 
@@ -330,6 +330,7 @@ Item {
                     Layout.preferredHeight: Math.min(contentHeight, todoWidget.settings.maxListHeight)
                     visible: count > 0
                     clip: true
+                    reuseItems: true
                     topMargin: 4
                     bottomMargin: 4
                     model: service.tasks

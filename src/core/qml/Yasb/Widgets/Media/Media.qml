@@ -227,7 +227,7 @@ Item {
                 anchors.fill: parent
                 radius: width / 2
                 visible: false
-                layer.enabled: true
+                layer.enabled: cover.visible
             }
         }
 
@@ -545,7 +545,7 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: media.settings.imageSize
                     Layout.preferredHeight: media.settings.imageSize
-                    layer.enabled: true
+                    layer.enabled: popup.visible
                     layer.effect: MultiEffect {
                         maskEnabled: true
                         maskSource: coverMask
@@ -583,7 +583,7 @@ Item {
                         anchors.fill: parent
                         radius: media.settings.imageRadius
                         visible: false
-                        layer.enabled: true
+                        layer.enabled: popup.visible
                     }
 
                     MouseArea {

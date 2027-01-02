@@ -313,8 +313,8 @@ Item {
 
                     Rectangle {
                         visible: claudeWidget.settings.pollStatus
-                        width: 8
-                        height: 8
+                        Layout.preferredWidth: 8
+                        Layout.preferredHeight: 8
                         radius: 4
                         color: claudeWidget.statusColor
                     }
@@ -420,7 +420,6 @@ Item {
                     visible: claudeWidget.settings.showGraph && claudeWidget.periodSeries.length > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: 54
-                    height: 54
                     spacing: 2
 
                     Repeater {

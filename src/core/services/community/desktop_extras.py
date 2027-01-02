@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import ctypes
 import json
 import subprocess
-from ctypes.wintypes import DWORD
 from typing import Any
 
 from PyQt6 import sip
@@ -20,7 +18,6 @@ from core.utils.win32.bindings.user32 import (
     GetMenuString,
     GetSubMenu,
     GetWindowText,
-    GetWindowThreadProcessId,
     PostMessage,
 )
 from core.utils.worker import run_in_worker
@@ -30,14 +27,12 @@ _WM_COMMAND = 0x0111
 
 
 def _window_process_name(hwnd: int) -> str:
-    pid = DWORD(0)
-    GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    if not pid.value:
+    if not hwnd:
         return ""
-    from core.utils.win32.system_functions import get_process_info
+    from core.utils.win32.utils import get_process_info
 
     try:
-        info = get_process_info(pid.value)
+        info = get_process_info(hwnd)
         return str((info or {}).get("name") or "")
     except Exception:
         return ""

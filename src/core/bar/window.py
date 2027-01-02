@@ -1,10 +1,12 @@
+from __future__ import annotations
+
 import logging
 import math
 import os
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import (
     QCoreApplication,
@@ -40,9 +42,11 @@ from core.utils.win32 import app_bar
 from core.utils.win32.bindings.user32 import MonitorFromWindow
 from core.utils.win32.composition import BackdropWindow, host_backdrop_supported
 from core.utils.win32.constants import MONITOR_DEFAULTTONEAREST
-from core.validation.bar import BarConfig
 from core.widget_files import bar_widget_files
 from settings import APP_BAR_TITLE, DEFAULT_CONFIG_DIRECTORY, SCRIPT_PATH
+
+if TYPE_CHECKING:
+    from core.validation.bar import BarConfig
 
 BAR_QML = Path(SCRIPT_PATH) / "core" / "qml" / "Yasb" / "Bar" / "Bar.qml"
 USER_LAYOUTS_DIR = Path(DEFAULT_CONFIG_DIRECTORY) / "layouts"

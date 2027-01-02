@@ -384,6 +384,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: Math.min(contentHeight, 160)
                         clip: true
+                        reuseItems: true
                         spacing: 4
                         model: containerStatus.dockerContainers
 
@@ -466,6 +467,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: Math.min(contentHeight, 120)
                         clip: true
+                        reuseItems: true
                         spacing: 4
                         model: containerStatus.wslDistros
 

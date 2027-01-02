@@ -383,6 +383,7 @@ Item {
                     Layout.margins: 8
                     visible: shelfWidget.items.length > 0
                     clip: true
+                    reuseItems: true
                     model: shelfWidget.items
                     delegate: Rectangle {
                         id: shelfRow

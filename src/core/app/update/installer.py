@@ -37,7 +37,8 @@ def download_installer(
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         request = urllib.request.Request(url, headers=USER_AGENT_HEADER)
-        with urllib.request.urlopen(request, context=_ssl_context(), timeout=30) as response, open(path, "wb") as file:
+        context = _ssl_context() if url.lower().startswith("https://") else None
+        with urllib.request.urlopen(request, context=context, timeout=30) as response, open(path, "wb") as file:
             length = response.headers.get("Content-Length")
             total = expected_size or (int(length) if length and length.isdigit() else None)
             if total is None:

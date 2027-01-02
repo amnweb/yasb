@@ -318,6 +318,7 @@ Item {
                         Layout.preferredHeight: Math.min(contentHeight, 260)
                         visible: clipWidget.filteredItems.length > 0
                         clip: true
+                        reuseItems: true
                         model: clipWidget.filteredItems
                         delegate: Rectangle {
                             id: clipRow

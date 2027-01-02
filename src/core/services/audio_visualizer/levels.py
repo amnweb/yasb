@@ -1,11 +1,18 @@
+from __future__ import annotations
+
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtProperty, pyqtSignal
 
-from core.services.audio_visualizer.loopback import AudioVisualizerCaptureService
 from core.services.audio_visualizer.spectrum import FFT_SIZE, SpectrumAnalyzer, layout_mono, layout_stereo
 from core.utils.qml import qml_property
+
+if TYPE_CHECKING:
+    from core.services.audio_visualizer.loopback import AudioVisualizerCaptureService as _CaptureService
+
+# Kept at module scope so tests can monkeypatch AudioVisualizerCaptureService without importing pycaw/comtypes up front.
+AudioVisualizerCaptureService: Any = None
 
 
 class _Reader:
@@ -14,7 +21,7 @@ class _Reader:
     Holds no reference to its AudioLevels, so the destroyed signal can drop the claim without keeping it alive.
     """
 
-    def __init__(self, service: AudioVisualizerCaptureService, framerate: int, channels: frozenset[str]) -> None:
+    def __init__(self, service: _CaptureService, framerate: int, channels: frozenset[str]) -> None:
         self.service = service
         self.framerate = framerate
         self.channels = channels
@@ -157,7 +164,10 @@ class AudioLevels(QObject):
         bands = max(2, min(128, options["bands"]))
         stereo = options["stereo"]
         right_bands = max(2, bands // 2) if stereo else 0
-        service = AudioVisualizerCaptureService.instance(options["source"])
+        capture_cls = AudioVisualizerCaptureService
+        if capture_cls is None:
+            from core.services.audio_visualizer.loopback import AudioVisualizerCaptureService as capture_cls
+        service = capture_cls.instance(options["source"])
 
         def analyzer(count: int) -> SpectrumAnalyzer:
             return SpectrumAnalyzer(

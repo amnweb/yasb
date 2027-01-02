@@ -362,6 +362,8 @@ Item {
                             id: avatarImage
                             anchors.fill: parent
                             asynchronous: true
+                            sourceSize.width: home.settings.avatarSize
+                            sourceSize.height: home.settings.avatarSize
                             source: home.settings.showUser && popup.visible ? user.picture : ""
                             fillMode: Image.PreserveAspectCrop
                             visible: status === Image.Ready

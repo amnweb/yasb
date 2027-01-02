@@ -417,6 +417,7 @@ Item {
                     Layout.bottomMargin: 12
                     implicitHeight: Math.min(contentHeight, rssTicker.settings.maxListHeight)
                     clip: true
+                    reuseItems: true
                     spacing: 6
                     model: rssTicker.feedItems
 

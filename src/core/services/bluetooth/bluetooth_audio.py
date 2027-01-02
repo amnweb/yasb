@@ -4,15 +4,8 @@ import ctypes
 import threading
 import time
 from ctypes import POINTER, byref
-
-from comtypes import (
-    CLSCTX_ALL,
-    GUID,
-    CoCreateInstance,
-)
-from pycaw.api.mmdeviceapi import PROPERTYKEY, IMMDevice, IMMDeviceEnumerator
-from pycaw.constants import AudioDeviceState, CLSID_MMDeviceEnumerator
-from pycaw.pycaw import AudioUtilities
+from functools import cache
+from typing import TYPE_CHECKING
 
 from core.utils.win32.bindings.audioclient import (
     IConnector,
@@ -29,10 +22,21 @@ from core.utils.win32.constants import (
 )
 from core.utils.win32.structs import KSPROPERTY
 
+if TYPE_CHECKING:
+    from pycaw.api.mmdeviceapi import PROPERTYKEY, IMMDevice, IMMDeviceEnumerator
+
+
 # PKEY_Device_ContainerId (group render/capture endpoints of one physical device)
-_PKEY_CONTAINER = PROPERTYKEY()
-_PKEY_CONTAINER.fmtid = GUID("{8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C}")
-_PKEY_CONTAINER.pid = 2
+@cache
+def _pkey_container() -> PROPERTYKEY:
+    from comtypes import GUID
+    from pycaw.api.mmdeviceapi import PROPERTYKEY
+
+    pkey = PROPERTYKEY()
+    pkey.fmtid = GUID("{8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C}")
+    pkey.pid = 2
+    return pkey
+
 
 _SETTLE_TIMEOUT_S = 10.0
 _SETTLE_POLL_S = 0.25
@@ -64,6 +68,8 @@ def _matching_endpoints(device_name: str):
     needle = (device_name or "").casefold().strip()
     if not needle:
         return
+    from pycaw.pycaw import AudioUtilities
+
     for device in AudioUtilities.GetAllDevices():
         if needle in (device.FriendlyName or "").casefold():
             yield device
@@ -71,6 +77,8 @@ def _matching_endpoints(device_name: str):
 
 def audio_is_connected(device_name: str) -> bool | None:
     """True if any endpoint Active; False if all Unplugged; None if no endpoints."""
+    from pycaw.constants import AudioDeviceState
+
     seen = False
     for device in _matching_endpoints(device_name):
         seen = True
@@ -80,6 +88,8 @@ def audio_is_connected(device_name: str) -> bool | None:
 
 
 def _activate_ks(enumerator: IMMDeviceEnumerator, device_id: str) -> IKsControl | None:
+    from comtypes import CLSCTX_ALL
+
     try:
         ks_dev = enumerator.GetDevice(device_id)
         return ks_dev.Activate(IID_IKsControl, CLSCTX_ALL, None).QueryInterface(IKsControl)
@@ -88,8 +98,10 @@ def _activate_ks(enumerator: IMMDeviceEnumerator, device_id: str) -> IKsControl 
 
 
 def _container_id(dev: IMMDevice) -> str | None:
+    from comtypes import GUID
+
     try:
-        val = dev.OpenPropertyStore(0).GetValue(_PKEY_CONTAINER)
+        val = dev.OpenPropertyStore(0).GetValue(_pkey_container())
         ptr = val.union.uhVal
         if not ptr:
             return None
@@ -100,6 +112,10 @@ def _container_id(dev: IMMDevice) -> str | None:
 
 def _ks_controls(address: str | int, device_name: str = "") -> list[IKsControl]:
     """KS filters for this device: seed by MAC/name, expand by ContainerId when available."""
+    from comtypes import CLSCTX_ALL, CoCreateInstance
+    from pycaw.constants import CLSID_MMDeviceEnumerator
+    from pycaw.pycaw import AudioUtilities
+
     mac = _mac_hex(address)
     name_needle = (device_name or "").casefold().strip()
     enumerator = CoCreateInstance(CLSID_MMDeviceEnumerator, IMMDeviceEnumerator, CLSCTX_ALL)

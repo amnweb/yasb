@@ -616,6 +616,7 @@ Item {
                         Layout.preferredHeight: Math.min(contentHeight, 180)
                         visible: calcWidget.settings.showHistory && calcWidget.history.length > 0
                         clip: true
+                        reuseItems: true
                         model: calcWidget.history
                         delegate: ItemDelegate {
                             id: historyRow

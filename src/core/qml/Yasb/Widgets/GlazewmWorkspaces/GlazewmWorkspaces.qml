@@ -26,6 +26,7 @@ Item {
 
         property string serverUri: "ws://localhost:6123"
         property bool monitorExclusive: true
+        property list<string> excludedWorkspaces: []
         property string offlineLabel: "GlazeWM Offline"
         property bool hideIfOffline: true
         property string populatedLabel: ""
@@ -62,6 +63,7 @@ Item {
     }
 
     readonly property QtObject model: workspaceList
+    readonly property int shownWorkspaceCount: workspaceList.workspaces.length
     readonly property bool dark: theme.dark
     readonly property bool vertical: bar.vertical
     readonly property bool shown: workspaceList.connected || (!settings.hideIfOffline && settings.offlineLabel !== "")
@@ -95,6 +97,7 @@ Item {
         serverUri: glazewmWorkspaces.settings.serverUri
         screenName: glazewmWorkspaces.bar.screenName
         monitorExclusive: glazewmWorkspaces.settings.monitorExclusive
+        excludedWorkspaces: glazewmWorkspaces.settings.excludedWorkspaces
         appIcons: ({
             enabledPopulated: glazewmWorkspaces.settings.appIcons.enabledPopulated,
             enabledActive: glazewmWorkspaces.settings.appIcons.enabledActive,

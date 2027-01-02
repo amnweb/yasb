@@ -383,7 +383,6 @@ Item {
                         bottomPadding: 4
                         onClicked: {
                             worldClocks.hourShift = 0
-                            offsetSlider.value = 0
                             worldClocks.refreshClocks()
                         }
                     }
@@ -406,6 +405,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: Math.min(contentHeight, 260)
                         clip: true
+                        reuseItems: true
                         spacing: 6
                         model: worldClocks.zoneEntries
 

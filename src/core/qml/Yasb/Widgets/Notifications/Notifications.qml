@@ -304,6 +304,16 @@ Item {
             transformOrigin: notifications.edge === "bottom" ? Item.Bottom : notifications.edge === "left" ? Item.Left
                 : notifications.edge === "right" ? Item.Right : Item.Top
 
+            Rectangle {
+                id: logoMask
+                width: 36
+                height: 36
+                radius: 18
+                visible: false
+                layer.enabled: popup.visible
+                layer.textureSize: Qt.size(72, 72)
+            }
+
             ColumnLayout {
                 id: popupContent
                 width: parent.width
@@ -473,7 +483,7 @@ Item {
                                                     Layout.preferredHeight: Math.round(width / 2)
                                                     visible: card.modelData.hero !== ""
                                                     source: card.modelData.hero
-                                                    sourceSize.width: width * 2
+                                                    sourceSize.width: visible && width > 0 ? Math.round(width) : 0
                                                     fillMode: Image.PreserveAspectCrop
                                                     asynchronous: true
                                                     clip: true
@@ -502,14 +512,7 @@ Item {
                                                             visible: card.modelData.logoCircle
                                                             source: logo
                                                             maskEnabled: true
-                                                            maskSource: circle
-                                                        }
-                                                        Rectangle {
-                                                            id: circle
-                                                            anchors.fill: parent
-                                                            radius: width / 2
-                                                            visible: false
-                                                            layer.enabled: true
+                                                            maskSource: logoMask
                                                         }
                                                     }
 
@@ -592,10 +595,53 @@ Item {
                                                     Layout.preferredHeight: Math.min(160, implicitHeight * width / Math.max(1, implicitWidth))
                                                     visible: card.modelData.image !== ""
                                                     source: card.modelData.image
-                                                    sourceSize.width: width * 2
+                                                    sourceSize.width: visible && width > 0 ? Math.round(width) : 0
                                                     fillMode: Image.PreserveAspectFit
                                                     horizontalAlignment: Image.AlignLeft
                                                     asynchronous: true
+                                                }
+
+                                                Flow {
+                                                    Layout.fillWidth: true
+                                                    spacing: 6
+                                                    visible: (card.modelData.actions ?? []).length > 0
+
+                                                    Repeater {
+                                                        model: card.modelData.actions ?? []
+                                                        delegate: Button {
+                                                            id: actionBtn
+                                                            required property var modelData
+                                                            text: actionBtn.modelData.label
+                                                            leftPadding: 10
+                                                            rightPadding: 10
+                                                            topPadding: 4
+                                                            bottomPadding: 4
+                                                            hoverEnabled: true
+                                                            Accessible.name: actionBtn.modelData.label
+                                                            contentItem: Text {
+                                                                text: actionBtn.text
+                                                                textFormat: Text.PlainText
+                                                                font: notifications.settings.popupSmallFont
+                                                                color: notifications.settings.popupTextColor
+                                                                horizontalAlignment: Text.AlignHCenter
+                                                                verticalAlignment: Text.AlignVCenter
+                                                                elide: Text.ElideRight
+                                                            }
+                                                            background: Rectangle {
+                                                                implicitHeight: 26
+                                                                radius: 6
+                                                                color: actionBtn.hovered || actionBtn.pressed
+                                                                    ? Qt.tint(notifications.settings.popupSecondaryBackgroundColor, notifications.settings.popupHoverColor)
+                                                                    : notifications.settings.popupSecondaryBackgroundColor
+                                                                border.width: 1
+                                                                border.color: notifications.settings.popupCardBorderColor
+                                                            }
+                                                            onClicked: {
+                                                                center.invokeAction(card.modelData.id, actionBtn.modelData.id)
+                                                                popup.close()
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }

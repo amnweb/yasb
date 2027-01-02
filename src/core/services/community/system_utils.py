@@ -36,6 +36,7 @@ _CONSENT_BASE = r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessMana
 _SECRET_RE = re.compile(
     r"(?:ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9\-_]{20,}|AIza[0-9A-Za-z\-_]{25,}|Bearer\s+[A-Za-z0-9\-._~+/]+=*)"
 )
+_NON_DIGITS_RE = re.compile(r"\D+")
 
 
 def _key_toggled(vk: int) -> bool:
@@ -140,7 +141,7 @@ def parse_mbn_output(text: str) -> dict[str, Any]:
         elif "data class" in k or "cellular class" in k:
             network_type = v
         elif k == "signal":
-            digits = "".join(ch for ch in v if ch.isdigit())
+            digits = _NON_DIGITS_RE.sub("", v)
             if digits:
                 signal = max(0, min(100, int(digits)))
     return {

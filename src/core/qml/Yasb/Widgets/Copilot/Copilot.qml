@@ -366,7 +366,6 @@ Item {
                     visible: copilotWidget.settings.includeChart && monitor.dailyUsage.length > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
-                    height: 44
                     spacing: 2
 
                     Repeater {

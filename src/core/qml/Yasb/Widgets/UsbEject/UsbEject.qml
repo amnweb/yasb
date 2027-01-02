@@ -266,6 +266,7 @@ Item {
                     Layout.preferredHeight: Math.min(contentHeight, usbEjectWidget.settings.maxListHeight)
                     visible: count > 0
                     clip: true
+                    reuseItems: true
                     topMargin: 4
                     bottomMargin: 4
                     model: usbEjectWidget.driveList

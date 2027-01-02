@@ -17,11 +17,13 @@ from ctypes import byref
 from ctypes.wintypes import DWORD
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import ClassVar, NamedTuple
+from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
-from PIL import Image
 from PyQt6.QtCore import QCoreApplication, QObject, pyqtSignal
 from PyQt6.QtGui import QImage, QPixmap
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 from core.services.theme.mode import WindowsTheme
 from core.utils.icons.sources import AppIcon, FileIcon, IconSource, ProcessIcon, WindowIcon, load_icon
@@ -280,7 +282,9 @@ def _is_empty(source: IconSource) -> bool:
 def _to_qimage(image: Image.Image | None, physical: int, grayscale: bool) -> QImage | None:
     if image is None:
         return None
-    image = image.convert("RGBA").resize((physical, physical), Image.Resampling.LANCZOS)
+    from PIL import Image as PILImage
+
+    image = image.convert("RGBA").resize((physical, physical), PILImage.Resampling.LANCZOS)
     if grayscale:
         image.paste(image.convert("L"), (0, 0), image)
     data = image.tobytes("raw", "RGBA")  # pyright: ignore[reportUnknownMemberType]

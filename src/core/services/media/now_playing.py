@@ -1,11 +1,16 @@
+from __future__ import annotations
+
 import time
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, QTimer, pyqtProperty, pyqtSignal, pyqtSlot
 
 from core.services.media.art import art_url
-from core.services.media.media import MediaInfo, MediaService, MediaState
 from core.utils.qml import qml_property
 from core.utils.win32.aumid import activate_app_by_aumid
+
+if TYPE_CHECKING:
+    from core.services.media.media import MediaInfo, MediaState
 
 MIN_POSITION_INTERVAL_MS = 50
 
@@ -19,6 +24,8 @@ class NowPlaying(QObject):
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
+        from core.services.media.media import MediaService
+
         self._service = MediaService.instance()
         self._player: MediaInfo | None = None
         self._count = 0

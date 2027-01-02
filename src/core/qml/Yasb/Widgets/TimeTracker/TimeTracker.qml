@@ -462,6 +462,7 @@ Item {
                         Layout.preferredHeight: Math.min(contentHeight, 160)
                         visible: trackerWidget.sessions.length > 0
                         clip: true
+                        reuseItems: true
                         model: trackerWidget.sessions
                         delegate: RowLayout {
                             id: sessionRow

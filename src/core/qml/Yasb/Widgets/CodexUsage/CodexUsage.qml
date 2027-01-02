@@ -326,7 +326,6 @@ Item {
                     visible: codexWidget.settings.showActivity && monitor.dailyUsage.length > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: 50
-                    height: 50
                     spacing: 3
 
                     Repeater {
