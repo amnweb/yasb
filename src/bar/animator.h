@@ -5,7 +5,7 @@
 
 class BarWindow;
 
-// Shows and hides a bar with the animation from its config
+// Shows and hides a bar with the animation from its config. A running animation turns around.
 class BarAnimator : public QObject
 {
     Q_OBJECT
@@ -21,19 +21,14 @@ public:
     bool isShown() const;
 
 private:
-    enum class Pending { None, Show, Hide };
-
     bool isRunning() const { return m_animation.state() == QPropertyAnimation::Running; }
     void fade(bool show);
     void slide(bool show);
-    void start(const QByteArray &property, const QVariant &from, const QVariant &to, bool show);
+    void start(const QByteArray &property, const QVariant &hidden, const QVariant &shown);
     void shown();
     void hidden();
-    void runPending();
 
     BarWindow *m_bar;
+    // Runs forward to show the bar and backward to hide it
     QPropertyAnimation m_animation;
-    bool m_showing = false;
-    // The action that was requested while an animation was running
-    Pending m_pending = Pending::None;
 };

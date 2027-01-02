@@ -91,6 +91,8 @@ void AutoHide::hideNow()
 bool AutoHide::shouldStay() const
 {
     const QPoint cursor = QCursor::pos();
+    if (isBetweenBarAndEdge(cursor))
+        return true;
     const auto windows = QGuiApplication::topLevelWindows();
     return std::ranges::any_of(windows, [&](const QWindow *window) {
         return window != m_bar && window != m_zone.get() && window->isVisible()
@@ -98,14 +100,12 @@ bool AutoHide::shouldStay() const
     });
 }
 
-bool AutoHide::eventFilter(QObject *watched, QEvent *event)
+bool AutoHide::eventFilter(QObject *, QEvent *event)
 {
-    if (watched == m_zone.get()) {
-        if (event->type() == QEvent::Enter && !m_bar->isVisible())
-            m_bar->showBar();
-    } else if (event->type() == QEvent::Enter) {
+    if (event->type() == QEvent::Enter) {
         m_timer.stop();
-    } else if (event->type() == QEvent::Leave && !isBetweenBarAndEdge(QCursor::pos())) {
+        m_bar->showBar();
+    } else if (event->type() == QEvent::Leave) {
         hideSoon();
     }
     return false;

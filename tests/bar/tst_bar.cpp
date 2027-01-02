@@ -37,6 +37,15 @@ class TestBar : public QObject
         return m_manager->bars().value(0);
     }
 
+    // The window at the edge of the screen that shows a hidden bar
+    static QWindow *edgeWindow()
+    {
+        const QList<QWindow *> windows = QGuiApplication::topLevelWindows();
+        const auto found = std::ranges::find_if(
+            windows, [](const QWindow *window) { return window->flags().testFlag(Qt::WindowDoesNotAcceptFocus); });
+        return found == windows.end() ? nullptr : *found;
+    }
+
     QByteArray layout(const QString &name, const QByteArray &body)
     {
         m_home->config(u"layouts/%1.qml"_s.arg(name), "import QtQuick\nimport Yasb.Bar\n\n" + body);
@@ -340,6 +349,58 @@ private Q_SLOTS:
         QTest::failOnWarning(QRegularExpression(u"has no slot 'empty'"_s));
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"has no slot 'used'"_s));
         show("{widgets: {empty: [], used: [Clock]}}");
+    }
+
+    void theMouseTurnsAHidingBarAround_data()
+    {
+        QTest::addColumn<QByteArray>("type");
+        QTest::addColumn<bool>("overBar");
+        QTest::newRow("slide, bar") << "slide"_ba << true;
+        QTest::newRow("slide, edge") << "slide"_ba << false;
+        QTest::newRow("fade, bar") << "fade"_ba << true;
+        QTest::newRow("fade, edge") << "fade"_ba << false;
+    }
+
+    void theMouseTurnsAHidingBarAround()
+    {
+        QFETCH(const QByteArray, type);
+        QFETCH(const bool, overBar);
+        QCursor::setPos(400, 400);
+        BarWindow *bar = show("{auto_hide: always, animation: {type: " + type + ", duration: 1000}}");
+        const QRect resting = bar->geometry();
+        QWindow *edge = edgeWindow();
+        QVERIFY(edge);
+        QTRY_VERIFY(edge->isVisible());
+        const QSignalSpy changed(bar, &QWindow::visibleChanged);
+        QTest::qWait(200);
+        QEnterEvent enter({400, 0}, {400, 0}, {400, 0});
+        QCoreApplication::sendEvent(overBar ? bar : edge, &enter);
+        QTest::qWait(400);
+        QCOMPARE(changed.count(), 0);
+        QCOMPARE(bar->geometry(), resting);
+        QCOMPARE(bar->opacity(), 1);
+    }
+
+    void leavingTheEdgeHidesTheBar()
+    {
+        QCursor::setPos(5, 400);
+        const BarWindow *bar = show(
+            "{auto_hide: always, length: 50%, margin: {top: 20}, animation: {type: slide, duration: 50}}");
+        QWindow *edge = edgeWindow();
+        QVERIFY(edge);
+        QTRY_VERIFY(edge->isVisible() && !bar->isVisible());
+        QCursor::setPos(5, 0);
+        QEnterEvent enter({5, 0}, {5, 0}, {5, 0});
+        QCoreApplication::sendEvent(edge, &enter);
+        QTRY_VERIFY(bar->isVisible());
+        // Between the edge and the bar
+        QCursor::setPos(5, 10);
+        QEvent leave(QEvent::Leave);
+        QCoreApplication::sendEvent(edge, &leave);
+        QTest::qWait(1000);
+        QVERIFY(bar->isVisible());
+        QCursor::setPos(5, 400);
+        QTRY_VERIFY(!bar->isVisible());
     }
 
     void autoHideSwitchesFromQml()
