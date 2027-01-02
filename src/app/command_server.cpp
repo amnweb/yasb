@@ -3,7 +3,6 @@
 #include "app/lifecycle.h"
 #include "bar/bar_manager.h"
 #include "core/log.h"
-#include "core/settings.h"
 
 #include <QLocalSocket>
 

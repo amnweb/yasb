@@ -1,8 +1,9 @@
 #include "app/about.h"
 
 #include "core/background.h"
+#include "core/links.h"
 #include "core/paths.h"
-#include "core/settings.h"
+#include "core/version.h"
 #include "updater/update.h"
 #include "win/shell/shell.h"
 
@@ -11,7 +12,7 @@
 using namespace std::chrono_literals;
 
 namespace {
-const QString CHANNEL = QString::fromLatin1(settings::CHANNEL);
+const QString CHANNEL = QString::fromLatin1(yasb::CHANNEL);
 bool isPullRequest()
 {
     return CHANNEL.startsWith(u"pr-"_s);
@@ -29,7 +30,7 @@ About::About(updater::Outside outside, QObject *parent)
 
 QString About::version() const
 {
-    return u"Version %1 %2 (%3)"_s.arg(QLatin1StringView(settings::VERSION), QLatin1StringView(settings::ARCHITECTURE),
+    return u"Version %1 %2 (%3)"_s.arg(QLatin1StringView(yasb::VERSION), QLatin1StringView(yasb::ARCHITECTURE),
                                        CHANNEL);
 }
 
@@ -43,7 +44,7 @@ QString About::releaseUrl() const
     }
     if (CHANNEL.startsWith(u"preview-"_s) || CHANNEL.startsWith(u"dev-"_s))
         return u"%1/releases/tag/%2"_s.arg(github, kind);
-    return u"%1/releases/tag/v%2"_s.arg(github, QLatin1StringView(settings::VERSION));
+    return u"%1/releases/tag/v%2"_s.arg(github, QLatin1StringView(yasb::VERSION));
 }
 
 QString About::releaseLabel() const
@@ -53,17 +54,17 @@ QString About::releaseLabel() const
 
 QString About::githubUrl() const
 {
-    return QString::fromLatin1(settings::GITHUB_URL);
+    return QString::fromLatin1(links::GITHUB);
 }
 
 QString About::siteUrl() const
 {
-    return QString::fromLatin1(settings::WEBSITE_URL);
+    return QString::fromLatin1(links::WEBSITE);
 }
 
 QString About::docSiteUrl() const
 {
-    return settings::docsUrl();
+    return links::docs();
 }
 
 QString About::iconUrl() const

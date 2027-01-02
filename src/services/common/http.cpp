@@ -1,7 +1,7 @@
 #include "services/common/http.h"
 
 #include "core/background.h"
-#include "core/settings.h"
+#include "core/version.h"
 
 #include <QEventLoop>
 #include <QNetworkAccessManager>
@@ -29,7 +29,7 @@ void http::send(QObject *owner, const QByteArray &method, QNetworkRequest reques
         return created;
     }();
     if (!request.hasRawHeader("User-Agent"))
-        request.setRawHeader("User-Agent", QByteArray("YASB/") + settings::VERSION);
+        request.setRawHeader("User-Agent", QByteArray("YASB/") + yasb::VERSION);
     const auto answered = [owner = QPointer(owner), done = std::move(done)](QNetworkReply &reply) {
         const QNetworkReply::NetworkError error = reply.error();
         const Reply answer{

@@ -2,7 +2,6 @@
 
 #include "core/files.h"
 #include "core/paths.h"
-#include "core/settings.h"
 
 #include <QDateTime>
 #include <QFileInfo>
@@ -14,11 +13,11 @@ using namespace std::chrono_literals;
 
 namespace {
 
-const QString MIRROR = QString::fromLatin1(settings::ADDONS_MIRROR);
+const QString MIRROR = QString::fromLatin1(addons::MIRROR_URL);
 
 QString rawUrl()
 {
-    return QString::fromLatin1(settings::ADDONS_URL)
+    return QString::fromLatin1(addons::REPOSITORY_URL)
                .replace(u"https://github.com/"_s, u"https://raw.githubusercontent.com/"_s)
            + u"/main"_s;
 }
@@ -41,7 +40,7 @@ QString disabled(const QJsonObject &found)
 
 QString addons::repositoryName()
 {
-    return QString::fromLatin1(settings::ADDONS_URL).section(u'/', -1);
+    return QString::fromLatin1(addons::REPOSITORY_URL).section(u'/', -1);
 }
 
 QString addons::disabledText()

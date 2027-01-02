@@ -1,6 +1,6 @@
 #include "updater/release.h"
 
-#include "core/settings.h"
+#include "core/version.h"
 
 #include <QVersionNumber>
 
@@ -18,7 +18,7 @@ QVersionNumber numberOf(const QString &version)
 
 Build Build::current()
 {
-    return from(QString::fromLatin1(settings::VERSION), QString::fromLatin1(settings::CHANNEL));
+    return from(QString::fromLatin1(yasb::VERSION), QString::fromLatin1(yasb::CHANNEL));
 }
 
 Build Build::from(const QString &version, const QString &channel)

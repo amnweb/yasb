@@ -1,5 +1,6 @@
 #include "cloud/api.h"
 
+#include "core/version.h"
 #include "services/common/http.h"
 
 #include <QFile>
@@ -49,7 +50,7 @@ QJsonObject cloud::Api::send(const Request &what)
     QNetworkRequest request{QUrl(m_session.server().url + u"/v1"_s + what.path)};
     // The timeout is restarted whenever data arrives
     request.setTransferTimeout(what.patience > 0ms ? what.patience : m_session.server().patience);
-    request.setRawHeader("User-Agent", QByteArray("YASB-Cloud/") + settings::VERSION);
+    request.setRawHeader("User-Agent", QByteArray("YASB-Cloud/") + yasb::VERSION);
     // Never follow a redirect to another server, because it would receive the token
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
     if (!what.token.isEmpty())

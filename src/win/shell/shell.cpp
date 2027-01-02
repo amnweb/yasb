@@ -1,7 +1,6 @@
 #include "win/shell/shell.h"
 
 #include "core/background.h"
-#include "core/settings.h"
 
 #include <QDebug>
 #include <QDir>
@@ -11,7 +10,7 @@
 
 namespace {
 constexpr wchar_t RUN_KEY[] = LR"(SOFTWARE\Microsoft\Windows\CurrentVersion\Run)";
-const QString VALUE = QString::fromLatin1(settings::APP_NAME);
+const QString VALUE = u"YASB"_s;
 
 void executeNow(const wchar_t *verb, const QString &target, const QString &parameters, const QString &directory,
                 int show)

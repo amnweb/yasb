@@ -1,18 +1,10 @@
 #include "core/paths.h"
 
-#include "core/settings.h"
-
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 
 #include <windows.h>
-
-QString settings::docsUrl()
-{
-    const bool stable = QLatin1StringView(CHANNEL) == "stable"_L1;
-    return u"https://docs.yasb.dev/%1"_s.arg(stable ? u"latest"_s : u"preview"_s);
-}
 
 namespace paths {
 

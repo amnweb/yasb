@@ -2,7 +2,7 @@
 
 #include "cli/console.h"
 #include "core/background.h"
-#include "core/settings.h"
+#include "core/links.h"
 #include "services/common/http.h"
 #include "updater/update.h"
 
@@ -88,7 +88,7 @@ private:
 
     static QString changelogOf(const QString &channel)
     {
-        return QLatin1StringView(settings::GITHUB_URL) + u"/releases/"_s
+        return QLatin1StringView(links::GITHUB) + u"/releases/"_s
                + (updater::isRolling(channel) ? u"tag/"_s + channel : u"latest"_s);
     }
 

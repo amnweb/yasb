@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/settings.h"
+#include "core/version.h"
 #include "support/fake_http.h"
 #include "support/testing.h"
 #include "updater/outside.h"
@@ -44,7 +44,7 @@ public:
 
     static QString architecture()
     {
-        return QLatin1StringView(settings::ARCHITECTURE) == "ARM64"_L1 ? u"aarch64"_s : u"x64"_s;
+        return QLatin1StringView(yasb::ARCHITECTURE) == "ARM64"_L1 ? u"aarch64"_s : u"x64"_s;
     }
 
     QJsonObject asset(const QString &name) const

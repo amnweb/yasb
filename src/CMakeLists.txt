@@ -12,7 +12,16 @@ endif()
 
 string(REPLACE ".ico" ".png" YASB_ICON_PNG ${YASB_ICON})
 
-configure_file(core/version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/core/version.h @ONLY)
+execute_process(COMMAND git rev-parse --short=8 HEAD
+    WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+    OUTPUT_VARIABLE YASB_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT YASB_COMMIT)
+    set(YASB_COMMIT "unknown")
+endif()
+if(EXISTS ${PROJECT_SOURCE_DIR}/.git/logs/HEAD)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/.git/logs/HEAD)
+endif()
+configure_file(core/version.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/generated/core/version.cpp @ONLY)
 
 # Everything but the main functions, so the tests can link it. Add new files here.
 set(YASB_SOURCES
@@ -79,14 +88,15 @@ set(YASB_SOURCES
     core/files.cpp core/files.h
     core/folder_swap.cpp core/folder_swap.h
     core/json_file.cpp core/json_file.h
+    core/links.cpp core/links.h
     core/log.cpp core/log.h
     core/markdown.cpp core/markdown.h
     core/markdown_text.cpp core/markdown_text.h
     core/paths.cpp core/paths.h
     core/pch.h
-    core/settings.h
     core/text_decoder.cpp core/text_decoder.h
     core/text_format.cpp core/text_format.h
+    core/version.h
     core/zip_file.cpp core/zip_file.h
     icons/extract.cpp icons/extract.h
     icons/icon_loader.cpp icons/icon_loader.h
@@ -334,7 +344,7 @@ set(YASB_SOURCES
     win/window/title_bar.cpp win/window/title_bar.h
     win/window/window_actions.cpp win/window/window_actions.h
     win/window/window_place.cpp win/window/window_place.h)
-qt_add_library(yasb_core STATIC ${YASB_SOURCES})
+qt_add_library(yasb_core STATIC ${YASB_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/generated/core/version.cpp)
 
 # The QML modules. They are inside the programs, and in this folder for editors and for copies of widgets. Yasb has
 # every class with QML_ELEMENT, the others are the folders in qml/Yasb.

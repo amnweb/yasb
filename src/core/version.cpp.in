@@ -1,0 +1,15 @@
+#include "core/version.h"
+
+namespace yasb {
+
+const char VERSION[] = "@PROJECT_VERSION@";
+const char CHANNEL[] = "@YASB_CHANNEL@";
+#if defined(_M_ARM64)
+const char ARCHITECTURE[] = "ARM64";
+#else
+const char ARCHITECTURE[] = "x64";
+#endif
+const char COMMIT[] = "@YASB_COMMIT@";
+const char COMPILER[] = "@CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@";
+
+} // namespace yasb

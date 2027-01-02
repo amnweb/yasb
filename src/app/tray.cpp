@@ -3,8 +3,8 @@
 #include "app/about.h"
 #include "app/app_window.h"
 #include "app/lifecycle.h"
+#include "core/links.h"
 #include "core/paths.h"
-#include "core/settings.h"
 #include "updater/update_check.h"
 #include "updater/updater.h"
 #include "win/shell/shell.h"
@@ -148,7 +148,7 @@ void Tray::showMenu()
         },
         autostart);
     menu.separate();
-    menu.add(u"Documentation"_s, [] { win::shellOpen(settings::docsUrl()); });
+    menu.add(u"Documentation"_s, [] { win::shellOpen(links::docs()); });
     menu.add(u"About"_s, [this] { showAbout(); });
     menu.separate();
     menu.add(u"Exit"_s, [] { lifecycle::exit(u"Exiting Application from tray..."_s); });

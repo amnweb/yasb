@@ -1,7 +1,5 @@
 #pragma once
 
-#include "core/settings.h"
-
 #include <QByteArray>
 #include <QJsonObject>
 #include <QString>
@@ -11,12 +9,15 @@
 
 namespace cloud {
 
+inline constexpr char WEBSITE_URL[] = "https://cloud.yasb.dev";
+inline constexpr char API_URL[] = "https://cloud-api.yasb.dev";
+
 // %LOCALAPPDATA%\YASB\cloud, or a file in it
 QString dataPath(const QString &file = {});
 
 struct Server
 {
-    QString url = QString::fromLatin1(settings::CLOUD_API_URL);
+    QString url = QString::fromLatin1(API_URL);
     // How long to wait without receiving any data
     std::chrono::milliseconds patience = std::chrono::seconds(15);
     // How often to ask whether the user approved the sign-in

@@ -1,6 +1,6 @@
 #include "addons/web.h"
 
-#include "core/settings.h"
+#include "core/version.h"
 #include "services/common/http.h"
 
 #include <QNetworkAccessManager>
@@ -15,7 +15,7 @@ QByteArray exchange(const QString &url, const std::optional<QByteArray> &json, s
     QNetworkAccessManager manager;
     QNetworkRequest request{QUrl(url)};
     request.setTransferTimeout(patience);
-    request.setRawHeader("User-Agent", QByteArray("YASB-Addons/") + settings::VERSION);
+    request.setRawHeader("User-Agent", QByteArray("YASB-Addons/") + yasb::VERSION);
     if (json)
         request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_s);
     const std::unique_ptr<QNetworkReply> reply(json ? manager.post(request, *json) : manager.get(request));

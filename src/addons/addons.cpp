@@ -1,9 +1,10 @@
 #include "addons/addons.h"
 
+#include "addons/repository.h"
 #include "config/widget_files.h"
+#include "core/links.h"
 #include "core/markdown_text.h"
 #include "core/paths.h"
-#include "core/settings.h"
 #include "win/shell/shell.h"
 
 #include <QClipboard>
@@ -48,7 +49,7 @@ QList<Addon> availableAddons(Repository &repository)
             .released = latest[u"released"_s].toString(),
             .isBroken = latest.contains(u"issue"_s),
             .folder = folder,
-            .pageUrl = u"%1/tree/main/%2"_s.arg(QLatin1StringView(settings::ADDONS_URL), folder),
+            .pageUrl = u"%1/tree/main/%2"_s.arg(QLatin1StringView(addons::REPOSITORY_URL), folder),
         };
         if (const QString cover = entry[u"cover"_s].toString(); !cover.isEmpty())
             addon.cover = assets + cover;
@@ -155,12 +156,12 @@ QString Addons::configFile() const
 
 QString Addons::docsUrl() const
 {
-    return settings::docsUrl();
+    return links::docs();
 }
 
 QString Addons::privacyUrl() const
 {
-    return QLatin1StringView(settings::WEBSITE_URL) + u"/privacy"_s;
+    return QLatin1StringView(links::WEBSITE) + u"/privacy"_s;
 }
 
 void Addons::closeNotice()

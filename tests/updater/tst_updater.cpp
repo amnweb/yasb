@@ -112,7 +112,7 @@ private Q_SLOTS:
         QCOMPARE(found.installerUrl, right[u"browser_download_url"_s].toString());
         release[u"assets"_s] = others;
         QCOMPARE(failureOf([&] { updater::newestRelease(server.outside(), u"stable"_s); }),
-                 u"The stable release has no installer for %1."_s.arg(QLatin1StringView(settings::ARCHITECTURE)));
+                 u"The stable release has no installer for %1."_s.arg(QLatin1StringView(yasb::ARCHITECTURE)));
     }
 
     void anInstallerFromAnywhereElseIsRefused_data()
@@ -257,7 +257,7 @@ private Q_SLOTS:
         const Release release = inBackground([&] { return updater::newestRelease(server.outside(), u"stable"_s); });
         int exits = 0;
         Updater update(release, server.outside(), [&] { ++exits; });
-        QCOMPARE(update.heading(), u"Version 3.1.0 - "_s + QLatin1StringView(settings::ARCHITECTURE));
+        QCOMPARE(update.heading(), u"Version 3.1.0 - "_s + QLatin1StringView(yasb::ARCHITECTURE));
         QCOMPARE(update.state(), u"ready"_s);
         update.download();
         update.download();

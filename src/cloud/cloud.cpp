@@ -2,6 +2,7 @@
 
 #include "cloud/config_files.h"
 #include "cloud/operations.h"
+#include "core/links.h"
 #include "core/paths.h"
 
 #include <QClipboard>
@@ -23,7 +24,7 @@ const QString WENT_WRONG = u"Something Went Wrong"_s;
 
 QString website(QLatin1StringView path = {})
 {
-    return QLatin1StringView(settings::CLOUD_URL) + path;
+    return QLatin1StringView(cloud::WEBSITE_URL) + path;
 }
 
 } // namespace
@@ -593,7 +594,7 @@ void Cloud::previewExcluded()
 
 void Cloud::openDocs()
 {
-    m_outside.open(settings::docsUrl() + u"/cloud#excluded-files"_s);
+    m_outside.open(links::docs() + u"/cloud#excluded-files"_s);
 }
 
 void Cloud::openLogFolder()

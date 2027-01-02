@@ -1,7 +1,7 @@
 #include "updater/update.h"
 
 #include "core/background.h"
-#include "core/settings.h"
+#include "core/version.h"
 #include "services/common/http.h"
 
 #include <QCryptographicHash>
@@ -70,7 +70,7 @@ QJsonObject askMirror(const Outside &outside, const QString &channel, const std:
 
 QJsonObject installerIn(const QJsonObject &release, const QString &channel)
 {
-    const QString architecture = QLatin1StringView(settings::ARCHITECTURE) == "ARM64"_L1 ? u"aarch64"_s : u"x64"_s;
+    const QString architecture = QLatin1StringView(yasb::ARCHITECTURE) == "ARM64"_L1 ? u"aarch64"_s : u"x64"_s;
     for (const QJsonValue value : release[u"assets"_s].toArray()) {
         const QString name = value[u"name"_s].toString().toLower();
         // For example yasb-dev-x64.msi or yasb-3.0.0-x64.msi
@@ -79,7 +79,7 @@ QJsonObject installerIn(const QJsonObject &release, const QString &channel)
             && (isRolling(channel) ? kind == channel : !isRolling(kind)))
             return value.toObject();
     }
-    throw Failure{u"The %1 release has no installer for %2."_s.arg(channel, QLatin1StringView(settings::ARCHITECTURE))};
+    throw Failure{u"The %1 release has no installer for %2."_s.arg(channel, QLatin1StringView(yasb::ARCHITECTURE))};
 }
 
 // Whether the URL is a file of a YASB release. The response could have been modified.

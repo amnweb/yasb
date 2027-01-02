@@ -1,11 +1,11 @@
 #include "addons/installer.h"
 
 #include "addons/addon_settings.h"
+#include "addons/repository.h"
 #include "addons/settings_copy.h"
 #include "config/widget_files.h"
 #include "core/files.h"
 #include "core/paths.h"
-#include "core/settings.h"
 #include "core/zip_file.h"
 
 #include <QCryptographicHash>
@@ -218,7 +218,7 @@ void addons::Installer::count(const QString &id, int version, bool isUpdate)
                                 .toJson(QJsonDocument::Compact);
     m_counting.start([this, id, body] {
         try {
-            m_repository.post(QString::fromLatin1(settings::ADDONS_MIRROR) + u"/installs"_s, body);
+            m_repository.post(QString::fromLatin1(addons::MIRROR_URL) + u"/installs"_s, body);
         } catch (const Failure &failure) {
             qInfo().noquote() << u"Could not count the install of %1: %2"_s.arg(id, failure.text);
         }

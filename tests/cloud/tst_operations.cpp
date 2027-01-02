@@ -2,6 +2,7 @@
 #include "cloud/cloud_settings.h"
 #include "cloud/encryption.h"
 #include "core/files.h"
+#include "core/version.h"
 #include "core/zip_file.h"
 #include "fake_cloud.h"
 
@@ -136,7 +137,7 @@ private Q_SLOTS:
         QCOMPARE(data[u"note"_s].toString(), u"before the update"_s);
         QCOMPARE(data[u"file_count"_s].toInt(), 3);
         QCOMPARE(data[u"device_name"_s].toString(), cloud::deviceName());
-        QCOMPARE(data[u"app_version"_s].toString(), QLatin1StringView(settings::VERSION));
+        QCOMPARE(data[u"app_version"_s].toString(), QLatin1StringView(yasb::VERSION));
         QCOMPARE(pc.steps, (QStringList{u"Backing up..."_s, u"Uploading..."_s}));
         QVERIFY(!pc.server.backups[0].content.contains("config.yaml"));
 

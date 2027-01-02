@@ -9,8 +9,9 @@
 #include "cli/table.h"
 #include "cli/update.h"
 #include "config/qml_ini.h"
+#include "core/links.h"
 #include "core/paths.h"
-#include "core/settings.h"
+#include "core/version.h"
 #include "win/shell/shell.h"
 #include "win/system/process.h"
 
@@ -35,6 +36,14 @@ int send(const QString &command)
     if (!problem.isEmpty())
         print(problem);
     return problem.isEmpty() ? 0 : 1;
+}
+
+QDateTime buildTime()
+{
+    const auto *program = reinterpret_cast<const char *>(GetModuleHandleW(nullptr));
+    const auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(program);
+    const auto *header = reinterpret_cast<const IMAGE_NT_HEADERS *>(program + dos->e_lfanew);
+    return QDateTime::fromSecsSinceEpoch(header->FileHeader.TimeDateStamp, QTimeZone::UTC);
 }
 
 void killYasb()
@@ -67,8 +76,8 @@ int start(bool silent)
 # Support the project
 * Consider sponsoring the project on GitHub Sponsors or Buy Me a Coffee
 * Thank you for using YASB!
-)"_s.arg(QLatin1StringView(settings::VERSION), QLatin1StringView(settings::GITHUB_URL),
-         QLatin1StringView(settings::WEBSITE_URL), settings::docsUrl()));
+)"_s.arg(QLatin1StringView(yasb::VERSION), QLatin1StringView(links::GITHUB), QLatin1StringView(links::WEBSITE),
+         links::docs()));
     }
     if (commands::startYasb())
         return 0;
@@ -292,9 +301,14 @@ int main(int argc, char *argv[])
         return 0;
     }
     if (parsed.has(u"--version"_s)) {
-        print(u"YASB Reborn v%1 %2 (%3)"_s.arg(QLatin1StringView(settings::VERSION),
-                                               QLatin1StringView(settings::ARCHITECTURE),
-                                               QLatin1StringView(settings::CHANNEL)));
+        print(uR"(YASB Reborn v%1 %2 (%3)
+Commit: %4
+Built: %5
+Qt: %6
+Compiler: %7)"_s.arg(QLatin1StringView(yasb::VERSION), QLatin1StringView(yasb::ARCHITECTURE),
+                     QLatin1StringView(yasb::CHANNEL), QLatin1StringView(yasb::COMMIT),
+                     buildTime().toString(u"yyyy-MM-dd HH:mm 'UTC'"_s), QLatin1StringView(qVersion()),
+                     QLatin1StringView(yasb::COMPILER)));
         return 0;
     }
     return printHelp({});

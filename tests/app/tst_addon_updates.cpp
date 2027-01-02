@@ -2,7 +2,6 @@
 #include "addons/fake_web.h"
 #include "app/addon_updates.h"
 #include "core/json_file.h"
-#include "core/settings.h"
 #include "win/shell/toast.h"
 
 #include <notificationactivationcallback.h>
@@ -53,7 +52,7 @@ class TestAddonUpdates : public QObject
 private Q_SLOTS:
     void initTestCase()
     {
-        const QLatin1StringView own(settings::TOAST_ACTIVATOR);
+        const QLatin1StringView own(win::TOAST_ACTIVATOR);
         QCOMPARE(QUuid::fromString(own).toString(QUuid::WithoutBraces).toUpper(), own);
         win::setToastActivator(m_activator);
     }

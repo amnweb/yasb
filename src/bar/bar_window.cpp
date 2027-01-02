@@ -9,7 +9,6 @@
 #include "bar/themes.h"
 #include "config/widget_files.h"
 #include "core/paths.h"
-#include "core/settings.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -57,7 +56,7 @@ BarWindow::BarWindow(QQmlEngine *engine, const QString &name, QScreen *screen, c
     Qt::WindowFlags flags = Qt::Tool | Qt::FramelessWindowHint;
     flags.setFlag(Qt::WindowStaysOnTopHint, config.alwaysOnTop);
     setFlags(flags);
-    setTitle(QString::fromLatin1(settings::BAR_TITLE));
+    setTitle(u"YasbBar"_s);
     setScreen(screen);
     setColor(Qt::transparent);
     connect(this, &QWindow::widthChanged, this, &BarWindow::fitItem);

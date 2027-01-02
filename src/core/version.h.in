@@ -1,9 +1,0 @@
-#pragma once
-
-// CMake fills in the values and writes core/version.h to the build folder
-namespace settings {
-
-inline constexpr char VERSION[] = "@PROJECT_VERSION@";
-inline constexpr char CHANNEL[] = "@YASB_CHANNEL@";
-
-} // namespace settings

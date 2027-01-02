@@ -71,7 +71,7 @@ jobs:
           CHANNEL: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'stable' }}
         run: ./tools/build.ps1 -Channel $env:CHANNEL *>&1 | Tee-Object "$env:RUNNER_TEMP/build.log"
 
-      - name: ccache stats
+      - name: Cache stats
         run: '& $env:CMAKE_CXX_COMPILER_LAUNCHER --show-stats'
 
       - name: Test

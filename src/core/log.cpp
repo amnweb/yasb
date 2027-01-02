@@ -1,6 +1,6 @@
 #include "core/log.h"
 
-#include "core/settings.h"
+#include "core/version.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -203,7 +203,7 @@ void start(const QString &file, const QString &app, bool alsoToConsole)
     AddVectoredExceptionHandler(FALSE, logDamagedHeap);
     std::signal(SIGABRT, logAbort);
     qInstallMessageHandler(handle);
-    qInfo().noquote() << app << u"v%1"_s.arg(QLatin1StringView(settings::VERSION));
+    qInfo().noquote() << app << u"v%1"_s.arg(QLatin1StringView(yasb::VERSION));
 }
 
 void setListener(std::function<void(const QString &)> listener)

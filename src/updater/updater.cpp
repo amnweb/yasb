@@ -1,8 +1,9 @@
 #include "updater/updater.h"
 
 #include "core/background.h"
+#include "core/links.h"
 #include "core/markdown_text.h"
-#include "core/settings.h"
+#include "core/version.h"
 #include "updater/update.h"
 
 Updater::Updater(updater::Release release, updater::Outside outside, std::function<void()> exit, QObject *parent)
@@ -20,7 +21,7 @@ Updater::~Updater()
 
 QString Updater::heading() const
 {
-    return u"%1 - %2"_s.arg(m_release.title(), QLatin1StringView(settings::ARCHITECTURE));
+    return u"%1 - %2"_s.arg(m_release.title(), QLatin1StringView(yasb::ARCHITECTURE));
 }
 
 void Updater::loadChangelog()
@@ -30,8 +31,7 @@ void Updater::loadChangelog()
         [text = m_release.changelog.trimmed()] {
             if (text.isEmpty())
                 return u"_No changelog provided._"_s;
-            return markdown::withShortLinks(markdown::withMarkdownImages(text),
-                                            QString::fromLatin1(settings::GITHUB_URL));
+            return markdown::withShortLinks(markdown::withMarkdownImages(text), QString::fromLatin1(links::GITHUB));
         },
         [this](const QString &text, const QString &) {
             m_changelog = text;

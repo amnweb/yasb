@@ -10,6 +10,10 @@ class QObject;
 
 namespace win {
 
+inline constexpr char APP_ID[] = "YASB.YetAnotherStatusBar";
+// The COM class that is called when the user clicks a notification. The installer registers it.
+inline constexpr char TOAST_ACTIVATOR[] = "24B95123-2CD6-414B-9C51-3ED187712BFC";
+
 struct Toast
 {
     QString title;

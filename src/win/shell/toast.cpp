@@ -1,7 +1,6 @@
 #include "win/shell/toast.h"
 
 #include "core/paths.h"
-#include "core/settings.h"
 #include "win/text.h"
 #include "win/windows.h"
 
@@ -21,7 +20,7 @@ namespace {
 QString appIdentity()
 {
     static const QString identity = [] {
-        const QString id = QString::fromLatin1(settings::APP_ID);
+        const QString id = QString::fromLatin1(win::APP_ID);
         if (win::isAppRegistered())
             return id;
         // Scoop doesn't create this key, but it creates a shortcut, and Windows uses its name and icon
@@ -29,7 +28,7 @@ QString appIdentity()
                                  + u"/Microsoft/Windows/Start Menu/Programs/Scoop Apps/YASB.lnk"_s;
         if (QFileInfo::exists(shortcut))
             return QDir::toNativeSeparators(paths::programDir() + u"/yasb.exe"_s);
-        return QString::fromLatin1(settings::APP_NAME);
+        return u"YASB"_s;
     }();
     return identity;
 }
@@ -67,7 +66,7 @@ struct ActivatorFactory : winrt::implements<ActivatorFactory, IClassFactory>
 
 QUuid &activator()
 {
-    static QUuid id = QUuid::fromString(QLatin1StringView(settings::TOAST_ACTIVATOR));
+    static QUuid id = QUuid::fromString(QLatin1StringView(win::TOAST_ACTIVATOR));
     return id;
 }
 
@@ -92,7 +91,7 @@ bool win::isAppRegistered()
 {
     HKEY key = nullptr;
     if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-                      wide(u"SOFTWARE\\Classes\\AppUserModelId\\"_s + QLatin1StringView(settings::APP_ID)), 0, KEY_READ,
+                      wide(u"SOFTWARE\\Classes\\AppUserModelId\\"_s + QLatin1StringView(win::APP_ID)), 0, KEY_READ,
                       &key)
         != ERROR_SUCCESS)
         return false;

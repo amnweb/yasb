@@ -2,12 +2,12 @@
 
 #include "addons/addon_settings.h"
 #include "addons/installer.h"
+#include "addons/repository.h"
 #include "addons/settings_copy.h"
 #include "cli/console.h"
 #include "config/widget_files.h"
 #include "core/files.h"
 #include "core/paths.h"
-#include "core/settings.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -49,7 +49,7 @@ QString issueUrl(const QJsonObject &release)
 {
     if (!release.contains(u"issue"_s))
         return {};
-    return u"%1/issues/%2"_s.arg(QLatin1StringView(settings::ADDONS_URL), release[u"issue"_s].toVariant().toString());
+    return u"%1/issues/%2"_s.arg(QLatin1StringView(addons::REPOSITORY_URL), release[u"issue"_s].toVariant().toString());
 }
 
 class Commands
@@ -174,7 +174,7 @@ public:
         field(u"Homepage"_s, entry[u"homepage"_s].toString());
         if (isAddon)
             field(u"Source Url"_s,
-                  u"%1/tree/main/%2"_s.arg(QLatin1StringView(settings::ADDONS_URL), Repository::folderOf(entry)));
+                  u"%1/tree/main/%2"_s.arg(QLatin1StringView(addons::REPOSITORY_URL), Repository::folderOf(entry)));
         field(u"Released"_s, newest[u"released"_s].toString());
         field(u"Installed"_s, installed);
         field(u"Disabled"_s, entry[u"disabled"_s].toString());

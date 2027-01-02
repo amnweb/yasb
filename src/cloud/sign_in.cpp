@@ -31,7 +31,7 @@ void cloud::signIn(Api &api, const std::function<void(const SignInCode &)> &show
     const QString device = request[u"device_code"_s].toString();
     const QString url = request[u"verification_uri_complete"_s].toString(request[u"verification_uri"_s].toString());
     // Only open pages of YASB Cloud, because Windows would open any target, including programs
-    if (device.isEmpty() || !url.startsWith(QLatin1StringView(settings::CLOUD_URL) + u'/'))
+    if (device.isEmpty() || !url.startsWith(QLatin1StringView(cloud::WEBSITE_URL) + u'/'))
         throw INCOMPLETE;
     show({request[u"user_code"_s].toString(), url});
 

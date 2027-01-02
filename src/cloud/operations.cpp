@@ -7,6 +7,7 @@
 #include "core/files.h"
 #include "core/folder_swap.h"
 #include "core/paths.h"
+#include "core/version.h"
 #include "core/zip_file.h"
 
 #include <QDateTime>
@@ -109,7 +110,7 @@ QString cloud::backUp(Api &api, const QString &note, qint64 mostBytes, const Sta
                                   {u"file_count"_s, config.size()},
                                   {u"note"_s, label.isEmpty() ? deviceName() : label},
                                   {u"device_name"_s, deviceName()},
-                                  {u"app_version"_s, QLatin1StringView(settings::VERSION)}});
+                                  {u"app_version"_s, QLatin1StringView(yasb::VERSION)}});
     status(u"Uploading..."_s);
     api.upload(id, encrypted);
     rememberBackedUp(config);

@@ -47,7 +47,7 @@
                   Description="A highly configurable Windows status bar"/>
       </Component>
       <!-- The name and icon of YASB's notifications. A click on one goes to the COM class, which Windows starts YASB for.
-           The ids are in core/settings.h. -->
+           The ids are in win/shell/toast.h. -->
       <Component Id="Notifications">
         <RegistryKey Root="HKLM" Key="Software\Classes\AppUserModelId\YASB.YetAnotherStatusBar">
           <RegistryValue Name="DisplayName" Value="YASB" KeyPath="yes"/>

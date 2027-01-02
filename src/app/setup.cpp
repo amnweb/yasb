@@ -2,9 +2,10 @@
 
 #include "app/app_window.h"
 #include "app/lifecycle.h"
+#include "cloud/session.h"
 #include "config/widget_files.h"
+#include "core/links.h"
 #include "core/paths.h"
-#include "core/settings.h"
 #include "updater/update.h"
 #include "win/shell/shell.h"
 #include "win/window/composition.h"
@@ -56,12 +57,12 @@ QString Setup::iconUrl() const
 
 QString Setup::docsUrl() const
 {
-    return settings::docsUrl();
+    return links::docs();
 }
 
 QString Setup::cloudUrl() const
 {
-    return QString::fromLatin1(settings::CLOUD_URL);
+    return QString::fromLatin1(cloud::WEBSITE_URL);
 }
 
 QString Setup::themeName() const

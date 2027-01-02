@@ -79,7 +79,7 @@ void turnOff(cloud::Settings settings, const cloud::Outside &outside)
                        .message = u"Your subscription is not active, so YASB Cloud has stopped backing up "
                                   "automatically."_s,
                        .button = u"Manage subscription"_s,
-                       .link = QUrl(QLatin1StringView(settings::CLOUD_URL) + u"/account"_s)});
+                       .link = QUrl(QLatin1StringView(cloud::WEBSITE_URL) + u"/account"_s)});
 }
 
 void check(const cloud::Outside &outside)

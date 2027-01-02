@@ -2,8 +2,8 @@
 
 #include "config/config.h"
 #include "config/qml_ini.h"
+#include "core/links.h"
 #include "core/paths.h"
-#include "core/settings.h"
 
 #include <QDir>
 #include <QFile>
@@ -128,7 +128,7 @@ std::optional<setupfiles::Choices> setupfiles::Choices::fromQml(const QVariantMa
 QString setupfiles::configText(const Choices &choices)
 {
     QStringList lines = {
-        u"# YASB's configuration. Every option is explained at "_s + settings::docsUrl(),
+        u"# YASB's configuration. Every option is explained at "_s + links::docs(),
         QString(),
         u"update_check: "_s + yamlBool(choices.updateCheck),
         u"theme: "_s + QString::fromLatin1(THEME_NAME),

@@ -11,6 +11,10 @@
 
 namespace addons {
 
+inline constexpr char REPOSITORY_URL[] = "https://github.com/amnweb/yasb-addons";
+// YASB's mirror of the addons repository. It also provides the install counts.
+inline constexpr char MIRROR_URL[] = "https://api.yasb.dev/addons";
+
 // The name of the repository, yasb-addons
 QString repositoryName();
 // The text shown for an addon or version that was disabled by the maintainers
