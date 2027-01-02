@@ -10,7 +10,6 @@
 #include "config/widget_files.h"
 #include "core/paths.h"
 
-#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QJSValue>
@@ -20,7 +19,6 @@
 
 namespace {
 
-constexpr int SCREENSHOT_MARGIN = 10;
 constexpr int TRIM_DELAY = 0;
 
 UINT appBarEdge(const QString &edge)
@@ -495,31 +493,6 @@ void BarWindow::runAction(const QString &action)
             removeAppBar();
         hideBar();
     }
-}
-
-void BarWindow::saveScreenshot()
-{
-    QRect area = m_screen->geometry();
-    const QPoint origin = area.topLeft();
-    const QRect bar = geometry();
-    const QString &edge = m_config.edge;
-    if (edge == u"top"_s)
-        area.setBottom(bar.bottom() + SCREENSHOT_MARGIN);
-    else if (edge == u"bottom"_s)
-        area.setTop(bar.top() - SCREENSHOT_MARGIN);
-    else if (edge == u"left"_s)
-        area.setRight(bar.right() + SCREENSHOT_MARGIN);
-    else
-        area.setLeft(bar.left() - SCREENSHOT_MARGIN);
-    area.translate(-origin);
-    const QPixmap shot = m_screen->grabWindow(0, area.x(), area.y(), area.width(), area.height());
-    const QString folder = QDir::homePath() + u"/Pictures/YASB_Screenshots"_s;
-    const QString path = u"%1/yasb_bar_%2_%3.png"_s.arg(folder, m_name,
-                                                        QDateTime::currentDateTime().toString(u"yyyyMMdd_HHmmss"_s));
-    if (QDir().mkpath(folder) && shot.save(path, "PNG"))
-        qInfo().noquote() << "Saved a screenshot of bar" << m_name << "to" << QDir::toNativeSeparators(path);
-    else
-        qCritical().noquote() << "Failed to save a screenshot of bar" << m_name << "to" << path;
 }
 
 void BarWindow::mousePressEvent(QMouseEvent *event)

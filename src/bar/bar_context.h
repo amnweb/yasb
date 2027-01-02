@@ -32,7 +32,6 @@ public:
     bool autoHide() const;
     void setAutoHide(bool enabled);
 
-    Q_INVOKABLE void screenshot();
     Q_INVOKABLE void reload();
     Q_INVOKABLE void exit();
 

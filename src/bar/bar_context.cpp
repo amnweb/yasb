@@ -7,11 +7,6 @@
 #include "config/widget_files.h"
 #include "core/paths.h"
 
-#include <QTimer>
-
-// Gives the menu that requested the screenshot time to disappear
-constexpr int SCREENSHOT_DELAY = 200;
-
 BarContext::BarContext(BarWindow *window)
     : QObject(window)
     , m_window(window)
@@ -71,11 +66,6 @@ bool BarContext::autoHide() const
 void BarContext::setAutoHide(bool enabled)
 {
     m_window->setAutoHide(enabled);
-}
-
-void BarContext::screenshot()
-{
-    QTimer::singleShot(SCREENSHOT_DELAY, m_window, &BarWindow::saveScreenshot);
 }
 
 void BarContext::reload()

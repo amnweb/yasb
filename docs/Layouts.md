@@ -159,8 +159,8 @@ bars:
 
 ## The right-click menu
 
-A right-click on the bar, outside its widgets, opens YASB's bar menu: Task Manager, a screenshot of the bar, auto-hide,
-reload and exit. `contextMenu: null` in the layout turns it off.
+A right-click on the bar, outside its widgets, opens YASB's bar menu: Task Manager, auto-hide, reload and exit.
+`contextMenu: null` in the layout turns it off.
 
 ## Blur
 

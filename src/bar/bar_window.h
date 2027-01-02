@@ -53,7 +53,6 @@ public:
     void hideBar();
     // Runs the show, hide or toggle command of yasbc
     void runAction(const QString &action);
-    void saveScreenshot();
 
     // Null if auto-hide is off
     AutoHide *autoHide() const { return m_autoHide; }

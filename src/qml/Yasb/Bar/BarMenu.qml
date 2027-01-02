@@ -101,14 +101,6 @@ Window {
         }
 
         ActionItem {
-            glyph: "\ue722"
-            text: "Take Screenshot"
-            onTriggered: barMenu.bar.context.screenshot()
-        }
-
-        MenuSeparator {}
-
-        ActionItem {
             glyph: barMenu.bar.context.autoHide ? "\ue718" : "\ue77a"
             text: barMenu.bar.context.autoHide ? "Disable Auto Hide" : "Enable Auto Hide"
             onTriggered: barMenu.bar.context.autoHide = !barMenu.bar.context.autoHide
